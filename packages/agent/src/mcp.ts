@@ -1,0 +1,479 @@
+import { createHash } from "node:crypto";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+import {
+  CRAFT_VOCABULARY_MAP,
+  computeRenderedDiff,
+  formatQuietCraftNote,
+  parsePreferenceTrajectory,
+  type AcceptanceGatedCheck,
+  type DesignIR,
+  type RenderedObservation
+} from "@palate/ir";
+import { PalateStore } from "@palate/store";
+import { composeIR, synthesizeAndGateCheck } from "@palate/solver";
+import {
+  captureRenderedObservation,
+  dissectLiveUrl,
+  redactText,
+  sanitizeIRForPublicExport
+} from "@palate/dissect";
+import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
+import { compileDesignBrief } from "./brief.js";
+import { verifyTarget } from "./verify.js";
+
+export interface PalateMcpOptions {
+  repoRoot?: string;
+  storeDir?: string;
+}
+
+const DEFAULT_CANDIDATE_CHECKS = [
+  "actions_on_one_axis",
+  "row_same_size",
+  "min_hit_target",
+  "one_surface",
+  "sections_start_closed",
+  "opens_beside",
+  "opens_on_controls",
+  "no_em_dash",
+  "no_middle_dots",
+  "no_eyebrow_count",
+  "apca_contrast",
+  "no_overlapping_text"
+] as const;
+
+export function createPalateMcpServer(options: PalateMcpOptions = {}): {
+  server: McpServer;
+  registeredTools: string[];
+} {
+  const repoRoot = options.repoRoot ?? resolveRepoRoot();
+  const storeDir = options.storeDir;
+
+  const server = new McpServer({
+    name: "palate",
+    version: "0.2.0"
+  });
+  const registeredTools: string[] = [];
+
+  server.tool(
+    "palate_get_brief",
+    "Compile a hybrid design brief with the nearest whole reference module, retrieved concrete (before -> after) preference trajectories, active acceptance-gated checks, and skill-vs-code overrides.",
+    {
+      task: z.string().min(1),
+      platform: z.string().optional(),
+      surface: z.string().optional(),
+      productType: z.string().optional(),
+      formFactor: z.string().optional(),
+      polarity: z.enum(["light", "dark", "adaptive"]).optional(),
+      preferredSourceId: z.string().optional(),
+      limitTrajectories: z.number().int().min(1).max(12).optional()
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const brief = compileDesignBrief(args, ws);
+      return {
+        content: [{ type: "text", text: brief.markdown }]
+      };
+    }
+  );
+  registeredTools.push("palate_get_brief");
+
+  server.tool(
+    "palate_verify_render",
+    "Verify a live URL, HTML document, or copy sample against baseline physical invariants (APCA contrast, hit targets, row height rhythm, copy hygiene) and active acceptance-gated checks.",
+    {
+      url: z.string().url().optional(),
+      html: z.string().optional(),
+      sourceCode: z.string().optional(),
+      platform: z.string().optional(),
+      surface: z.string().optional(),
+      viewportWidth: z.number().int().positive().optional(),
+      viewportHeight: z.number().int().positive().optional(),
+      isKeptRender: z.boolean().optional()
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const report = await verifyTarget(
+        {
+          url: args.url,
+          html: args.html,
+          sourceCode: args.sourceCode,
+          platform: args.platform,
+          surface: args.surface,
+          viewportWidth: args.viewportWidth,
+          viewportHeight: args.viewportHeight,
+          isKeptRender: args.isKeptRender,
+          persistCheckHealth: Boolean(args.isKeptRender)
+        },
+        ws
+      );
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                passed: report.passed,
+                tier: report.tier,
+                summary: report.summary,
+                checkedCount: report.checkedCount,
+                failedCount: report.failedCount,
+                checkResults: report.checkResults,
+                staticIssues: report.staticIssues
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+  );
+  registeredTools.push("palate_verify_render");
+
+  server.tool(
+    "palate_record_trajectory",
+    "Record a lossless (beforeRejected -> afterKept) preference trajectory into the local append-only provenance ledger, synthesize acceptance-gated checks that separate rejected vs kept states, and return an optional quiet one-line craft principle note.",
+    {
+      ownerWords: z.string().min(1),
+      beforeSummary: z.string().min(1),
+      afterSummary: z.string().min(1),
+      platform: z.string().default("web"),
+      surface: z.string().default("primary"),
+      productType: z.string().default("web_app"),
+      formFactor: z.string().default("laptop"),
+      occasion: z.string().default("editing"),
+      scopeLevel: z.enum(["surface", "platform", "product", "global"]).default("surface"),
+      ontologyTags: z.array(z.string()).default([]),
+      craftConceptIds: z.array(z.string()).default([]),
+      beforeUrl: z.string().url().optional(),
+      afterUrl: z.string().url().optional(),
+      beforeHtml: z.string().optional(),
+      afterHtml: z.string().optional(),
+      candidateCheckKinds: z.array(z.string()).optional(),
+      supersedesId: z.string().optional()
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const now = new Date().toISOString();
+      const hash = createHash("sha256")
+        .update(`${now}|${args.ownerWords}|${args.beforeSummary}|${args.afterSummary}`)
+        .digest("hex")
+        .slice(0, 12);
+      const trajId = `traj:${hash}`;
+
+      let beforeObs: RenderedObservation | null = null;
+      let afterObs: RenderedObservation | null = null;
+
+      if (args.beforeUrl || args.beforeHtml) {
+        beforeObs = await captureRenderedObservation(
+          { url: args.beforeUrl, html: args.beforeHtml },
+          {
+            context: {
+              productType: args.productType,
+              platform: args.platform,
+              surface: args.surface,
+              formFactor: args.formFactor,
+              occasion: args.occasion
+            }
+          }
+        );
+      }
+      if (args.afterUrl || args.afterHtml) {
+        afterObs = await captureRenderedObservation(
+          { url: args.afterUrl, html: args.afterHtml },
+          {
+            context: {
+              productType: args.productType,
+              platform: args.platform,
+              surface: args.surface,
+              formFactor: args.formFactor,
+              occasion: args.occasion
+            }
+          }
+        );
+      }
+
+      const diff = beforeObs && afterObs ? computeRenderedDiff(beforeObs, afterObs) : null;
+      const synthesizedChecks: AcceptanceGatedCheck[] = [];
+
+      if (beforeObs && afterObs) {
+        const candidates =
+          args.candidateCheckKinds && args.candidateCheckKinds.length > 0
+            ? args.candidateCheckKinds
+            : [...DEFAULT_CANDIDATE_CHECKS];
+
+        for (const kind of candidates) {
+          const check = synthesizeAndGateCheck(
+            { id: `chk:${hash}:${kind}`, trajectoryId: trajId, kind },
+            beforeObs,
+            afterObs
+          );
+          if (check.gateState === "active") {
+            synthesizedChecks.push(check);
+          }
+        }
+      }
+
+      const traj = parsePreferenceTrajectory({
+        schemaVersion: "palate.trajectory/v1",
+        id: trajId,
+        recordedAt: now,
+        source: {
+          kind: beforeObs && afterObs ? "live_render_diff" : "owner_correction",
+          confidence: 1
+        },
+        context: {
+          productType: args.productType,
+          platform: args.platform,
+          surface: args.surface,
+          formFactor: args.formFactor,
+          occasion: args.occasion
+        },
+        beforeRejected: beforeObs,
+        afterKept: afterObs,
+        beforeSummary: redactText(args.beforeSummary),
+        afterSummary: redactText(args.afterSummary),
+        diff,
+        ownerWords: redactText(args.ownerWords),
+        scope: {
+          level: args.scopeLevel,
+          platform: args.platform,
+          surface: args.surface,
+          productType: args.productType
+        },
+        ontologyTags: args.ontologyTags,
+        craftConceptIds: args.craftConceptIds,
+        standing: "active",
+        supersededBy: null,
+        synthesizedChecks
+      });
+
+      const store = new PalateStore(ws.storeDir);
+      try {
+        store.recordTrajectory(traj, "owner");
+        if (args.supersedesId) {
+          store.supersedeTrajectory(args.supersedesId, traj.id, "owner");
+        }
+        for (const cid of args.craftConceptIds) {
+          if (CRAFT_VOCABULARY_MAP.has(cid)) {
+            store.recordCraftProgress(cid, "met", traj.id, "owner");
+          }
+        }
+      } finally {
+        store.close();
+      }
+
+      let quietCraftNote: string | null = null;
+      for (const cid of args.craftConceptIds) {
+        const spec = CRAFT_VOCABULARY_MAP.get(cid);
+        if (spec) {
+          quietCraftNote = formatQuietCraftNote(spec);
+          break;
+        }
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                trajectoryId: traj.id,
+                activatedChecks: synthesizedChecks.map((c) => c.kind),
+                supersededId: args.supersedesId ?? null,
+                quietCraftNote
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+  );
+  registeredTools.push("palate_record_trajectory");
+
+  server.tool(
+    "palate_dissect_url",
+    "Measure a live public URL via headless Chromium CDP and extract a sanitized DesignIR (tokens, geometry, motion timing, aggregate copy stats; zero downloaded media).",
+    {
+      url: z.string().url(),
+      name: z.string().optional(),
+      standing: z.enum(["taste", "record_only"]).default("taste"),
+      saveToLocalStore: z.boolean().default(false)
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const rawIr = await dissectLiveUrl(args.url, {
+        name: args.name,
+        standing: args.standing
+      });
+      const sanitized = sanitizeIRForPublicExport(rawIr);
+
+      if (args.saveToLocalStore) {
+        const store = new PalateStore(ws.storeDir);
+        try {
+          store.recordSource(sanitized, "agent");
+        } finally {
+          store.close();
+        }
+      }
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                saved: args.saveToLocalStore,
+                id: sanitized.id,
+                sourceId: sanitized.source.id,
+                name: sanitized.name,
+                polarity: sanitized.visual.polarity,
+                palette: {
+                  ground: sanitized.visual.palette.ground.hex,
+                  surface: sanitized.visual.palette.surface.hex,
+                  ink: sanitized.visual.palette.ink.hex,
+                  accent: sanitized.visual.palette.accent.hex
+                },
+                sansFamily: sanitized.typography.families.sans.name,
+                ir: sanitized
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+  );
+  registeredTools.push("palate_dissect_url");
+
+  server.tool(
+    "palate_compose",
+    "Compose coherent whole dimension modules across real active references and reconcile cross-module seams deterministically (OKLCH/APCA, 2px/4px grid, radii, kinematics).",
+    {
+      id: z.string().min(1),
+      name: z.string().min(1),
+      visual: z.string().min(1),
+      typography: z.string().min(1),
+      layout: z.string().min(1),
+      components: z.string().min(1),
+      motion: z.string().min(1),
+      voice: z.string().min(1),
+      reconcile: z.boolean().default(true)
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const sourceMap = new Map<string, DesignIR>(ws.sources.map((s) => [s.source.id, s]));
+      try {
+        const report = composeIR(
+          {
+            id: args.id,
+            name: args.name,
+            picks: {
+              visual: args.visual,
+              typography: args.typography,
+              layout: args.layout,
+              components: args.components,
+              motion: args.motion,
+              voice: args.voice
+            }
+          },
+          sourceMap,
+          { mode: args.reconcile ? "reconcile" : "diagnose" }
+        );
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  summary: report.summary,
+                  repairs: report.repairs,
+                  resolvedIR: report.resolvedIR
+                },
+                null,
+                2
+              )
+            }
+          ]
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }]
+        };
+      }
+    }
+  );
+  registeredTools.push("palate_compose");
+
+  server.tool(
+    "palate_list_graph",
+    "Inspect active reference systems, standards specs, recorded trajectories, active acceptance-gated checks, skill-vs-code verdicts, and craft vocabulary state.",
+    {},
+    async () => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const activeSources = ws.sources.filter((s) => s.source.standing === "taste");
+      const analysis = ws.graph.analyzeConnections();
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(
+              {
+                isLocalStore: ws.isLocalStore,
+                counts: {
+                  activeSources: activeSources.length,
+                  allSources: ws.sources.length,
+                  skills: ws.skills.length,
+                  trajectories: ws.trajectories.length,
+                  activeChecks: ws.checks.filter(
+                    (c) => c.gateState === "active" || c.gateState === "narrowed"
+                  ).length,
+                  skillContradictions: analysis.touchedClaims.filter(
+                    (c) => c.status === "contradicts"
+                  ).length
+                },
+                sources: ws.sources.map((s) => ({
+                  sourceId: s.source.id,
+                  name: s.name,
+                  standing: s.source.standing,
+                  polarity: s.visual.polarity,
+                  url: s.source.url ?? null
+                })),
+                trajectories: ws.trajectories.map((t) => ({
+                  id: t.id,
+                  standing: t.standing,
+                  surface: t.context.surface,
+                  ownerWords: t.ownerWords,
+                  checks: t.synthesizedChecks.map((c) => `${c.kind}:${c.gateState}`)
+                })),
+                craftSummary: ws.graph.getCraftSummary().map((c) => ({
+                  id: c.concept.id,
+                  name: c.concept.name,
+                  stage: c.stage,
+                  evidenceCount: c.trajectoryIds.length
+                }))
+              },
+              null,
+              2
+            )
+          }
+        ]
+      };
+    }
+  );
+  registeredTools.push("palate_list_graph");
+
+  return { server, registeredTools };
+}
+
+export async function startPalateMcpStdio(options: PalateMcpOptions = {}): Promise<void> {
+  const { server } = createPalateMcpServer(options);
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+}

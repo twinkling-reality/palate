@@ -1,0 +1,218 @@
+#!/usr/bin/env node
+import { writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { exportToDTCG, type DesignIR } from "@palate/ir";
+import { PalateStore, exportDpoPairsJsonl } from "@palate/store";
+import { composeIR } from "@palate/solver";
+import { dissectLiveUrl, dissectRepo, sanitizeIRForPublicExport } from "@palate/dissect";
+import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
+import { compileDesignBrief } from "./brief.js";
+import { verifyTarget } from "./verify.js";
+import { startPalateMcpStdio } from "./mcp.js";
+
+export interface CliResult {
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}
+
+export interface CliOptions {
+  repoRoot?: string;
+  storeDir?: string;
+}
+
+function getFlag(args: readonly string[], flag: string): string | undefined {
+  const idx = args.indexOf(flag);
+  if (idx === -1 || idx + 1 >= args.length) return undefined;
+  return args[idx + 1];
+}
+
+function hasFlag(args: readonly string[], flag: string): boolean {
+  return args.includes(flag);
+}
+
+const HELP_TEXT = [
+  "Palate CLI",
+  "",
+  "Commands:",
+  "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark]",
+  "  palate verify --url <http://...> [--platform web] [--surface <name>]",
+  "  palate dissect url <https://...> [--name <name>] [--save]",
+  "  palate dissect repo <dir> [--name <name>] [--save]",
+  "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
+  "  palate export-dtcg <sourceId>",
+  "  palate export-dpo [--out <path>]",
+  "  palate mcp"
+].join("\n");
+
+export async function runCli(argv: readonly string[], options: CliOptions = {}): Promise<CliResult> {
+  const [cmd, sub, ...rest] = argv;
+  if (!cmd || cmd === "--help" || cmd === "-h" || cmd === "help") {
+    return { exitCode: 0, stdout: `${HELP_TEXT}\n`, stderr: "" };
+  }
+
+  const repoRoot = options.repoRoot ?? resolveRepoRoot();
+  const storeDir = options.storeDir;
+
+  if (cmd === "mcp") {
+    await startPalateMcpStdio({ repoRoot, storeDir });
+    return { exitCode: 0, stdout: "", stderr: "" };
+  }
+
+  const ws = loadPalateWorkspace({ repoRoot, storeDir });
+
+  if (cmd === "brief") {
+    const task = getFlag(argv, "--task") ?? sub ?? "Build interface aligned with active taste";
+    const polarityRaw = getFlag(argv, "--polarity");
+    const polarity =
+      polarityRaw === "light" || polarityRaw === "dark" || polarityRaw === "adaptive"
+        ? polarityRaw
+        : undefined;
+    const brief = compileDesignBrief(
+      {
+        task,
+        platform: getFlag(argv, "--platform"),
+        surface: getFlag(argv, "--surface"),
+        productType: getFlag(argv, "--product-type"),
+        polarity,
+        preferredSourceId: getFlag(argv, "--source")
+      },
+      ws
+    );
+    return { exitCode: 0, stdout: `${brief.markdown}\n`, stderr: "" };
+  }
+
+  if (cmd === "verify") {
+    const url = getFlag(argv, "--url") ?? (sub && !sub.startsWith("--") ? sub : undefined);
+    if (!url) {
+      return { exitCode: 1, stdout: "", stderr: "Missing --url <http://...> for palate verify.\n" };
+    }
+    const report = await verifyTarget(
+      {
+        url,
+        platform: getFlag(argv, "--platform"),
+        surface: getFlag(argv, "--surface")
+      },
+      ws
+    );
+    return {
+      exitCode: report.passed ? 0 : 1,
+      stdout: `${JSON.stringify(
+        {
+          passed: report.passed,
+          summary: report.summary,
+          checkResults: report.checkResults,
+          staticIssues: report.staticIssues
+        },
+        null,
+        2
+      )}\n`,
+      stderr: ""
+    };
+  }
+
+  if (cmd === "dissect") {
+    const target = rest[0];
+    if (sub === "url" && target) {
+      const ir = sanitizeIRForPublicExport(
+        await dissectLiveUrl(target, { name: getFlag(argv, "--name") })
+      );
+      if (hasFlag(argv, "--save")) {
+        const store = new PalateStore(ws.storeDir);
+        try {
+          store.recordSource(ir, "owner");
+        } finally {
+          store.close();
+        }
+      }
+      return { exitCode: 0, stdout: `${JSON.stringify(ir, null, 2)}\n`, stderr: "" };
+    }
+    if (sub === "repo" && target) {
+      const name = getFlag(argv, "--name") ?? "Dissected Repository";
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const ir = sanitizeIRForPublicExport(dissectRepo(target, { slug, name }));
+      if (hasFlag(argv, "--save")) {
+        const store = new PalateStore(ws.storeDir);
+        try {
+          store.recordSource(ir, "owner");
+        } finally {
+          store.close();
+        }
+      }
+      return { exitCode: 0, stdout: `${JSON.stringify(ir, null, 2)}\n`, stderr: "" };
+    }
+    return {
+      exitCode: 1,
+      stdout: "",
+      stderr: "Usage: palate dissect url <https://...> | palate dissect repo <dir>\n"
+    };
+  }
+
+  if (cmd === "compose") {
+    const name = getFlag(argv, "--name") ?? "Composed System";
+    const id = getFlag(argv, "--id") ?? `ir:${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    const visual = getFlag(argv, "--visual");
+    const typography = getFlag(argv, "--typography") ?? visual;
+    const layout = getFlag(argv, "--layout") ?? visual;
+    const components = getFlag(argv, "--components") ?? visual;
+    const motion = getFlag(argv, "--motion") ?? visual;
+    const voice = getFlag(argv, "--voice") ?? visual;
+
+    if (!visual || !typography || !layout || !components || !motion || !voice) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: "Missing required --visual <srcId> for palate compose.\n"
+      };
+    }
+
+    const sourceMap = new Map<string, DesignIR>(ws.sources.map((s) => [s.source.id, s]));
+    const report = composeIR(
+      {
+        id,
+        name,
+        picks: { visual, typography, layout, components, motion, voice }
+      },
+      sourceMap,
+      { mode: "reconcile" }
+    );
+    return { exitCode: 0, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr: "" };
+  }
+
+  if (cmd === "export-dtcg") {
+    const sourceId = sub;
+    const ir = ws.sources.find((s) => s.source.id === sourceId || s.id === sourceId);
+    if (!ir) {
+      return { exitCode: 1, stdout: "", stderr: `Source '${sourceId ?? ""}' not found.\n` };
+    }
+    return { exitCode: 0, stdout: `${JSON.stringify(exportToDTCG(ir), null, 2)}\n`, stderr: "" };
+  }
+
+  if (cmd === "export-dpo") {
+    const jsonl = exportDpoPairsJsonl(ws.trajectories);
+    const outPath = getFlag(argv, "--out");
+    if (outPath) {
+      writeFileSync(outPath, jsonl, "utf8");
+      return { exitCode: 0, stdout: `Wrote DPO pairs to ${outPath}\n`, stderr: "" };
+    }
+    return { exitCode: 0, stdout: jsonl, stderr: "" };
+  }
+
+  return { exitCode: 1, stdout: "", stderr: `Unknown command '${cmd}'.\n\n${HELP_TEXT}\n` };
+}
+
+const isDirectEntry =
+  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (isDirectEntry) {
+  runCli(process.argv.slice(2))
+    .then((res) => {
+      if (res.stdout) process.stdout.write(res.stdout);
+      if (res.stderr) process.stderr.write(res.stderr);
+      if (res.exitCode !== 0) process.exit(res.exitCode);
+    })
+    .catch((err) => {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      process.exit(1);
+    });
+}

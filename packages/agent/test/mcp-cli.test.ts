@@ -1,0 +1,143 @@
+import { describe, it, expect } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createPalateMcpServer } from "../src/mcp.js";
+import { runCli } from "../src/cli.js";
+
+const __dirname = resolve(fileURLToPath(import.meta.url), "..");
+const REPO_ROOT = resolve(__dirname, "../../..");
+
+describe("@palate/agent MCP server and CLI", () => {
+  it("serves all 6 MCP tools over JSON-RPC, compiles hybrid briefs, records trajectories with quiet craft notes, and composes modules", async () => {
+    const tempStoreDir = mkdtempSync(join(tmpdir(), "palate-mcp-test-"));
+    try {
+      const { server, registeredTools } = createPalateMcpServer({
+        repoRoot: REPO_ROOT,
+        storeDir: tempStoreDir
+      });
+
+      expect(registeredTools).toEqual([
+        "palate_get_brief",
+        "palate_verify_render",
+        "palate_record_trajectory",
+        "palate_dissect_url",
+        "palate_compose",
+        "palate_list_graph"
+      ]);
+
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "palate-test-client", version: "0.2.0" });
+
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+      const listed = await client.listTools();
+      expect(listed.tools.map((t) => t.name).sort()).toEqual([...registeredTools].sort());
+
+      const briefRes = await client.callTool({
+        name: "palate_get_brief",
+        arguments: {
+          task: "Design a clean docked inspection sheet with Clear and Done actions",
+          platform: "web",
+          surface: "docked_sheet",
+          polarity: "light"
+        }
+      });
+      const briefText = (briefRes.content as Array<{ text: string }>)[0]!.text;
+      expect(briefText).toContain("# Palate Design Brief");
+      expect(briefText).toContain("Retrieved Preference Trajectories");
+      expect(briefText.includes("\u2014")).toBe(false);
+
+      const composeRes = await client.callTool({
+        name: "palate_compose",
+        arguments: {
+          id: "ir:test-composite",
+          name: "Test Composite",
+          visual: "src:linear",
+          typography: "src:vercel",
+          layout: "src:linear",
+          components: "src:cursor",
+          motion: "src:linear",
+          voice: "src:granola",
+          reconcile: true
+        }
+      });
+      expect(composeRes.isError).toBeFalsy();
+      const composeJson = JSON.parse((composeRes.content as Array<{ text: string }>)[0]!.text);
+      expect(composeJson.resolvedIR.source.kind).toBe("composite");
+      expect(composeJson.summary.failed).toBe(0);
+
+      const recordRes = await client.callTool({
+        name: "palate_record_trajectory",
+        arguments: {
+          ownerWords: "Remove middle dots from header status copy.",
+          beforeSummary: "Header status used middle dots between fields.",
+          afterSummary: "Header status used plain space separation.",
+          platform: "web",
+          surface: "workspace_header",
+          productType: "developer_workbench",
+          ontologyTags: ["words.voice"],
+          craftConceptIds: ["craft:space-over-dividers"],
+          beforeHtml:
+            '<html><body style="margin:0;background:#eaeaea;color:#050505"><p>Dark \u00b7 Verified</p></body></html>',
+          afterHtml:
+            '<html><body style="margin:0;background:#eaeaea;color:#050505"><p>Dark polarity, verified</p></body></html>',
+          candidateCheckKinds: ["no_middle_dots"]
+        }
+      });
+      expect(recordRes.isError).toBeFalsy();
+      const recJson = JSON.parse((recordRes.content as Array<{ text: string }>)[0]!.text);
+      expect(recJson.trajectoryId).toMatch(/^traj:/);
+      expect(recJson.activatedChecks).toContain("no_middle_dots");
+      expect(recJson.quietCraftNote).toContain("Craft principle:");
+      expect(recJson.quietCraftNote.includes("\u2014")).toBe(false);
+
+      const graphRes = await client.callTool({
+        name: "palate_list_graph",
+        arguments: {}
+      });
+      const graphJson = JSON.parse((graphRes.content as Array<{ text: string }>)[0]!.text);
+      expect(graphJson.counts.activeSources).toBe(14);
+      expect(graphJson.counts.trajectories).toBeGreaterThanOrEqual(6);
+
+      await client.close();
+      await server.close();
+    } finally {
+      rmSync(tempStoreDir, { recursive: true, force: true });
+    }
+  }, 20000);
+
+  it("executes CLI brief, compose, export-dtcg, and export-dpo commands cleanly", async () => {
+    const tempStoreDir = mkdtempSync(join(tmpdir(), "palate-cli-test-"));
+    try {
+      const briefOut = await runCli(
+        ["brief", "--task", "Build a crisp table inspector", "--platform", "web"],
+        { repoRoot: REPO_ROOT, storeDir: tempStoreDir }
+      );
+      expect(briefOut.exitCode).toBe(0);
+      expect(briefOut.stdout).toContain("# Palate Design Brief");
+      expect(briefOut.stdout.includes("\u2014")).toBe(false);
+
+      const dtcgOut = await runCli(["export-dtcg", "src:linear"], {
+        repoRoot: REPO_ROOT,
+        storeDir: tempStoreDir
+      });
+      expect(dtcgOut.exitCode).toBe(0);
+      const dtcg = JSON.parse(dtcgOut.stdout);
+      expect(dtcg.color.ground.$type).toBe("color");
+
+      const dpoOut = await runCli(["export-dpo"], {
+        repoRoot: REPO_ROOT,
+        storeDir: tempStoreDir
+      });
+      expect(dpoOut.exitCode).toBe(0);
+      const lines = dpoOut.stdout.trim().split("\n").filter(Boolean);
+      expect(lines.length).toBeGreaterThanOrEqual(5);
+    } finally {
+      rmSync(tempStoreDir, { recursive: true, force: true });
+    }
+  });
+});
