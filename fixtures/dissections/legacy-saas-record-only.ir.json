@@ -1,0 +1,666 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:legacy-saas-archive",
+  "name": "Legacy SaaS Template (Record Only)",
+  "source": {
+    "id": "src:legacy-saas-archive",
+    "kind": "repo",
+    "name": "Legacy SaaS Template (Record Only)",
+    "handle": "repo:synthetic-legacy-saas",
+    "capturedAt": "2026-12-18T14:20:17.000Z",
+    "license": {
+      "spdx": "MIT",
+      "redistribution": "permissive"
+    },
+    "standing": "record_only",
+    "notes": "Synthetic archived anti-pattern fixture demonstrating record_only standing: kept in graph for provenance and contrast, excluded from active taste composition."
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f3f4ff",
+        "oklch": [
+          0.9696,
+          0.0147,
+          281.96
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#fcfcfc",
+        "oklch": [
+          0.9911,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "ink": {
+        "hex": "#1e1b4b",
+        "oklch": [
+          0.2573,
+          0.0861,
+          281.29
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#4f5186",
+        "oklch": [
+          0.4576,
+          0.0857,
+          280.8
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "inkMuted": {
+        "hex": "#6b6da5",
+        "oklch": [
+          0.5565,
+          0.0864,
+          281.63
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "hairline": {
+        "hex": "#e0e7ff",
+        "oklch": [
+          0.9299,
+          0.0334,
+          272.79
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#6366f1",
+        "oklch": [
+          0.5854,
+          0.2041,
+          277.12
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#e6eaff",
+        "oklch": [
+          0.9403,
+          0.0287,
+          277.24
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "shadow_ring",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "soft_organic",
+      "radiiByRole": {
+        "button": 9999,
+        "card": 24,
+        "input": 16
+      },
+      "gridUnitPx": 4,
+      "radiusSetPx": [
+        16,
+        24
+      ],
+      "depth": {
+        "shadowBlurPx": 42,
+        "shadowOpacity": 0.22,
+        "backdropBlurPx": 12,
+        "glassSurfaceCount": 4
+      }
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Inter",
+        "fallbacks": [
+          "system-ui",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "SF Mono",
+        "fallbacks": [
+          "Menlo",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 72,
+        "lineHeightPx": 73,
+        "weight": 300,
+        "letterSpacingEm": -0.05,
+        "epistemic": "inferred"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 40,
+        "lineHeightPx": 57,
+        "weight": 500,
+        "letterSpacingEm": -0.03,
+        "epistemic": "inferred"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 24,
+        "lineHeightPx": 34,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "inferred"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 550,
+        "letterSpacingEm": -0.01,
+        "epistemic": "inferred"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 450,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "inferred"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "inferred"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "inferred"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 24,
+      "maxContentWidthPx": 1200,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "canvas",
+        "zIndex": 5,
+        "positioning": "fixed",
+        "pointerEvents": "none"
+      },
+      {
+        "name": "content",
+        "zIndex": 10,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "hud",
+        "zIndex": 100,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": true,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "frame",
+        "label"
+      ],
+      "heightPx": 36,
+      "paddingX": 16,
+      "paddingY": 8,
+      "radiusRole": "button",
+      "borderStyle": "shadow_ring",
+      "states": {
+        "rest": "primary fill or crisp hairline",
+        "hover": "subtle contrast shift",
+        "active": "pressed ink tint",
+        "focus": "2px accent focus ring",
+        "disabled": "opacity 0.36"
+      },
+      "variants": [
+        "primary",
+        "secondary",
+        "ghost"
+      ],
+      "antiPatterns": [
+        "generic_gradient_pill",
+        "drop_shadow_blob"
+      ]
+    },
+    "card": {
+      "role": "card",
+      "anatomyParts": [
+        "frame",
+        "header",
+        "body"
+      ],
+      "heightPx": 120,
+      "paddingX": 16,
+      "paddingY": 16,
+      "radiusRole": "card",
+      "borderStyle": "shadow_ring",
+      "states": {
+        "rest": "1px hairline frame on ground",
+        "hover": "hairline contrast step",
+        "active": "accent indicator",
+        "focus": "accent focus outline",
+        "disabled": "muted frame"
+      },
+      "variants": [
+        "flat",
+        "metric"
+      ],
+      "antiPatterns": [
+        "nested_cards",
+        "heavy_blur_shadow"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "snappy": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.34,
+          1.56,
+          0.64,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 150,
+      "panel": 300,
+      "stage": 500
+    },
+    "energy": {
+      "peakVelocity": 1,
+      "peakAcceleration": 0,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "still"
+    }
+  },
+  "voice": {
+    "register": "casual_human",
+    "casingBySlot": {
+      "control": "sentence_case",
+      "heading": "sentence_case",
+      "telemetry": "lowercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": true,
+      "allowEmDash": true,
+      "separatorGlyph": "|",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 6,
+      "bannedFillerPatterns": [
+        "Click here",
+        "Made by",
+        "Decided by",
+        "Learn more"
+      ],
+      "requiredStructureNotes": [
+        "Lead with measured state"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 2,
+      "wordCount": 12,
+      "avgLabelWords": 6,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0,
+      "sentenceCaseRatio": 1,
+      "lowercaseRatio": 0,
+      "exclamationCount": 2,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": false,
+      "maxTopLevelSections": 12,
+      "hideInternalMachinery": false,
+      "redundancyPolicy": "mirror"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        3,
+        5
+      ],
+      "monotonicHeadings": false,
+      "primaryContentFirst": false,
+      "glanceableReadouts": false,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": false,
+      "searchFirst": false,
+      "maxNavItems": 12
+    },
+    "disclosure": {
+      "progressiveOnDemand": false,
+      "inspectSurface": "modal",
+      "defaultCollapsed": false,
+      "annotationsAtRest": true
+    },
+    "dataDisplay": {
+      "tabularNumbers": false,
+      "containerlessCharts": false,
+      "maxMetricsPerGroup": 12,
+      "epistemic": "inferred"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover"
+      ],
+      "sharedStateGrammar": false,
+      "focusVisibleStyle": "none",
+      "loadingPattern": "spinner"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer"
+      ],
+      "keyboardShortcuts": false,
+      "directManipulation": false,
+      "minHitTargetPx": 20
+    },
+    "feedback": {
+      "confirmationStyle": "toast",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": false,
+      "entryDefaultAction": "Sign up CTA"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": true,
+      "showTelemetryInDevTool": false,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "silent spinner"
+    },
+    "agency": {
+      "autonomyLevel": "autonomous",
+      "requiresApprovalForDestructive": false,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": false
+    }
+  },
+  "sound": {
+    "enabled": false,
+    "evidenceStatus": "open",
+    "epistemic": "inferred"
+  },
+  "haptics": {
+    "enabled": false,
+    "evidenceStatus": "open",
+    "epistemic": "inferred"
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": false,
+      "numericUsesMono": false,
+      "largeTypeLightWeight": false,
+      "smallTypeAvoidLightWeight": false,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": false,
+      "largeTypeFullContrast": false
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 3,
+      "maxAccentSharePct": 45,
+      "maxGlassSharePct": 40,
+      "minContentSharePct": 35,
+      "maxDistinctRadii": 8
+    },
+    "personality": {
+      "brandCharacter": "Generic purple gradient marketing template",
+      "energyBand": "expressive",
+      "signatures": [
+        "Full pill CTAs",
+        "Drop shadow cards"
+      ],
+      "delightMode": "expressive"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 45,
+      "minUiApcaLc": 45,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": false,
+      "reducedMotionRequired": false,
+      "allowZoom": false
+    },
+    "coherence": {
+      "minTokenAdherencePct": 30,
+      "maxDistinctRadii": 8,
+      "maxFontFamilies": 4,
+      "reuseFirst": false
+    },
+    "craft": {
+      "forbidClipping": false,
+      "forbidOverlap": false,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": false,
+      "supportsDarkScheme": false,
+      "supportsHighContrast": false
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:17.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:legacy-saas-archive",
+      "kind": "repo",
+      "ownership": "synthetic",
+      "measurement": "manual_audit",
+      "license": {
+        "spdx": "MIT",
+        "redistribution": "permissive"
+      },
+      "independenceGroup": "grp:synthetic-legacy"
+    },
+    "occasion": {
+      "productType": "consumer_app",
+      "platform": "web",
+      "theme": "light",
+      "moment": "first_run",
+      "surface": "marketing_landing"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": false,
+    "usesAllCaps": true,
+    "usesWidenedTracking": true,
+    "usesBackdropBlur": true,
+    "usesEmDashInUi": true,
+    "usesColoredSideStripes": true,
+    "usesSprings": false,
+    "usesEmojiInUi": true,
+    "honorsReducedMotion": false,
+    "usesPillControls": true,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": false,
+    "blocksZoom": true,
+    "usesTabularNums": false,
+    "usesTextWrapBalance": false,
+    "usesOklchInCode": false
+  },
+  "exemplars": [],
+  "rules": []
+}

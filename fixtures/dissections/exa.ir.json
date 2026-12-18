@@ -1,0 +1,674 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:exa",
+  "name": "Exa",
+  "source": {
+    "id": "src:exa",
+    "kind": "live_site",
+    "name": "Exa",
+    "url": "https://exa.ai/",
+    "capturedAt": "2026-12-18T14:20:14.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f5f5f5",
+        "oklch": [
+          0.9702,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#e7ebfd",
+        "oklch": [
+          0.9424,
+          0.0246,
+          275.91
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#111827",
+        "oklch": [
+          0.2101,
+          0.0318,
+          264.66
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#181818",
+        "oklch": [
+          0.209,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#6b7280",
+        "oklch": [
+          0.551,
+          0.0234,
+          264.36
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#e5e5e5",
+        "oklch": [
+          0.9219,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#1f40ed",
+        "oklch": [
+          0.4868,
+          0.2565,
+          266.23
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#c6cfff",
+        "oklch": [
+          0.8636,
+          0.0674,
+          276.59
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 4,
+        "card": 6,
+        "input": 4,
+        "hud": 8
+      },
+      "gridUnitPx": 4
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "TimelessSans",
+        "fallbacks": [
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "serif": {
+        "name": "Martina Plantijn",
+        "fallbacks": [
+          "Iowan Old Style",
+          "Georgia",
+          "serif"
+        ],
+        "classification": "editorial_serif"
+      },
+      "mono": {
+        "name": "PaperMono",
+        "fallbacks": [
+          "Geist Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 52,
+        "lineHeightPx": 53,
+        "weight": 400,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 40,
+        "lineHeightPx": 57,
+        "weight": 400,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 32,
+        "lineHeightPx": 45,
+        "weight": 400,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 20,
+        "lineHeightPx": 28,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 16,
+      "maxContentWidthPx": 1425,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48
+    ],
+    "zLayers": [
+      {
+        "name": "isometric_canvas",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "none"
+      },
+      {
+        "name": "search_playground",
+        "zIndex": 10,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "top_nav",
+        "zIndex": 30,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "input": {
+      "role": "input",
+      "anatomyParts": [
+        "query_field",
+        "mode_tabs",
+        "latency_mono_badge",
+        "results_table"
+      ],
+      "heightPx": 44,
+      "paddingX": 16,
+      "paddingY": 10,
+      "radiusRole": "card",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "search",
+        "agent"
+      ],
+      "antiPatterns": [
+        "Static mockup screenshots instead of live runnable search"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "standard": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.4,
+          0,
+          0.2,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 180,
+      "panel": 350,
+      "stage": 600
+    },
+    "energy": {
+      "peakVelocity": 4.452,
+      "peakAcceleration": 8.613,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "systems_frontier",
+    "casingBySlot": {
+      "control": "title_case",
+      "heading": "sentence_case",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": true,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 4,
+      "maxHeadingWords": 10,
+      "bannedFillerPatterns": [
+        "Supercharge",
+        "Next-gen"
+      ],
+      "requiredStructureNotes": [
+        "Search-engine precision pairing editorial serif headlines with live API latency telemetry"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 5,
+      "wordCount": 8,
+      "avgLabelWords": 1.6,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 1,
+      "sentenceCaseRatio": 0,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": false,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": true,
+      "maxNavItems": 8
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": false,
+      "annotationsAtRest": true
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": false,
+      "maxMetricsPerGroup": 5,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "selected",
+        "loading"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "2px brand blue ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": true,
+      "minHitTargetPx": 32
+    },
+    "feedback": {
+      "confirmationStyle": "inline",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Run live neural web query"
+    },
+    "modelOutput": {
+      "streaming": true,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": true,
+      "showConfidence": false,
+      "fallbackBehavior": "cached example query"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "summary",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 16,
+      "maxGlassSharePct": 0,
+      "minContentSharePct": 82,
+      "maxDistinctRadii": 3
+    },
+    "personality": {
+      "brandCharacter": "Editorial serif precision meets electric-blue neural search workbench",
+      "energyBand": "restrained",
+      "signatures": [
+        "Martina Plantijn serif + TimelessSans + PaperMono",
+        "Electric index blue (#1f40ed) on crisp neutral white/hairline tables",
+        "Live runnable playground above the fold"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 32,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 92,
+      "maxDistinctRadii": 3,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:14.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:exa",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:exa"
+    },
+    "occasion": {
+      "productType": "dev_tool",
+      "platform": "web",
+      "theme": "light",
+      "moment": "inspect",
+      "surface": "search_api_workbench"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": true,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": true,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": true,
+    "honorsReducedMotion": true,
+    "usesPillControls": false,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": true,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": true
+  },
+  "exemplars": [
+    {
+      "id": "ex:exa:editorial-search-workbench",
+      "sourceId": "src:exa",
+      "dimension": "visual",
+      "name": "Editorial Serif & Electric Index Blue Workbench",
+      "archetype": "live_api_playground",
+      "structuralSignature": [
+        "Martina Plantijn display serif paired with PaperMono latency/domain metadata",
+        "Electric index blue (#1f40ed) bounded to brand highlights and interactive tabs over #ffffff / #f5f5f5 hairlines",
+        "Interactive search playground placed directly at top of page rather than passive marketing copy"
+      ],
+      "parameterAnchors": {
+        "buttonRadiusPx": 4,
+        "cardRadiusPx": 6,
+        "minHitTargetPx": 32
+      },
+      "qualitativeFeel": "Scholarly yet razor-fast neural index built for engineers and agents",
+      "antiExemplars": [
+        "Static feature screenshots",
+        "Heavy frosted-glass hero overlays"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://exa.ai/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:exa:search-first",
+      "sourceId": "src:exa",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "layout",
+      "ontologyNodeId": "information.navigation",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Lead technical tools with a live interactive query surface and tabular latency telemetry.",
+      "check": {
+        "kind": "pairing_numeric_mono"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.9
+    }
+  ]
+}

@@ -1,0 +1,648 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:genesis-ai",
+  "name": "Genesis AI",
+  "source": {
+    "id": "src:genesis-ai",
+    "kind": "live_site",
+    "name": "Genesis AI",
+    "url": "https://www.genesis.ai/",
+    "capturedAt": "2026-12-18T14:20:15.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f6f6f4",
+        "oklch": [
+          0.9726,
+          0.0026,
+          106.45
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#ebebeb",
+        "oklch": [
+          0.9401,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#111516",
+        "oklch": [
+          0.1919,
+          0.0065,
+          214.47
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#282828",
+        "oklch": [
+          0.2768,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#5e676d",
+        "oklch": [
+          0.5081,
+          0.0146,
+          236.86
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#cad4d9",
+        "oklch": [
+          0.8638,
+          0.0129,
+          228.95
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#1a1d34",
+        "oklch": [
+          0.2401,
+          0.0441,
+          276.89
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#dee8eb",
+        "oklch": [
+          0.9243,
+          0.0115,
+          217.55
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 4,
+        "card": 6,
+        "input": 4,
+        "hud": 6
+      },
+      "gridUnitPx": 2
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Scto Grotesk A",
+        "fallbacks": [
+          "Inter",
+          "Helvetica Neue",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "Aeonik Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 52,
+        "lineHeightPx": 53,
+        "weight": 400,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 44,
+        "lineHeightPx": 62,
+        "weight": 500,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 28,
+        "lineHeightPx": 40,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 20,
+        "lineHeightPx": 28,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 15,
+        "lineHeightPx": 21,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 11,
+        "lineHeightPx": 16,
+        "weight": 500,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "scroll_stage_hud",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 16,
+      "maxContentWidthPx": 1440,
+      "containerPaddingPx": 34,
+      "baseUnitPx": 2
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      14,
+      24,
+      34,
+      52
+    ],
+    "zLayers": [
+      {
+        "name": "hero_media",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "nav_header",
+        "zIndex": 10,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "frame",
+        "label"
+      ],
+      "heightPx": 28,
+      "paddingX": 12,
+      "paddingY": 6,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "primary_dark",
+        "ghost"
+      ],
+      "antiPatterns": [
+        "Oversized rounded marketing pill buttons"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 250,
+      "panel": 400,
+      "stage": 800
+    },
+    "energy": {
+      "peakVelocity": 4.452,
+      "peakAcceleration": 8.613,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "telemetry_technical",
+    "casingBySlot": {
+      "control": "sentence_case",
+      "heading": "sentence_case",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "none",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 8,
+      "bannedFillerPatterns": [
+        "Supercharge",
+        "Click here"
+      ],
+      "requiredStructureNotes": [
+        "Sentence-case robotics navigation paired with monospace timecode readouts"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 6,
+      "wordCount": 9,
+      "avgLabelWords": 1.5,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0.667,
+      "sentenceCaseRatio": 0.333,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 5
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": false,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 3,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px slate outline",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": false,
+      "directManipulation": false,
+      "minHitTargetPx": 24
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Inspect physical AI showcase"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "static hardware frame"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 8,
+      "maxGlassSharePct": 6,
+      "minContentSharePct": 84,
+      "maxDistinctRadii": 2
+    },
+    "personality": {
+      "brandCharacter": "Restrained physical-AI robotics instrument sheet",
+      "energyBand": "restrained",
+      "signatures": [
+        "Scto Grotesk A + Aeonik Mono",
+        "4px/6px crisp rectangular controls",
+        "Corner hairline registration ticks"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": false,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 92,
+      "maxDistinctRadii": 2,
+      "maxFontFamilies": 2,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": false,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:15.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:genesis-ai",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:genesis-ai"
+    },
+    "occasion": {
+      "productType": "showcase",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "robotics_platform"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": false,
+    "usesShadows": false,
+    "usesMiddleDots": false,
+    "usesAllCaps": false,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": true,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": false,
+    "usesPillControls": false,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": true,
+    "blocksZoom": false,
+    "usesTabularNums": false,
+    "usesTextWrapBalance": false,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:genesis-ai:robotics-frame",
+      "sourceId": "src:genesis-ai",
+      "dimension": "visual",
+      "name": "Monochrome Robotics Registration Frame",
+      "archetype": "technical_hardware_sheet",
+      "structuralSignature": [
+        "White ground (#ffffff) with cool stone-gray surface (#f6f6f4) and deep navy-charcoal ink (#111516)",
+        "Scto Grotesk A paired with Aeonik Mono timecode readouts and zero drop shadows or gradients",
+        "Compact 4px and 6px rectangular buttons avoiding generic pill inflation"
+      ],
+      "parameterAnchors": {
+        "buttonRadiusPx": 4,
+        "cardRadiusPx": 6,
+        "headerHeightPx": 52
+      },
+      "qualitativeFeel": "Quiet precision hardware monograph built for general-purpose physical AI",
+      "antiExemplars": [
+        "Neon futuristic cyber glow",
+        "Multi-stop hero gradients",
+        "Pill-shaped marketing buttons"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://www.genesis.ai/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:genesis-ai:crisp-rect",
+      "sourceId": "src:genesis-ai",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "visual",
+      "ontologyNodeId": "look.shape",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Bound structural radii to 2 crisp steps (4px controls, 6px frames) without decorative gradients or drop shadows.",
+      "check": {
+        "kind": "radius_budget",
+        "maxDistinctStructural": 2
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.9
+    }
+  ]
+}

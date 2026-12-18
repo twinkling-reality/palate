@@ -1,0 +1,960 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:aevion",
+  "name": "Aevion LiDAR Drone",
+  "source": {
+    "id": "src:aevion",
+    "kind": "live_site",
+    "name": "Aevion LiDAR Drone",
+    "url": "https://drone.riotters.com/",
+    "capturedAt": "2026-12-18T14:20:10.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste",
+    "notes": "Measured from live site and Awwwards LiDAR Drone Scanning case study (https://www.awwwards.com/lidar-drone-scanning-case-study.html). Derived tokens, geometry, and choreography concepts only; zero third-party media stored."
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#fdfdfd",
+        "oklch": [
+          0.994,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#dde5e9",
+        "oklch": [
+          0.917,
+          0.0102,
+          228.9
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#24363f",
+        "oklch": [
+          0.3213,
+          0.0283,
+          230.39
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#486c7f",
+        "oklch": [
+          0.5116,
+          0.0509,
+          232.1
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#708189",
+        "oklch": [
+          0.5922,
+          0.0234,
+          227.8
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#cacfd1",
+        "oklch": [
+          0.8512,
+          0.0062,
+          223.47
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#a7eed8",
+        "oklch": [
+          0.896,
+          0.0771,
+          173.2
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#ecedee",
+        "oklch": [
+          0.9456,
+          0.0017,
+          247.84
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "sharp_zero",
+      "radiiByRole": {
+        "button": 0,
+        "card": 0,
+        "input": 0,
+        "hud": 0,
+        "pin": 9999
+      },
+      "gridUnitPx": 4,
+      "radiusSetPx": [
+        0
+      ],
+      "strokeStyle": {
+        "widthPx": 1,
+        "borderTintMatchesFillHue": true,
+        "dividerPolicy": "hairline"
+      },
+      "depth": {
+        "shadowBlurPx": 0,
+        "shadowOpacity": 0,
+        "backdropBlurPx": 0,
+        "glassSurfaceCount": 0
+      }
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Switzer",
+        "fallbacks": [
+          "system-ui",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "Proto Mono",
+        "fallbacks": [
+          "ui-monospace",
+          "Menlo",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "monumental_contrast",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 240,
+        "lineHeightPx": 245,
+        "weight": 300,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 120,
+        "lineHeightPx": 122,
+        "weight": 300,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 56,
+        "lineHeightPx": 57,
+        "weight": 300,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 32,
+        "lineHeightPx": 45,
+        "weight": 300,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 24,
+        "lineHeightPx": 34,
+        "weight": 300,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "measured"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 300,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "scroll_stage_hud",
+    "grid": {
+      "columns": 3,
+      "columnGapPx": 24,
+      "maxContentWidthPx": 1600,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "canvas",
+        "zIndex": 5,
+        "positioning": "fixed",
+        "pointerEvents": "none"
+      },
+      {
+        "name": "sticky_tabs",
+        "zIndex": 10,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "badge",
+        "zIndex": 110,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "overlay",
+        "zIndex": 120,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "hud",
+        "zIndex": 130,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": true,
+      "noNestedCards": true,
+      "maxScrollToViewportRatio": 20
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "frame",
+        "label"
+      ],
+      "heightPx": 48,
+      "paddingX": 32,
+      "paddingY": 12,
+      "radiusRole": "button",
+      "borderStyle": "none",
+      "states": {
+        "rest": "solid #24363f fill with #ffffff 14px wt 500 label and 0px radius",
+        "hover": "decipher glyph micro-transition and subtle opacity shift",
+        "active": "crisp press without bounce",
+        "focus": "1px hairline accent focus outline",
+        "disabled": "opacity 0.32"
+      },
+      "variants": [
+        "primary_cta",
+        "hud_menu_toggle",
+        "sector_tab"
+      ],
+      "antiPatterns": [
+        "rounded_pill_cta",
+        "drop_shadow_button",
+        "multi_line_label"
+      ]
+    },
+    "hud_bar": {
+      "role": "hud_bar",
+      "anatomyParts": [
+        "clock_readout",
+        "frame_counter",
+        "brand_tag",
+        "menu_trigger"
+      ],
+      "heightPx": 76,
+      "paddingX": 24,
+      "paddingY": 16,
+      "radiusRole": "hud",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "fixed top bar z-130 with 64% ink telemetry and live frame readout",
+        "hover": "menu trigger fill rgba(36,54,63,0.08)",
+        "active": "fullscreen overlay z-120",
+        "focus": "1px hairline focus frame",
+        "disabled": "n/a"
+      },
+      "variants": [
+        "fixed_top"
+      ],
+      "antiPatterns": [
+        "opaque_heavy_navbar",
+        "marketing_cta_clutter"
+      ]
+    },
+    "card": {
+      "role": "card",
+      "anatomyParts": [
+        "hairline_cell",
+        "bracket_label",
+        "figure_value"
+      ],
+      "heightPx": 160,
+      "paddingX": 24,
+      "paddingY": 24,
+      "radiusRole": "card",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "3-column hairline grid cell rgba(36,54,63,0.24) with zero corner radius",
+        "hover": "active row opacity 1.0 vs inactive 0.32",
+        "active": "linked 3D viewport chapter sync",
+        "focus": "hairline focus border",
+        "disabled": "opacity 0.32"
+      },
+      "variants": [
+        "payload_stat_cell",
+        "capability_row"
+      ],
+      "antiPatterns": [
+        "floating_shadow_card",
+        "nested_cards"
+      ]
+    },
+    "pin": {
+      "role": "pin",
+      "anatomyParts": [
+        "circle_node",
+        "crosshair_glyph"
+      ],
+      "heightPx": 52,
+      "paddingX": 0,
+      "paddingY": 0,
+      "radiusRole": "pin",
+      "borderStyle": "none",
+      "states": {
+        "rest": "52x52 circular #24363f spatial marker reserved solely for 3D terrain pins",
+        "hover": "300ms smooth scale reveal",
+        "active": "focused terrain coordinate inspection",
+        "focus": "mint hairline ring",
+        "disabled": "opacity 0.32"
+      },
+      "variants": [
+        "terrain_pin"
+      ],
+      "antiPatterns": [
+        "using_pill_radius_on_text_buttons"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "snappy": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.4,
+          0,
+          0.2,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 150,
+      "panel": 300,
+      "stage": 500
+    },
+    "energy": {
+      "peakVelocity": 4.452,
+      "peakAcceleration": 8.613,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "expressive"
+    },
+    "spatialChoreography": {
+      "engine": "webgl_r3f",
+      "timelineModel": "hybrid_scrub_autonomous",
+      "scrollViewportRatio": 19.68,
+      "sharedMathModel": true,
+      "reducedMotionFallback": "static_frame",
+      "chapters": [
+        {
+          "id": "ch:hero",
+          "progressRange": [
+            0,
+            0.16
+          ],
+          "playbackMode": "scrubbed",
+          "camera": {
+            "position": [
+              0,
+              2.2,
+              12
+            ],
+            "target": [
+              0,
+              0,
+              0
+            ],
+            "fov": 38
+          },
+          "clipPathMode": "full",
+          "interactiveSignals": [
+            "scroll_progress",
+            "cursor_gimbal"
+          ]
+        },
+        {
+          "id": "ch:payload",
+          "progressRange": [
+            0.16,
+            0.38
+          ],
+          "playbackMode": "scrubbed",
+          "camera": {
+            "position": [
+              2.8,
+              1.4,
+              7.5
+            ],
+            "target": [
+              0,
+              0.1,
+              0
+            ],
+            "fov": 32
+          },
+          "clipPathMode": "full",
+          "interactiveSignals": [
+            "scroll_progress",
+            "staggered_stat_columns"
+          ]
+        },
+        {
+          "id": "ch:environment_breather",
+          "progressRange": [
+            0.38,
+            0.56
+          ],
+          "playbackMode": "static_breather",
+          "clipPathMode": "unmounted",
+          "interactiveSignals": [
+            "sector_tab_switch"
+          ]
+        },
+        {
+          "id": "ch:capabilities_inset",
+          "progressRange": [
+            0.56,
+            0.84
+          ],
+          "playbackMode": "autonomous",
+          "camera": {
+            "position": [
+              -1.8,
+              0.9,
+              5.2
+            ],
+            "target": [
+              0,
+              0,
+              0
+            ],
+            "fov": 28
+          },
+          "clipPathMode": "inset_frame",
+          "interactiveSignals": [
+            "sticky_grid_sync",
+            "clip_path_inset"
+          ]
+        },
+        {
+          "id": "ch:platform_terrain",
+          "progressRange": [
+            0.84,
+            1
+          ],
+          "playbackMode": "scrubbed",
+          "camera": {
+            "position": [
+              0,
+              6.5,
+              16
+            ],
+            "target": [
+              0,
+              -0.5,
+              0
+            ],
+            "fov": 42
+          },
+          "clipPathMode": "full",
+          "interactiveSignals": [
+            "point_cloud_pins",
+            "frame_telemetry"
+          ]
+        }
+      ]
+    }
+  },
+  "voice": {
+    "register": "telemetry_technical",
+    "casingBySlot": {
+      "control": "title_case",
+      "heading": "uppercase",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "/",
+      "bracketFraming": true
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 4,
+      "bannedFillerPatterns": [
+        "Click here",
+        "Learn more",
+        "Made by",
+        "Welcome to"
+      ],
+      "requiredStructureNotes": [
+        "Frame telemetry units cleanly with brackets and precision units",
+        "Keep labels ultra-short (avg under 2 words)"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 11,
+      "wordCount": 21,
+      "avgLabelWords": 1.91,
+      "uppercaseRatio": 0.455,
+      "titleCaseRatio": 0.364,
+      "sentenceCaseRatio": 0,
+      "lowercaseRatio": 0.182,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": false,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 4
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": false,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 3,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "pressed",
+        "selected",
+        "disabled"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px hairline accent frame",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": true,
+      "minHitTargetPx": 48
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Scroll 3D scan chapters"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "static telemetry frame"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "summary",
+      "reversibleActions": true
+    }
+  },
+  "sound": {
+    "enabled": false,
+    "evidenceStatus": "open",
+    "epistemic": "inferred"
+  },
+  "haptics": {
+    "enabled": false,
+    "evidenceStatus": "open",
+    "epistemic": "inferred"
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": false,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 10,
+      "maxGlassSharePct": 0,
+      "minContentSharePct": 78,
+      "maxDistinctRadii": 2
+    },
+    "personality": {
+      "brandCharacter": "Cold monochrome aerospace precision instrument",
+      "energyBand": "kinetic",
+      "signatures": [
+        "0px angular HUD",
+        "3-column hairline telemetry grid",
+        "LiDAR mint scan highlights"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 92,
+      "maxDistinctRadii": 2,
+      "maxFontFamilies": 2,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": false,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:10.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:aevion",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:aevion"
+    },
+    "occasion": {
+      "productType": "showcase",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "scroll_stage_hud"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "laptop",
+        "monitor"
+      ],
+      "forbidden": [
+        "watch"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": false,
+    "usesShadows": false,
+    "usesMiddleDots": false,
+    "usesAllCaps": true,
+    "usesWidenedTracking": true,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": true,
+    "usesPillControls": false,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": false,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": false,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:aevion:monochrome-hud",
+      "sourceId": "src:aevion",
+      "dimension": "visual",
+      "name": "Cold Monochrome Aerospace HUD",
+      "archetype": "pale_monochrome_hud",
+      "structuralSignature": [
+        "Cold ice-white ground (#fdfdfd) paired with deep graphite-marine ink (#24363f) and 24% alpha 1px grid hairlines",
+        "Zero border-radius on all controls and cells, reserving circular 9999px strictly for 3D coordinate pins",
+        "Single restrained LiDAR mint accent (#a7eed8) used for laser scan highlights rather than loud fills"
+      ],
+      "parameterAnchors": {
+        "buttonRadiusPx": 0,
+        "hairlineWidthPx": 1,
+        "hudHeightPx": 76
+      },
+      "qualitativeFeel": "Retro-futuristic angular white precision instrument inspired by cold technical concept sheets",
+      "antiExemplars": [
+        "Dark neon cyberpunk glow soup",
+        "Rounded SaaS cards with soft grey drop shadows",
+        "Multi-color status pill badges"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://www.awwwards.com/lidar-drone-scanning-case-study.html"
+    },
+    {
+      "id": "ex:aevion:hybrid-scroll-timeline",
+      "sourceId": "src:aevion",
+      "dimension": "motion",
+      "name": "Hybrid Scrub-Autonomous 3D Timeline",
+      "archetype": "shared_timeline_with_breathers",
+      "structuralSignature": [
+        "Single continuous timeline blending scroll-scrubbed camera travel with fixed-pace autonomous mechanical chapters",
+        "Intentional non-3D break sections unmount the WebGL layer to reset visual rhythm",
+        "Dynamic CSS clip-path inset frames the 3D object directly inside a sticky 3-column hairline grid"
+      ],
+      "parameterAnchors": {
+        "scrollViewportRatio": 19.68,
+        "stageDurationMs": 500,
+        "controlDurationMs": 150
+      },
+      "qualitativeFeel": "Weighted precision mechanism with zero rubbery overshoot and clean deceleration",
+      "antiExemplars": [
+        "Constant uninterrupted 3D spin with no breathing room",
+        "Bouncy spring overshoot on aerospace hardware controls"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://www.awwwards.com/lidar-drone-scanning-case-study.html"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:aevion:sharp-hud",
+      "sourceId": "src:aevion",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "components",
+      "ontologyNodeId": "look.shape",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Keep HUD controls and hairline grid cells sharp at 0px radius; reserve circles for spatial pins.",
+      "check": {
+        "kind": "radius_budget",
+        "maxDistinctStructural": 2
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.9
+    },
+    {
+      "id": "rule:aevion:z-stack",
+      "sourceId": "src:aevion",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "layout",
+      "polarity": "require",
+      "statement": "Keep fixed WebGL canvas below sticky content and fixed HUD with pointer-events none.",
+      "check": {
+        "kind": "z_index_monotonic"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.9
+    }
+  ]
+}

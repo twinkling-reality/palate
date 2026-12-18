@@ -1,0 +1,648 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:chai-discovery",
+  "name": "Chai Discovery",
+  "source": {
+    "id": "src:chai-discovery",
+    "kind": "live_site",
+    "name": "Chai Discovery",
+    "url": "https://www.chaidiscovery.com/",
+    "capturedAt": "2026-12-18T14:20:12.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f3f2ee",
+        "oklch": [
+          0.9608,
+          0.0054,
+          95.1
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#eeece7",
+        "oklch": [
+          0.9432,
+          0.007,
+          88.64
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#000000",
+        "oklch": [
+          0,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#332b1f",
+        "oklch": [
+          0.2941,
+          0.0237,
+          77.68
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#63533c",
+        "oklch": [
+          0.452,
+          0.041,
+          76.42
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#e0ddd4",
+        "oklch": [
+          0.8974,
+          0.0126,
+          91.53
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#5771fe",
+        "oklch": [
+          0.6075,
+          0.2105,
+          270.9
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#f0f2fa",
+        "oklch": [
+          0.9619,
+          0.0109,
+          274.89
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 6,
+        "card": 8,
+        "input": 6,
+        "hud": 15
+      },
+      "gridUnitPx": 2
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Labil Grotesk",
+        "fallbacks": [
+          "Geist",
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "Fragment Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 48,
+        "lineHeightPx": 49,
+        "weight": 500,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 36,
+        "lineHeightPx": 51,
+        "weight": 500,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 28,
+        "lineHeightPx": 40,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 21,
+        "lineHeightPx": 30,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "scroll_stage_hud",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 18,
+      "maxContentWidthPx": 1425,
+      "containerPaddingPx": 18,
+      "baseUnitPx": 2
+    },
+    "spacingScalePx": [
+      4,
+      6,
+      8,
+      12,
+      18,
+      24,
+      36,
+      48
+    ],
+    "zLayers": [
+      {
+        "name": "hero_canvas",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "floating_announcement",
+        "zIndex": 10,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "frame",
+        "label"
+      ],
+      "heightPx": 28,
+      "paddingX": 12,
+      "paddingY": 6,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "translucent_outline",
+        "solid"
+      ],
+      "antiPatterns": [
+        "Heavy multi-layer drop shadows"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 200,
+      "panel": 300,
+      "stage": 400
+    },
+    "energy": {
+      "peakVelocity": 4.452,
+      "peakAcceleration": 8.613,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "systems_frontier",
+    "casingBySlot": {
+      "control": "uppercase",
+      "heading": "sentence_case",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 10,
+      "bannedFillerPatterns": [
+        "Revolutionary",
+        "Supercharge"
+      ],
+      "requiredStructureNotes": [
+        "Title Case scientific navigation paired with crisp uppercase hairline CTAs"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 4,
+      "wordCount": 5,
+      "avgLabelWords": 1.25,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 1,
+      "sentenceCaseRatio": 0,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 4
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px periwinkle ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": false,
+      "directManipulation": false,
+      "minHitTargetPx": 25
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Inspect molecular platform"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": true,
+      "showConfidence": false,
+      "fallbackBehavior": "static molecular figure"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": false,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 18,
+      "maxGlassSharePct": 10,
+      "minContentSharePct": 82,
+      "maxDistinctRadii": 3
+    },
+    "personality": {
+      "brandCharacter": "Editorial warm-stone and periwinkle computational biology lab",
+      "energyBand": "restrained",
+      "signatures": [
+        "Labil Grotesk + Fragment Mono",
+        "Warm parchment (#f3f2ee) paired with molecular periwinkle (#5771fe)",
+        "4-link slim top bar"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": false,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 90,
+      "maxDistinctRadii": 3,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": false,
+      "supportsDarkScheme": false,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:12.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:chai-discovery",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:chai-discovery"
+    },
+    "occasion": {
+      "productType": "showcase",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "bio_research_portal"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": false,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": true,
+    "usesBackdropBlur": true,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": true,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": false,
+    "usesPillControls": true,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": false,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": false,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:chai-discovery:molecular-stone",
+      "sourceId": "src:chai-discovery",
+      "dimension": "visual",
+      "name": "Molecular Periwinkle & Warm Bio Paper",
+      "archetype": "scientific_lab_portal",
+      "structuralSignature": [
+        "Crisp white and warm alabaster (#f3f2ee / #eeece7) grounds contrasted with singular molecular periwinkle (#5771fe)",
+        "Labil Grotesk + Fragment Mono with tabular figures on research metrics",
+        "Minimal 4-item navigation header framing a full-viewport molecular stage"
+      ],
+      "parameterAnchors": {
+        "buttonRadiusPx": 6,
+        "cardRadiusPx": 8,
+        "navItems": 4
+      },
+      "qualitativeFeel": "Calm, high-trust scientific discovery laboratory balancing warmth and precision",
+      "antiExemplars": [
+        "Stock medical blue templates",
+        "Crowded mega-menus",
+        "Playful cartoon biotech illustrations"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://www.chaidiscovery.com/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:chai-discovery:tabular-bio",
+      "sourceId": "src:chai-discovery",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "typography",
+      "ontologyNodeId": "look.typesetting",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Set benchmark and molecular telemetry readouts in Fragment Mono with tabular numerals.",
+      "check": {
+        "kind": "pairing_numeric_mono"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.88
+    }
+  ]
+}

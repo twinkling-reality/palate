@@ -1,0 +1,665 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:supermemory",
+  "name": "Supermemory",
+  "source": {
+    "id": "src:supermemory",
+    "kind": "live_site",
+    "name": "Supermemory",
+    "url": "https://supermemory.ai/",
+    "capturedAt": "2026-12-18T14:20:21.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f5f8fd",
+        "oklch": [
+          0.9783,
+          0.0074,
+          260.73
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#efeee9",
+        "oklch": [
+          0.9485,
+          0.0067,
+          97.35
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#091120",
+        "oklch": [
+          0.1786,
+          0.0335,
+          262.11
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#1e293b",
+        "oklch": [
+          0.2795,
+          0.0368,
+          260.03
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#5b6472",
+        "oklch": [
+          0.5006,
+          0.025,
+          259.18
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#e9e9eb",
+        "oklch": [
+          0.9346,
+          0.0027,
+          286.35
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#0562ef",
+        "oklch": [
+          0.5425,
+          0.2255,
+          260.63
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#9ec6f7",
+        "oklch": [
+          0.8152,
+          0.0817,
+          253.8
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "sharp_zero",
+      "radiiByRole": {
+        "button": 0,
+        "card": 2,
+        "input": 2,
+        "hud": 0
+      },
+      "gridUnitPx": 4
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Geist",
+        "fallbacks": [
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "serif": {
+        "name": "Geist Serif",
+        "fallbacks": [
+          "Georgia",
+          "serif"
+        ],
+        "classification": "editorial_serif"
+      },
+      "mono": {
+        "name": "Geist Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "monumental_contrast",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 56,
+        "lineHeightPx": 57,
+        "weight": 400,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 44,
+        "lineHeightPx": 62,
+        "weight": 400,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 28,
+        "lineHeightPx": 40,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 20,
+        "lineHeightPx": 28,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 16,
+      "maxContentWidthPx": 1425,
+      "containerPaddingPx": 40,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      40,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "flow_canvas",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "none"
+      },
+      {
+        "name": "blueprint_header",
+        "zIndex": 20,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": true,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "frame",
+        "mono_label"
+      ],
+      "heightPx": 36,
+      "paddingX": 16,
+      "paddingY": 8,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "cobalt_primary",
+        "dashed_secondary"
+      ],
+      "antiPatterns": [
+        "Soft blurred pastel cards"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.23,
+          1,
+          0.32,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "secondary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 80,
+      "control": 140,
+      "panel": 260,
+      "stage": 500
+    },
+    "energy": {
+      "peakVelocity": 4.291,
+      "peakAcceleration": 8.44,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "systems_frontier",
+    "casingBySlot": {
+      "control": "uppercase",
+      "heading": "sentence_case",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 9,
+      "bannedFillerPatterns": [
+        "Revolutionize",
+        "Magic"
+      ],
+      "requiredStructureNotes": [
+        "Benchmark-driven developer language naming LongMemEval and retrieval metrics directly"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 5,
+      "wordCount": 7,
+      "avgLabelWords": 1.4,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0.6,
+      "sentenceCaseRatio": 0.4,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": false,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 8
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": false,
+      "annotationsAtRest": true
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px cobalt outline",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": true,
+      "minHitTargetPx": 32
+    },
+    "feedback": {
+      "confirmationStyle": "inline",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Start building with memory API"
+    },
+    "modelOutput": {
+      "streaming": true,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": true,
+      "showConfidence": false,
+      "fallbackBehavior": "inline benchmark snapshot"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "summary",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 22,
+      "maxGlassSharePct": 4,
+      "minContentSharePct": 80,
+      "maxDistinctRadii": 2
+    },
+    "personality": {
+      "brandCharacter": "Architectural cobalt blueprint for AI memory infrastructure",
+      "energyBand": "kinetic",
+      "signatures": [
+        "Geist Serif + Geist + Geist Mono triad",
+        "0px sharp blueprint buttons + 1px dashed borders",
+        "Cobalt (#0562ef) + warm paper (#efeee9) contrast"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 28,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 92,
+      "maxDistinctRadii": 2,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": false,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:21.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:supermemory",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:supermemory"
+    },
+    "occasion": {
+      "productType": "dev_tool",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "memory_infra_landing"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": true,
+    "usesEmDashInUi": true,
+    "usesColoredSideStripes": true,
+    "usesSprings": false,
+    "usesEmojiInUi": true,
+    "honorsReducedMotion": true,
+    "usesPillControls": false,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": false,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": true
+  },
+  "exemplars": [
+    {
+      "id": "ex:supermemory:cobalt-blueprint",
+      "sourceId": "src:supermemory",
+      "dimension": "visual",
+      "name": "Cobalt Architectural Memory Blueprint",
+      "archetype": "engineering_blueprint_grid",
+      "structuralSignature": [
+        "Single-family Geist Serif + Geist Sans + Geist Mono typographic triad",
+        "0px sharp rectangular controls paired with 1px dotted/dashed architectural dividers",
+        "OKLCH-aware cobalt (#0562ef) and warm sandstone (#efeee9) contrast anchored by cubic-bezier(0.23, 1, 0.32, 1)"
+      ],
+      "parameterAnchors": {
+        "buttonRadiusPx": 0,
+        "controlDurationMs": 140,
+        "headerHeightPx": 60
+      },
+      "qualitativeFeel": "Crisp technical engineering blueprint that feels fast, empirical, and structured",
+      "antiExemplars": [
+        "Generic dark purple AI gradient cards",
+        "Rounded pill button soup"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://supermemory.ai/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:supermemory:sharp-blueprint",
+      "sourceId": "src:supermemory",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "visual",
+      "ontologyNodeId": "look.shape",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Keep primary blueprint actions sharp at 0px radius with 140ms cubic-bezier(0.23, 1, 0.32, 1) response.",
+      "check": {
+        "kind": "radius_budget",
+        "maxDistinctStructural": 2
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.9
+    }
+  ]
+}

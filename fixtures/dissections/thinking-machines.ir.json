@@ -1,0 +1,672 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:thinking-machines",
+  "name": "Thinking Machines Lab",
+  "source": {
+    "id": "src:thinking-machines",
+    "kind": "live_site",
+    "name": "Thinking Machines Lab",
+    "url": "https://thinkingmachines.ai/",
+    "capturedAt": "2026-12-18T14:20:23.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f3f3f2",
+        "oklch": [
+          0.9639,
+          0.0013,
+          106.42
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#e8e8e6",
+        "oklch": [
+          0.9304,
+          0.0027,
+          106.45
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#282828",
+        "oklch": [
+          0.2768,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#3c3836",
+        "oklch": [
+          0.3441,
+          0.0066,
+          48.52
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#676767",
+        "oklch": [
+          0.5138,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#969696",
+        "oklch": [
+          0.6731,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#0155bf",
+        "oklch": [
+          0.4752,
+          0.1807,
+          258.69
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#d0d0d0",
+        "oklch": [
+          0.8576,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 2,
+        "card": 6,
+        "input": 2,
+        "hud": 8
+      },
+      "gridUnitPx": 2
+    }
+  },
+  "typography": {
+    "families": {
+      "display": {
+        "name": "Chakra Petch",
+        "fallbacks": [
+          "GT America",
+          "sans-serif"
+        ],
+        "classification": "geometric_display"
+      },
+      "sans": {
+        "name": "GT America",
+        "fallbacks": [
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "serif": {
+        "name": "Iowan Old Style BT",
+        "fallbacks": [
+          "Iowan Old Style",
+          "Georgia",
+          "serif"
+        ],
+        "classification": "editorial_serif"
+      },
+      "mono": {
+        "name": "GT America Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "editorial_flat",
+    "roles": {
+      "display": {
+        "familyRole": "display",
+        "sizePx": 30,
+        "lineHeightPx": 43,
+        "weight": 500,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 24,
+        "lineHeightPx": 34,
+        "weight": 400,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 20,
+        "lineHeightPx": 28,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 550,
+        "letterSpacingEm": -0.01,
+        "epistemic": "inferred"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 17,
+        "lineHeightPx": 24,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "tufte_three_track",
+    "grid": {
+      "columns": 1,
+      "columnGapPx": 20,
+      "maxContentWidthPx": 660,
+      "containerPaddingPx": 20,
+      "baseUnitPx": 2
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      28,
+      40,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "essay_column",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "overlay",
+        "zIndex": 1002,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": true,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "underline_link"
+      ],
+      "heightPx": 24,
+      "paddingX": 8,
+      "paddingY": 4,
+      "radiusRole": "button",
+      "borderStyle": "none",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "inline_link",
+        "announcement_pill"
+      ],
+      "antiPatterns": [
+        "Full-bleed hero banners distracting from essay text"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "secondary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 180,
+      "panel": 250,
+      "stage": 450
+    },
+    "energy": {
+      "peakVelocity": 6.075,
+      "peakAcceleration": 13.667,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "editorial_workshop",
+    "casingBySlot": {
+      "control": "title_case",
+      "heading": "sentence_case",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": true,
+      "separatorGlyph": "none",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 10,
+      "bannedFillerPatterns": [
+        "Revolutionize",
+        "Supercharge"
+      ],
+      "requiredStructureNotes": [
+        "Restrained research manifesto voice with direct technical nomenclature"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 6,
+      "wordCount": 8,
+      "avgLabelWords": 1.33,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0.833,
+      "sentenceCaseRatio": 0.167,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        2,
+        4
+      ],
+      "monotonicHeadings": false,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 5
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 3,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "disabled"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "2px cobalt focus ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": false,
+      "directManipulation": false,
+      "minHitTargetPx": 23
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Read research letter"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": true,
+      "showConfidence": false,
+      "fallbackBehavior": "static editorial essay"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": false,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 5,
+      "maxGlassSharePct": 0,
+      "minContentSharePct": 92,
+      "maxDistinctRadii": 3
+    },
+    "personality": {
+      "brandCharacter": "Minimalist white-paper monograph with geometric technical wordmark",
+      "energyBand": "still",
+      "signatures": [
+        "Iowan Old Style BT 17px prose + Chakra Petch uppercase wordmark",
+        "660px single reading track on #ffffff / #f3f3f2",
+        "Brand cobalt (#0155bf) reserved for links and scientific notes"
+      ],
+      "delightMode": "none"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 95,
+      "maxDistinctRadii": 3,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": false,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:23.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:thinking-machines",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:thinking-machines"
+    },
+    "occasion": {
+      "productType": "editorial",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "research_essay"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": false,
+    "usesAllCaps": true,
+    "usesWidenedTracking": true,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": true,
+    "usesColoredSideStripes": true,
+    "usesSprings": false,
+    "usesEmojiInUi": true,
+    "honorsReducedMotion": true,
+    "usesPillControls": true,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": false,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:thinking-machines:essay-monograph",
+      "sourceId": "src:thinking-machines",
+      "dimension": "typography",
+      "name": "660px Iowan Old Style & Chakra Petch Monograph",
+      "archetype": "frontier_lab_essay",
+      "structuralSignature": [
+        "660px centered reading column set in 17px Iowan Old Style serif on #ffffff ground",
+        "Geometric Chakra Petch uppercase wordmark contrasted against warm #282828 prose ink and #0155bf cobalt links",
+        "Zero hero photography or stock visual banners; prose carries the entire page"
+      ],
+      "parameterAnchors": {
+        "maxContentWidthPx": 660,
+        "bodySizePx": 17,
+        "accentHex": 155
+      },
+      "qualitativeFeel": "Quiet Bell Labs monograph clarity updated for modern AI research",
+      "antiExemplars": [
+        "Hero carousel cards",
+        "Stock abstract 3D blobs"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://thinkingmachines.ai/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:thinking-machines:reading-measure",
+      "sourceId": "src:thinking-machines",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "typography",
+      "ontologyNodeId": "layout.grid",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Keep long-form scientific prose within 45ch to 72ch (660px) using Iowan Old Style at 17px.",
+      "check": {
+        "kind": "one_primary_surface"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.94
+    }
+  ]
+}
