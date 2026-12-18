@@ -1,0 +1,665 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:mercury",
+  "name": "Mercury",
+  "source": {
+    "id": "src:mercury",
+    "kind": "live_site",
+    "name": "Mercury",
+    "url": "https://mercury.com/",
+    "capturedAt": "2026-12-18T14:20:19.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#fbfcfd",
+        "oklch": [
+          0.9906,
+          0.0017,
+          247.84
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f2f2f7",
+        "oklch": [
+          0.9626,
+          0.0066,
+          286.27
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#f5f4fd",
+        "oklch": [
+          0.9705,
+          0.012,
+          291.29
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#181c20",
+        "oklch": [
+          0.224,
+          0.0099,
+          248.27
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#363644",
+        "oklch": [
+          0.3387,
+          0.0244,
+          285.02
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#535461",
+        "oklch": [
+          0.4498,
+          0.0211,
+          282.02
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#dddde5",
+        "oklch": [
+          0.8999,
+          0.0108,
+          286.18
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#4d68eb",
+        "oklch": [
+          0.5713,
+          0.1992,
+          270.1
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#e4e8fc",
+        "oklch": [
+          0.9339,
+          0.0274,
+          276.84
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 9999,
+        "card": 12,
+        "input": 9999,
+        "hud": 8
+      },
+      "gridUnitPx": 4
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Arcadia",
+        "fallbacks": [
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "serif": {
+        "name": "Tiempos Headline",
+        "fallbacks": [
+          "Georgia",
+          "serif"
+        ],
+        "classification": "editorial_serif"
+      },
+      "mono": {
+        "name": "IBM Plex Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 70,
+        "lineHeightPx": 71,
+        "weight": 400,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 48,
+        "lineHeightPx": 49,
+        "weight": 400,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 32,
+        "lineHeightPx": 45,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 24,
+        "lineHeightPx": 34,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 24,
+      "maxContentWidthPx": 1265,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "hero_backdrop",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "none"
+      },
+      {
+        "name": "floating_nav",
+        "zIndex": 30,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "surface",
+        "label"
+      ],
+      "heightPx": 40,
+      "paddingX": 18,
+      "paddingY": 10,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "indigo_primary",
+        "frosted_secondary"
+      ],
+      "antiPatterns": [
+        "Aggressive red/green trading ticker noise"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.2,
+          1,
+          0.4,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "secondary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.65,
+          0.05,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 200,
+      "panel": 360,
+      "stage": 600
+    },
+    "energy": {
+      "peakVelocity": 4.843,
+      "peakAcceleration": 10.401,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "editorial_workshop",
+    "casingBySlot": {
+      "control": "sentence_case",
+      "heading": "sentence_case",
+      "telemetry": "sentence_case",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": true,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 9,
+      "bannedFillerPatterns": [
+        "Hustle",
+        "Crush it"
+      ],
+      "requiredStructureNotes": [
+        "Calm institutional banking authority with transparent FDIC disclosures"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 5,
+      "wordCount": 7,
+      "avgLabelWords": 1.4,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0.6,
+      "sentenceCaseRatio": 0.4,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 6
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": false,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "disabled"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "2px indigo focus ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": false,
+      "minHitTargetPx": 32
+    },
+    "feedback": {
+      "confirmationStyle": "inline",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Open account or launch interactive banking demo"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "interactive demo account"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 12,
+      "maxGlassSharePct": 8,
+      "minContentSharePct": 82,
+      "maxDistinctRadii": 4
+    },
+    "personality": {
+      "brandCharacter": "Serene archival banking instrument with cool lilac-tinted neutrals",
+      "energyBand": "restrained",
+      "signatures": [
+        "Arcadia + Tiempos Headline + IBM Plex Mono",
+        "Cool neutral #fbfcfd / #f2f2f7 paired with banking indigo (#4d68eb)",
+        "Tabular ledger figures and calm atmospheric pacing"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 32,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 94,
+      "maxDistinctRadii": 4,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:19.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:mercury",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:mercury"
+    },
+    "occasion": {
+      "productType": "consumer_app",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "fintech_banking"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": true,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": true,
+    "usesPillControls": true,
+    "usesHairlineDividers": false,
+    "supportsDarkMode": true,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:mercury:serene-ledger",
+      "sourceId": "src:mercury",
+      "dimension": "visual",
+      "name": "Serene Cool-Neutral Banking Precision",
+      "archetype": "calm_fintech_ledger",
+      "structuralSignature": [
+        "Cool archival ground (#fbfcfd) with subtle lilac-slate surfaces (#f2f2f7 / #f5f4fd) and #181c20 ink",
+        "Tiempos Headline editorial poise paired with Arcadia UI controls and IBM Plex Mono tabular balances",
+        "Single indigo action (#4d68eb) with zero promotional exclamation noise"
+      ],
+      "parameterAnchors": {
+        "controlHeightPx": 40,
+        "minHitTargetPx": 32,
+        "cardRadiusPx": 12
+      },
+      "qualitativeFeel": "Calm, trustworthy financial sanctuary rather than a loud banking sales page",
+      "antiExemplars": [
+        "Red urgency countdown banners",
+        "Cluttered promotional credit-card grids"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://mercury.com/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:mercury:tabular-ledgers",
+      "sourceId": "src:mercury",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "typography",
+      "ontologyNodeId": "look.typesetting",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Align all account balances and financial metrics using tabular numerals in IBM Plex Mono.",
+      "check": {
+        "kind": "pairing_numeric_mono"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.95
+    }
+  ]
+}

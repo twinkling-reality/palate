@@ -1,0 +1,665 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:cursor",
+  "name": "Cursor",
+  "source": {
+    "id": "src:cursor",
+    "kind": "live_site",
+    "name": "Cursor",
+    "url": "https://cursor.com/",
+    "capturedAt": "2026-12-18T14:20:13.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "dark",
+    "palette": {
+      "ground": {
+        "hex": "#14120b",
+        "oklch": [
+          0.1821,
+          0.0139,
+          94.03
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#1b1913",
+        "oklch": [
+          0.2135,
+          0.0118,
+          91.77
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#26251e",
+        "oklch": [
+          0.2631,
+          0.0127,
+          100.51
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#edecec",
+        "oklch": [
+          0.9439,
+          0.0011,
+          17.18
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#d7d6d5",
+        "oklch": [
+          0.8766,
+          0.0018,
+          67.8
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#96948c",
+        "oklch": [
+          0.6659,
+          0.0118,
+          95.24
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#2f2d25",
+        "oklch": [
+          0.2965,
+          0.0143,
+          95.52
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#1f8a65",
+        "oklch": [
+          0.5654,
+          0.1101,
+          164.5
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#1a3b2e",
+        "oklch": [
+          0.3228,
+          0.0458,
+          165.77
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#ff6b6b",
+        "oklch": [
+          0.7116,
+          0.1812,
+          22.84
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#f0a944",
+        "oklch": [
+          0.7856,
+          0.1409,
+          72.28
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#6be0a0",
+        "oklch": [
+          0.8219,
+          0.1411,
+          157.25
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 9999,
+        "card": 12,
+        "input": 6,
+        "hud": 20
+      },
+      "gridUnitPx": 4
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "CursorGothic",
+        "fallbacks": [
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "serif": {
+        "name": "EB Garamond",
+        "fallbacks": [
+          "Georgia",
+          "serif"
+        ],
+        "classification": "editorial_serif"
+      },
+      "mono": {
+        "name": "Berkeley Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 48,
+        "lineHeightPx": 49,
+        "weight": 400,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 36,
+        "lineHeightPx": 51,
+        "weight": 500,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 28,
+        "lineHeightPx": 40,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 22,
+        "lineHeightPx": 31,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 20,
+      "maxContentWidthPx": 1265,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48
+    ],
+    "zLayers": [
+      {
+        "name": "hero_stage",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "floating_header",
+        "zIndex": 30,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "surface",
+        "label"
+      ],
+      "heightPx": 36,
+      "paddingX": 16,
+      "paddingY": 8,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "ivory_solid",
+        "warm_ghost"
+      ],
+      "antiPatterns": [
+        "Cold blue-black generic developer dark themes"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          1,
+          0.36,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "quick": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.25,
+          1,
+          0.5,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 75,
+      "control": 150,
+      "panel": 260,
+      "stage": 420
+    },
+    "energy": {
+      "peakVelocity": 4.452,
+      "peakAcceleration": 8.613,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "systems_frontier",
+    "casingBySlot": {
+      "control": "sentence_case",
+      "heading": "sentence_case",
+      "telemetry": "sentence_case",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 8,
+      "bannedFillerPatterns": [
+        "Supercharge",
+        "10x"
+      ],
+      "requiredStructureNotes": [
+        "Sparse editorial restraint naming coding primitives directly"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 5,
+      "wordCount": 5,
+      "avgLabelWords": 1,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 1,
+      "sentenceCaseRatio": 0,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 6
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "pressed"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px warm ivory focus ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": true,
+      "minHitTargetPx": 24
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": true,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Download editor or inspect release"
+    },
+    "modelOutput": {
+      "streaming": true,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "inline diff preview"
+    },
+    "agency": {
+      "autonomyLevel": "autonomous_with_guard",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "summary",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 8,
+      "maxGlassSharePct": 6,
+      "minContentSharePct": 86,
+      "maxDistinctRadii": 4
+    },
+    "personality": {
+      "brandCharacter": "Warm charcoal editorial IDE with Berkeley Mono engineering craft",
+      "energyBand": "restrained",
+      "signatures": [
+        "Warm dark earth-charcoal (#14120b / #1b1913) + light warm stone (#f7f7f4) dual theme",
+        "CursorGothic + EB Garamond + Berkeley Mono",
+        "Ultra-fast 75ms micro-response"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 92,
+      "maxDistinctRadii": 4,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:13.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:cursor",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:cursor"
+    },
+    "occasion": {
+      "productType": "dev_tool",
+      "platform": "web",
+      "theme": "dark",
+      "moment": "rest",
+      "surface": "ide_editorial_home"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": true,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": true,
+    "honorsReducedMotion": true,
+    "usesPillControls": true,
+    "usesHairlineDividers": false,
+    "supportsDarkMode": true,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:cursor:warm-charcoal-ide",
+      "sourceId": "src:cursor",
+      "dimension": "visual",
+      "name": "Warm Earth-Charcoal & Berkeley Mono Craft",
+      "archetype": "editorial_developer_studio",
+      "structuralSignature": [
+        "Warm #14120b / #1b1913 charcoal palette (paired with #f7f7f4 warm stone light theme) rather than cold slate blue-black",
+        "CursorGothic sans paired with EB Garamond editorial voice and Berkeley Mono code specimens",
+        "75ms micro transitions with prefers-reduced-motion support and tabular numerals"
+      ],
+      "parameterAnchors": {
+        "microDurationMs": 75,
+        "minHitTargetPx": 24,
+        "cardRadiusPx": 12
+      },
+      "qualitativeFeel": "Tactile, warm studio tool that respects both literary craft and engineering velocity",
+      "antiExemplars": [
+        "Generic cold blue-gray SaaS dark mode",
+        "Cluttered hero badges"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://cursor.com/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:cursor:warm-neutral-pairing",
+      "sourceId": "src:cursor",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "typography",
+      "ontologyNodeId": "combinations.pairing.type_pairs",
+      "layer": "combinations",
+      "polarity": "require",
+      "statement": "Render code metrics and identifiers in Berkeley Mono with tabular-nums enabled.",
+      "check": {
+        "kind": "pairing_numeric_mono"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.92
+    }
+  ]
+}

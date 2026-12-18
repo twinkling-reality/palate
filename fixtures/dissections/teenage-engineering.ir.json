@@ -1,0 +1,647 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:teenage-engineering",
+  "name": "Teenage Engineering",
+  "source": {
+    "id": "src:teenage-engineering",
+    "kind": "live_site",
+    "name": "Teenage Engineering",
+    "url": "https://teenage.engineering/",
+    "capturedAt": "2026-12-18T14:20:22.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#f5f5f5",
+        "oklch": [
+          0.9702,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#e5e5e5",
+        "oklch": [
+          0.9219,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#0f0e12",
+        "oklch": [
+          0.1668,
+          0.0084,
+          296.92
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#231f20",
+        "oklch": [
+          0.2442,
+          0.0064,
+          0.59
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#767676",
+        "oklch": [
+          0.5658,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#cccccc",
+        "oklch": [
+          0.8452,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#ed2024",
+        "oklch": [
+          0.6048,
+          0.233,
+          27.33
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#f1f2f2",
+        "oklch": [
+          0.9604,
+          0.0011,
+          197.14
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "sharp_zero",
+      "radiiByRole": {
+        "button": 0,
+        "card": 0,
+        "input": 0,
+        "hud": 0
+      },
+      "gridUnitPx": 2
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Univers Next Pro",
+        "fallbacks": [
+          "Helvetica Neue",
+          "Arial",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "TechnoType",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "editorial_flat",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 28,
+        "lineHeightPx": 40,
+        "weight": 300,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 20,
+        "lineHeightPx": 28,
+        "weight": 400,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 550,
+        "letterSpacingEm": -0.01,
+        "epistemic": "inferred"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 11,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 10,
+        "lineHeightPx": 14,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "canvas_hud",
+    "grid": {
+      "columns": 4,
+      "columnGapPx": 2,
+      "maxContentWidthPx": 1265,
+      "containerPaddingPx": 0,
+      "baseUnitPx": 2
+    },
+    "spacingScalePx": [
+      2,
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "zLayers": [
+      {
+        "name": "tile_grid",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "black_top_strip",
+        "zIndex": 20,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": true,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "card": {
+      "role": "card",
+      "anatomyParts": [
+        "matte_tile",
+        "number_stamp",
+        "seam"
+      ],
+      "heightPx": 240,
+      "paddingX": 12,
+      "paddingY": 12,
+      "radiusRole": "card",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "hardware_tile"
+      ],
+      "antiPatterns": [
+        "Rounded consumer e-commerce cards",
+        "Marketing callout ribbons"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.25,
+          0.1,
+          0.25,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 80,
+      "control": 140,
+      "panel": 240,
+      "stage": 400
+    },
+    "energy": {
+      "peakVelocity": 2.288,
+      "peakAcceleration": 7.708,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "restrained"
+    }
+  },
+  "voice": {
+    "register": "telemetry_technical",
+    "casingBySlot": {
+      "control": "lowercase",
+      "heading": "lowercase",
+      "telemetry": "lowercase",
+      "body": "lowercase"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "none",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 2,
+      "maxHeadingWords": 6,
+      "bannedFillerPatterns": [
+        "Buy now",
+        "Best seller"
+      ],
+      "requiredStructureNotes": [
+        "Strict lowercase industrial hardware nomenclature matching synthesizer faceplate markings"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 6,
+      "wordCount": 6,
+      "avgLabelWords": 1,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0,
+      "sentenceCaseRatio": 0,
+      "lowercaseRatio": 1,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 8
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": false,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 3,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px signal red border",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": false,
+      "directManipulation": true,
+      "minHitTargetPx": 24
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Inspect industrial hardware tile"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": false,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "static product spec"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": false,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 4,
+      "maxGlassSharePct": 0,
+      "minContentSharePct": 92,
+      "maxDistinctRadii": 1
+    },
+    "personality": {
+      "brandCharacter": "Braun-inspired Swedish industrial audio hardware catalogue",
+      "energyBand": "still",
+      "signatures": [
+        "Matte #f5f5f5 industrial gray + #0f0e12 ink + #ed2024 signal red",
+        "Strict 0px razor tile seams and 100% lowercase Univers typography",
+        "Zero gradients, zero pills, zero marketing chrome"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": false,
+      "allowZoom": false
+    },
+    "coherence": {
+      "minTokenAdherencePct": 98,
+      "maxDistinctRadii": 1,
+      "maxFontFamilies": 2,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": false,
+      "supportsDarkScheme": false,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:22.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:teenage-engineering",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:teenage-engineering"
+    },
+    "occasion": {
+      "productType": "showcase",
+      "platform": "web",
+      "theme": "light",
+      "moment": "rest",
+      "surface": "hardware_catalogue"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": false,
+    "usesShadows": true,
+    "usesMiddleDots": false,
+    "usesAllCaps": true,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": true,
+    "honorsReducedMotion": false,
+    "usesPillControls": false,
+    "usesHairlineDividers": false,
+    "supportsDarkMode": false,
+    "blocksZoom": true,
+    "usesTabularNums": false,
+    "usesTextWrapBalance": false,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:te:swiss-industrial-grid",
+      "sourceId": "src:teenage-engineering",
+      "dimension": "visual",
+      "name": "Matte Hardware Faceplate Grid",
+      "archetype": "industrial_audio_catalogue",
+      "structuralSignature": [
+        "Matte neutral gray (#f5f5f5) modular 4-column grid with razor 0px corners and zero gradients",
+        "Stark black top header strip with ultra-thin line icons and strict lowercase Univers labels",
+        "Single industrial signal-red accent (#ed2024) calibrated like physical synthesizer LED indicators"
+      ],
+      "parameterAnchors": {
+        "cardRadiusPx": 0,
+        "columns": 4,
+        "accentHex": 2024
+      },
+      "qualitativeFeel": "Physical anodized aluminum instrument catalogue translated directly onto the web",
+      "antiExemplars": [
+        "Soft rounded consumer e-commerce cards",
+        "Title Case promotional hero slogans"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://teenage.engineering/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:te:lowercase-faceplate",
+      "sourceId": "src:teenage-engineering",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "voice",
+      "ontologyNodeId": "words.voice",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Keep navigation and product controls strictly lowercase within 1 to 2 words.",
+      "check": {
+        "kind": "casing_match",
+        "slot": "control",
+        "rule": "lowercase"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.9
+    }
+  ]
+}

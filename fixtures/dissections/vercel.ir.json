@@ -1,0 +1,659 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:vercel",
+  "name": "Vercel",
+  "source": {
+    "id": "src:vercel",
+    "kind": "live_site",
+    "name": "Vercel",
+    "url": "https://vercel.com/",
+    "capturedAt": "2026-12-18T14:20:24.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "dark",
+    "palette": {
+      "ground": {
+        "hex": "#000000",
+        "oklch": [
+          0,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#111111",
+        "oklch": [
+          0.1776,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#18181b",
+        "oklch": [
+          0.2103,
+          0.0059,
+          285.89
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#e4e4e7",
+        "oklch": [
+          0.9197,
+          0.004,
+          286.32
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#a1a1aa",
+        "oklch": [
+          0.7118,
+          0.0129,
+          286.07
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#262626",
+        "oklch": [
+          0.2686,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#0070f3",
+        "oklch": [
+          0.5731,
+          0.2145,
+          258.25
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#1c2b45",
+        "oklch": [
+          0.2894,
+          0.0521,
+          260.89
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#ff6b6b",
+        "oklch": [
+          0.7116,
+          0.1812,
+          22.84
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#f0a944",
+        "oklch": [
+          0.7856,
+          0.1409,
+          72.28
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#6be0a0",
+        "oklch": [
+          0.8219,
+          0.1411,
+          157.25
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 9999,
+        "card": 12,
+        "input": 6,
+        "hud": 8
+      },
+      "gridUnitPx": 4
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "GeistSans",
+        "fallbacks": [
+          "Geist",
+          "Inter",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "Geist Mono",
+        "fallbacks": [
+          "SF Mono",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 48,
+        "lineHeightPx": 49,
+        "weight": 600,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 40,
+        "lineHeightPx": 57,
+        "weight": 600,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 32,
+        "lineHeightPx": 45,
+        "weight": 600,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 24,
+        "lineHeightPx": 34,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 16,
+        "lineHeightPx": 23,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 16,
+      "maxContentWidthPx": 1265,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "grid_stage",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "top_header",
+        "zIndex": 40,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "surface",
+        "label"
+      ],
+      "heightPx": 40,
+      "paddingX": 16,
+      "paddingY": 8,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "white_primary",
+        "hairline_ghost"
+      ],
+      "antiPatterns": [
+        "Low-contrast gray buttons on black canvas"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.16,
+          1,
+          0.3,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "standard": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.4,
+          0,
+          0.2,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 100,
+      "control": 160,
+      "panel": 260,
+      "stage": 420
+    },
+    "energy": {
+      "peakVelocity": 6.075,
+      "peakAcceleration": 13.667,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "systems_frontier",
+    "casingBySlot": {
+      "control": "title_case",
+      "heading": "sentence_case",
+      "telemetry": "uppercase",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 8,
+      "bannedFillerPatterns": [
+        "Magic",
+        "Supercharge"
+      ],
+      "requiredStructureNotes": [
+        "Concise cloud infrastructure primitives named in 1 to 3 words"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 6,
+      "wordCount": 11,
+      "avgLabelWords": 1.83,
+      "uppercaseRatio": 0.167,
+      "titleCaseRatio": 0.667,
+      "sentenceCaseRatio": 0.167,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": false,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 6
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "pressed",
+        "disabled"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "2px solid blue ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": false,
+      "minHitTargetPx": 32
+    },
+    "feedback": {
+      "confirmationStyle": "inline",
+      "undoSupported": false,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Deploy or inspect infrastructure primitives"
+    },
+    "modelOutput": {
+      "streaming": true,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "static architecture schematic"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "summary",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": false,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 6,
+      "maxGlassSharePct": 0,
+      "minContentSharePct": 86,
+      "maxDistinctRadii": 4
+    },
+    "personality": {
+      "brandCharacter": "Stark pure-black Geist monochrome infrastructure grid",
+      "energyBand": "restrained",
+      "signatures": [
+        "Pure #000000 / #ffffff monochrome contrast with 1px #262626 hairlines",
+        "GeistSans + Geist Mono + GeistPixel display accents",
+        "OKLCH color tokens and crisp 40px pill CTAs"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 32,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": false
+    },
+    "coherence": {
+      "minTokenAdherencePct": 96,
+      "maxDistinctRadii": 4,
+      "maxFontFamilies": 2,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:24.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:vercel",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:vercel"
+    },
+    "occasion": {
+      "productType": "dev_tool",
+      "platform": "web",
+      "theme": "dark",
+      "moment": "rest",
+      "surface": "cloud_infra_platform"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": true,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": true,
+    "usesPillControls": true,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": true,
+    "blocksZoom": true,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": true
+  },
+  "exemplars": [
+    {
+      "id": "ex:vercel:geist-monochrome",
+      "sourceId": "src:vercel",
+      "dimension": "visual",
+      "name": "Geist Pure Monochrome Hairline Grid",
+      "archetype": "architectural_cloud_console",
+      "structuralSignature": [
+        "Pure #000000 canvas with #ffffff high-contrast primary actions and #262626 1px grid seams",
+        "GeistSans + Geist Mono typographic system with tight -0.04em display tracking",
+        "OKLCH tokens, tabular figures, and zero decorative backdrop blur"
+      ],
+      "parameterAnchors": {
+        "controlHeightPx": 40,
+        "minHitTargetPx": 32,
+        "hairlineWidthPx": 1
+      },
+      "qualitativeFeel": "Unmistakable black-and-white Swiss engineering authority for cloud developers",
+      "antiExemplars": [
+        "Soft pastel gradients behind terminal widgets",
+        "Unaligned multi-radius cards"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://vercel.com/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:vercel:geist-grid",
+      "sourceId": "src:vercel",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "layout",
+      "ontologyNodeId": "layout.space",
+      "layer": "dimensions",
+      "polarity": "require",
+      "statement": "Snap all layout spacing and control heights cleanly to a 4px grid unit.",
+      "check": {
+        "kind": "grid_alignment",
+        "baseUnitPx": 4
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.95
+    }
+  ]
+}

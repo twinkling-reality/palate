@@ -1,0 +1,651 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:linear",
+  "name": "Linear",
+  "source": {
+    "id": "src:linear",
+    "kind": "live_site",
+    "name": "Linear",
+    "url": "https://linear.app/",
+    "capturedAt": "2026-12-18T14:20:18.000Z",
+    "license": {
+      "spdx": "Proprietary-Reference-Only",
+      "redistribution": "restricted"
+    },
+    "standing": "taste"
+  },
+  "visual": {
+    "polarity": "dark",
+    "palette": {
+      "ground": {
+        "hex": "#08090a",
+        "oklch": [
+          0.139,
+          0.0029,
+          246.26
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#121316",
+        "oklch": [
+          0.187,
+          0.0063,
+          271.07
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#1b1d22",
+        "oklch": [
+          0.2308,
+          0.0101,
+          268.24
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#f7f8f8",
+        "oklch": [
+          0.9784,
+          0.0011,
+          197.14
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#d0d6e0",
+        "oklch": [
+          0.8744,
+          0.0152,
+          260.73
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#8a8f98",
+        "oklch": [
+          0.6488,
+          0.0146,
+          262.36
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#23252a",
+        "oklch": [
+          0.2645,
+          0.0098,
+          268.31
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#5e6ad2",
+        "oklch": [
+          0.5674,
+          0.1585,
+          275.21
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#282c4f",
+        "oklch": [
+          0.3077,
+          0.0629,
+          277.09
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#ff6b6b",
+        "oklch": [
+          0.7116,
+          0.1812,
+          22.84
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "warning": {
+        "hex": "#f0a944",
+        "oklch": [
+          0.7856,
+          0.1409,
+          72.28
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      },
+      "success": {
+        "hex": "#6be0a0",
+        "oklch": [
+          0.8219,
+          0.1411,
+          157.25
+        ],
+        "alpha": 1,
+        "epistemic": "inferred"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "flat_hairline",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "button": 8,
+        "card": 12,
+        "input": 6,
+        "hud": 9999
+      },
+      "gridUnitPx": 4
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Inter",
+        "fallbacks": [
+          "-apple-system",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "mono": {
+        "name": "SF Mono",
+        "fallbacks": [
+          "ui-monospace",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "classic_scale",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 56,
+        "lineHeightPx": 57,
+        "weight": 500,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 44,
+        "lineHeightPx": 62,
+        "weight": 500,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 28,
+        "lineHeightPx": 40,
+        "weight": 500,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 20,
+        "lineHeightPx": 28,
+        "weight": 500,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 18,
+        "lineHeightPx": 26,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "inferred"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 15,
+        "lineHeightPx": 21,
+        "weight": 400,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "split_workspace",
+    "grid": {
+      "columns": 12,
+      "columnGapPx": 24,
+      "maxContentWidthPx": 1265,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 4
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32,
+      48,
+      64
+    ],
+    "zLayers": [
+      {
+        "name": "product_stage",
+        "zIndex": 1,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "sticky_nav",
+        "zIndex": 30,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": false,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "surface",
+        "hairline_rim",
+        "label"
+      ],
+      "heightPx": 40,
+      "paddingX": 16,
+      "paddingY": 8,
+      "radiusRole": "button",
+      "borderStyle": "hairline",
+      "states": {
+        "rest": "default surface and hairline token",
+        "hover": "subtle contrast shift",
+        "active": "pressed tactile feedback",
+        "focus": "visible keyboard focus ring",
+        "disabled": "reduced opacity, pointer-events none"
+      },
+      "variants": [
+        "primary_light",
+        "secondary_dark"
+      ],
+      "antiPatterns": [
+        "Loud neon shadows on dark backgrounds"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.32,
+          0.72,
+          0,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 100,
+      "control": 160,
+      "panel": 260,
+      "stage": 420
+    },
+    "energy": {
+      "peakVelocity": 4.217,
+      "peakAcceleration": 14.254,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    }
+  },
+  "voice": {
+    "register": "systems_frontier",
+    "casingBySlot": {
+      "control": "sentence_case",
+      "heading": "sentence_case",
+      "telemetry": "sentence_case",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 8,
+      "bannedFillerPatterns": [
+        "Supercharge",
+        "Click here"
+      ],
+      "requiredStructureNotes": [
+        "Terse, high-precision sentence-case verbs naming exact software workflows"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 6,
+      "wordCount": 8,
+      "avgLabelWords": 1.33,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0.833,
+      "sentenceCaseRatio": 0.167,
+      "lowercaseRatio": 0,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 5,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": false
+    },
+    "navigation": {
+      "globalNavStyle": "top_bar",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 6
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "side_panel",
+      "defaultCollapsed": true,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "pressed",
+        "selected",
+        "disabled"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px indigo focus ring",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": true,
+      "minHitTargetPx": 32
+    },
+    "feedback": {
+      "confirmationStyle": "subtle_state",
+      "undoSupported": true,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Inspect software workflow"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": false,
+      "showConfidence": false,
+      "fallbackBehavior": "static workflow frame"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "summary",
+      "reversibleActions": true
+    }
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 8,
+      "maxGlassSharePct": 4,
+      "minContentSharePct": 84,
+      "maxDistinctRadii": 3
+    },
+    "personality": {
+      "brandCharacter": "Low-glare obsidian architectural precision for software teams",
+      "energyBand": "restrained",
+      "signatures": [
+        "#08090a obsidian ground with crisp 1px #23252a hairlines",
+        "Inter tight-tracked display + tabular figures",
+        "cubic-bezier(0.32, 0.72, 0, 1) silky deceleration"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 32,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 95,
+      "maxDistinctRadii": 3,
+      "maxFontFamilies": 2,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:18.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:linear",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "Proprietary-Reference-Only",
+        "redistribution": "restricted"
+      },
+      "independenceGroup": "grp:linear"
+    },
+    "occasion": {
+      "productType": "dev_tool",
+      "platform": "web",
+      "theme": "dark",
+      "moment": "rest",
+      "surface": "product_workspace"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "phone",
+        "tablet",
+        "laptop",
+        "monitor"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": true,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": true,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": true,
+    "usesPillControls": true,
+    "usesHairlineDividers": true,
+    "supportsDarkMode": true,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:linear:obsidian-precision",
+      "sourceId": "src:linear",
+      "dimension": "visual",
+      "name": "Obsidian Low-Glare Architectural Surface",
+      "archetype": "dark_precision_instrument",
+      "structuralSignature": [
+        "Deep #08090a ground stepped subtly to #121316 and #1b1d22 with 1px #23252a hairlines",
+        "High-contrast #f7f8f8 ink paired with muted #8a8f98 metadata and restrained #5e6ad2 accent",
+        "Zero exclamation marks, zero em dashes, strict monotonic h1..h4 hierarchy"
+      ],
+      "parameterAnchors": {
+        "controlHeightPx": 40,
+        "minHitTargetPx": 32,
+        "gridUnitPx": 4
+      },
+      "qualitativeFeel": "Engineered dark-room precision built for high-frequency keyboard work",
+      "antiExemplars": [
+        "Bright neon cyan/pink cyberpunk cards",
+        "Cluttered multi-color dashboard widgets"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://linear.app/"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:linear:dark-monochrome-ink",
+      "sourceId": "src:linear",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "visual",
+      "ontologyNodeId": "combinations.pairing.colour_pairs",
+      "layer": "combinations",
+      "polarity": "require",
+      "statement": "Keep primary text strictly achromatic (#f7f8f8) on obsidian dark neutral surfaces (#08090a).",
+      "check": {
+        "kind": "pairing_no_chromatic_on_dark_neutral"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.95
+    }
+  ]
+}

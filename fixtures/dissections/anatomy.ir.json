@@ -1,0 +1,801 @@
+{
+  "schemaVersion": "palate.ir/v3",
+  "id": "ir:anatomy",
+  "name": "Anatomy Interactive Figures",
+  "source": {
+    "id": "src:anatomy",
+    "kind": "live_site",
+    "name": "Anatomy Interactive Figures",
+    "url": "https://skills.wheresryan.sh/anatomy",
+    "capturedAt": "2026-12-18T14:20:11.000Z",
+    "license": {
+      "spdx": "MIT",
+      "redistribution": "permissive"
+    },
+    "standing": "taste",
+    "notes": "Measured from live site https://skills.wheresryan.sh/anatomy. Captures Tufte 3-track layout, flat 14px typographic hierarchy with EB Garamond italics, containerless live figures, and shared-math readout architecture."
+  },
+  "visual": {
+    "polarity": "light",
+    "palette": {
+      "ground": {
+        "hex": "#fafafa",
+        "oklch": [
+          0.9851,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "surface": {
+        "hex": "#f1f1f1",
+        "oklch": [
+          0.9581,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "elevated": {
+        "hex": "#ffffff",
+        "oklch": [
+          1,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "ink": {
+        "hex": "#171717",
+        "oklch": [
+          0.2046,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkSecondary": {
+        "hex": "#525252",
+        "oklch": [
+          0.4386,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "inkMuted": {
+        "hex": "#8f8f8f",
+        "oklch": [
+          0.65,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "hairline": {
+        "hex": "#ebebeb",
+        "oklch": [
+          0.9401,
+          0,
+          0
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accent": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "accentMuted": {
+        "hex": "#e3e8ef",
+        "oklch": [
+          0.9292,
+          0.0109,
+          256.7
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "danger": {
+        "hex": "#c0392b",
+        "oklch": [
+          0.5433,
+          0.174,
+          29.7
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "warning": {
+        "hex": "#a8650f",
+        "oklch": [
+          0.5689,
+          0.1234,
+          64.54
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      },
+      "success": {
+        "hex": "#2f8a57",
+        "oklch": [
+          0.5661,
+          0.1168,
+          155.04
+        ],
+        "alpha": 1,
+        "epistemic": "measured"
+      }
+    },
+    "pairs": [
+      {
+        "id": "pair:ink-ground",
+        "fgRole": "ink",
+        "bgRole": "ground",
+        "usage": "body",
+        "minApcaLc": 75
+      },
+      {
+        "id": "pair:inkSecondary-ground",
+        "fgRole": "inkSecondary",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 55
+      },
+      {
+        "id": "pair:ink-surface",
+        "fgRole": "ink",
+        "bgRole": "surface",
+        "usage": "ui",
+        "minApcaLc": 60
+      },
+      {
+        "id": "pair:accent-ground",
+        "fgRole": "accent",
+        "bgRole": "ground",
+        "usage": "ui",
+        "minApcaLc": 60
+      }
+    ],
+    "surfaceTreatment": {
+      "elevationModel": "isometric_shaded",
+      "hairlineWidthPx": 1,
+      "cornerStrategy": "role_laddered",
+      "radiiByRole": {
+        "figure": 0,
+        "button": 8,
+        "card": 12,
+        "code": 4
+      },
+      "gridUnitPx": 2,
+      "radiusSetPx": [
+        0,
+        4,
+        8,
+        12
+      ],
+      "strokeStyle": {
+        "widthPx": 1,
+        "borderTintMatchesFillHue": true,
+        "dividerPolicy": "whitespace_only"
+      },
+      "depth": {
+        "shadowBlurPx": 8,
+        "shadowOpacity": 0.04,
+        "backdropBlurPx": 0,
+        "glassSurfaceCount": 0
+      }
+    }
+  },
+  "typography": {
+    "families": {
+      "sans": {
+        "name": "Inter",
+        "fallbacks": [
+          "system-ui",
+          "sans-serif"
+        ],
+        "classification": "neo_grotesque"
+      },
+      "serif": {
+        "name": "EB Garamond",
+        "fallbacks": [
+          "Georgia",
+          "serif"
+        ],
+        "classification": "editorial_serif"
+      },
+      "mono": {
+        "name": "SF Mono",
+        "fallbacks": [
+          "ui-monospace",
+          "Menlo",
+          "Consolas",
+          "monospace"
+        ],
+        "classification": "technical_mono"
+      }
+    },
+    "hierarchyMode": "editorial_flat",
+    "roles": {
+      "display": {
+        "familyRole": "sans",
+        "sizePx": 24,
+        "lineHeightPx": 34,
+        "weight": 400,
+        "letterSpacingEm": -0.05,
+        "epistemic": "measured"
+      },
+      "h1": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 550,
+        "letterSpacingEm": -0.03,
+        "epistemic": "measured"
+      },
+      "h2": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 550,
+        "letterSpacingEm": -0.02,
+        "epistemic": "measured"
+      },
+      "h3": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 550,
+        "letterSpacingEm": -0.01,
+        "epistemic": "measured"
+      },
+      "lead": {
+        "familyRole": "sans",
+        "sizePx": 23,
+        "lineHeightPx": 33,
+        "weight": 400,
+        "letterSpacingEm": -0.01,
+        "maxMeasureCh": 56,
+        "epistemic": "measured"
+      },
+      "body": {
+        "familyRole": "sans",
+        "sizePx": 14,
+        "lineHeightPx": 20,
+        "weight": 450,
+        "letterSpacingEm": 0,
+        "maxMeasureCh": 64,
+        "epistemic": "measured"
+      },
+      "ui": {
+        "familyRole": "sans",
+        "sizePx": 13,
+        "lineHeightPx": 18,
+        "weight": 500,
+        "letterSpacingEm": 0,
+        "epistemic": "measured"
+      },
+      "mono": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 17,
+        "weight": 400,
+        "letterSpacingEm": 0.02,
+        "epistemic": "measured"
+      },
+      "caption": {
+        "familyRole": "mono",
+        "sizePx": 12,
+        "lineHeightPx": 16,
+        "weight": 400,
+        "letterSpacingEm": 0.01,
+        "epistemic": "inferred"
+      }
+    }
+  },
+  "layout": {
+    "topology": "tufte_three_track",
+    "grid": {
+      "columns": 3,
+      "columnGapPx": 48,
+      "maxContentWidthPx": 982,
+      "railWidthPx": 168,
+      "marginWidthPx": 168,
+      "containerPaddingPx": 24,
+      "baseUnitPx": 2
+    },
+    "spacingScalePx": [
+      4,
+      6,
+      8,
+      12,
+      14,
+      16,
+      18,
+      20,
+      24,
+      28,
+      32,
+      36,
+      48,
+      56,
+      72
+    ],
+    "zLayers": [
+      {
+        "name": "canvas",
+        "zIndex": 2,
+        "positioning": "absolute",
+        "pointerEvents": "none"
+      },
+      {
+        "name": "figure_stage",
+        "zIndex": 5,
+        "positioning": "static",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "sticky_rail",
+        "zIndex": 20,
+        "positioning": "sticky",
+        "pointerEvents": "auto"
+      },
+      {
+        "name": "hud",
+        "zIndex": 40,
+        "positioning": "fixed",
+        "pointerEvents": "auto"
+      }
+    ],
+    "invariants": {
+      "singlePrimarySurface": true,
+      "containerlessFigures": true,
+      "noNestedCards": true
+    }
+  },
+  "components": {
+    "figure_frame": {
+      "role": "figure_frame",
+      "anatomyParts": [
+        "live_isometric_object",
+        "right_margin_hint",
+        "right_margin_readout",
+        "aria_live_mirror"
+      ],
+      "heightPx": 320,
+      "paddingX": 0,
+      "paddingY": 36,
+      "radiusRole": "figure",
+      "borderStyle": "none",
+      "states": {
+        "rest": "containerless 550px stage directly on #fafafa ground with 0px border and 0px radius",
+        "hover": "tactile pointer manipulation of physical subparts",
+        "active": "shared math model updates geometry, margin readout, and ARIA simultaneously",
+        "focus": "keyboard arrow manipulation on interactive part",
+        "disabled": "animation paused automatically when scrolled offscreen"
+      },
+      "variants": [
+        "pure_svg",
+        "hybrid_webgl_svg"
+      ],
+      "antiPatterns": [
+        "floating_flowchart_boxes",
+        "words_inside_drawings",
+        "boxed_diagram_card"
+      ]
+    },
+    "button": {
+      "role": "button",
+      "anatomyParts": [
+        "pill_surface",
+        "label"
+      ],
+      "heightPx": 28,
+      "paddingX": 12,
+      "paddingY": 4,
+      "radiusRole": "button",
+      "borderStyle": "none",
+      "states": {
+        "rest": "muted #8f8f8f text, transparent fill",
+        "hover": "subtle #f6f6f6 fill over 150ms ease",
+        "active": "#f1f1f1 well fill with #171717 ink",
+        "focus": "crisp focus ring",
+        "disabled": "faint #bdbdbd"
+      },
+      "variants": [
+        "theme_radio",
+        "copy_icon",
+        "prompt_row"
+      ],
+      "antiPatterns": [
+        "heavy_colored_cta",
+        "multi_line_button"
+      ]
+    },
+    "card": {
+      "role": "card",
+      "anatomyParts": [
+        "hairline_ring_surface",
+        "code_head",
+        "mono_body"
+      ],
+      "heightPx": 120,
+      "paddingX": 16,
+      "paddingY": 14,
+      "radiusRole": "card",
+      "borderStyle": "shadow_ring",
+      "states": {
+        "rest": "#ffffff surface with 1px rgba(0,0,0,0.04) ring and whisper elevation",
+        "hover": "copy icon reveals quietly",
+        "active": "copied confirmation",
+        "focus": "1px ring",
+        "disabled": "muted"
+      },
+      "variants": [
+        "code_block"
+      ],
+      "antiPatterns": [
+        "wrapping_diagrams_in_cards",
+        "nested_cards"
+      ]
+    }
+  },
+  "motion": {
+    "curves": {
+      "primary": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.22,
+          0.75,
+          0.2,
+          1
+        ],
+        "epistemic": "measured"
+      },
+      "snappy": {
+        "kind": "cubic_bezier",
+        "value": [
+          0.25,
+          0.1,
+          0.25,
+          1
+        ],
+        "epistemic": "measured"
+      }
+    },
+    "durationsMs": {
+      "micro": 120,
+      "control": 150,
+      "panel": 280,
+      "stage": 500
+    },
+    "energy": {
+      "peakVelocity": 3.572,
+      "peakAcceleration": 7.948,
+      "hasOvershoot": false,
+      "staggerMs": 40,
+      "energyBand": "kinetic"
+    },
+    "spatialChoreography": {
+      "engine": "hybrid_svg_webgl",
+      "timelineModel": "state_driven",
+      "sharedMathModel": true,
+      "reducedMotionFallback": "opacity_only",
+      "chapters": [
+        {
+          "id": "ch:interactive_object",
+          "progressRange": [
+            0,
+            1
+          ],
+          "playbackMode": "scrubbed",
+          "clipPathMode": "full",
+          "interactiveSignals": [
+            "pointer_drag",
+            "slider_scrub",
+            "theme_radio",
+            "keyboard_step"
+          ]
+        }
+      ]
+    }
+  },
+  "voice": {
+    "register": "editorial_workshop",
+    "casingBySlot": {
+      "control": "lowercase",
+      "heading": "sentence_case",
+      "telemetry": "sentence_case",
+      "body": "sentence_case"
+    },
+    "punctuation": {
+      "allowExclamation": false,
+      "allowEmDash": false,
+      "separatorGlyph": "·",
+      "bracketFraming": false
+    },
+    "lexicalBounds": {
+      "maxControlWords": 3,
+      "maxHeadingWords": 6,
+      "bannedFillerPatterns": [
+        "Click here",
+        "Welcome to",
+        "Learn more"
+      ],
+      "requiredStructureNotes": [
+        "Place hints and live readouts in the right margin rather than inside diagrams",
+        "Use sentence case headings and middot separators"
+      ]
+    },
+    "measuredStats": {
+      "sampleCount": 8,
+      "wordCount": 15,
+      "avgLabelWords": 1.88,
+      "uppercaseRatio": 0,
+      "titleCaseRatio": 0,
+      "sentenceCaseRatio": 0.375,
+      "lowercaseRatio": 0.625,
+      "exclamationCount": 0,
+      "emDashCount": 0
+    }
+  },
+  "information": {
+    "organisation": {
+      "singlePrimarySurface": true,
+      "maxTopLevelSections": 6,
+      "hideInternalMachinery": true,
+      "redundancyPolicy": "deduplicate"
+    },
+    "hierarchy": {
+      "headingLevels": [
+        1,
+        2,
+        3
+      ],
+      "monotonicHeadings": true,
+      "primaryContentFirst": true,
+      "glanceableReadouts": true,
+      "indentationDriven": true
+    },
+    "navigation": {
+      "globalNavStyle": "left_rail",
+      "wayBackPresent": true,
+      "searchFirst": false,
+      "maxNavItems": 8
+    },
+    "disclosure": {
+      "progressiveOnDemand": true,
+      "inspectSurface": "inline",
+      "defaultCollapsed": false,
+      "annotationsAtRest": false
+    },
+    "dataDisplay": {
+      "tabularNumbers": true,
+      "containerlessCharts": true,
+      "maxMetricsPerGroup": 4,
+      "epistemic": "measured"
+    }
+  },
+  "behaviour": {
+    "states": {
+      "requiredInteractiveStates": [
+        "rest",
+        "hover",
+        "focus",
+        "pressed",
+        "selected",
+        "disabled"
+      ],
+      "sharedStateGrammar": true,
+      "focusVisibleStyle": "1px crisp ink outline",
+      "loadingPattern": "inline_quiet"
+    },
+    "input": {
+      "primaryModalities": [
+        "pointer",
+        "keyboard"
+      ],
+      "keyboardShortcuts": true,
+      "directManipulation": true,
+      "minHitTargetPx": 28
+    },
+    "feedback": {
+      "confirmationStyle": "inline",
+      "undoSupported": true,
+      "soundFeedback": false,
+      "hapticFeedback": false
+    },
+    "flow": {
+      "preserveReadingPosition": true,
+      "entryDefaultAction": "Manipulate live figure directly"
+    },
+    "modelOutput": {
+      "streaming": false,
+      "showTelemetryInConsumer": false,
+      "showTelemetryInDevTool": true,
+      "showCitations": true,
+      "showConfidence": false,
+      "fallbackBehavior": "aria-live numeric mirror"
+    },
+    "agency": {
+      "autonomyLevel": "assist",
+      "requiresApprovalForDestructive": true,
+      "toolUseVisibility": "hidden",
+      "reversibleActions": true
+    }
+  },
+  "sound": {
+    "enabled": false,
+    "evidenceStatus": "open",
+    "epistemic": "inferred"
+  },
+  "haptics": {
+    "enabled": false,
+    "evidenceStatus": "open",
+    "epistemic": "inferred"
+  },
+  "combinations": {
+    "pairing": {
+      "borderTintMatchesFillHue": true,
+      "numericUsesMono": true,
+      "largeTypeLightWeight": true,
+      "smallTypeAvoidLightWeight": true,
+      "smallElementsPillThresholdPx": 24,
+      "noChromaticTextOnDarkNeutral": true,
+      "largeTypeFullContrast": true
+    },
+    "proportion": {
+      "maxPrimariesPerGroup": 1,
+      "maxAccentSharePct": 8,
+      "maxGlassSharePct": 0,
+      "minContentSharePct": 80,
+      "maxDistinctRadii": 4
+    },
+    "personality": {
+      "brandCharacter": "Calm tactile engineering monograph",
+      "energyBand": "restrained",
+      "signatures": [
+        "Containerless live figures on #fafafa",
+        "Right-margin shared-math readouts",
+        "EB Garamond italics paired with Inter 14px"
+      ],
+      "delightMode": "subtle_craft"
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "minBodyApcaLc": 75,
+      "minUiApcaLc": 60,
+      "minTargetSizePx": 24,
+      "focusVisibleRequired": true,
+      "reducedMotionRequired": true,
+      "allowZoom": true
+    },
+    "coherence": {
+      "minTokenAdherencePct": 95,
+      "maxDistinctRadii": 4,
+      "maxFontFamilies": 3,
+      "reuseFirst": true
+    },
+    "craft": {
+      "forbidClipping": true,
+      "forbidOverlap": true,
+      "hairlinePrecisionPx": 1
+    },
+    "systemPreferences": {
+      "supportsReducedMotion": true,
+      "supportsDarkScheme": true,
+      "supportsHighContrast": true
+    }
+  },
+  "facets": {
+    "time": {
+      "recordedAt": "2026-12-18T14:20:11.000Z"
+    },
+    "provenance": {
+      "sourceId": "src:anatomy",
+      "kind": "live_site",
+      "ownership": "third_party",
+      "measurement": "rendered_dom",
+      "license": {
+        "spdx": "MIT",
+        "redistribution": "permissive"
+      },
+      "independenceGroup": "grp:anatomy"
+    },
+    "occasion": {
+      "productType": "editorial",
+      "platform": "web",
+      "theme": "light",
+      "moment": "inspect",
+      "surface": "tufte_three_track"
+    },
+    "formFactor": {
+      "primary": "laptop",
+      "supported": [
+        "laptop",
+        "monitor",
+        "tablet"
+      ]
+    }
+  },
+  "codeTraits": {
+    "usesGradients": false,
+    "usesShadows": true,
+    "usesMiddleDots": true,
+    "usesAllCaps": false,
+    "usesWidenedTracking": false,
+    "usesBackdropBlur": false,
+    "usesEmDashInUi": false,
+    "usesColoredSideStripes": false,
+    "usesSprings": false,
+    "usesEmojiInUi": false,
+    "honorsReducedMotion": true,
+    "usesPillControls": false,
+    "usesHairlineDividers": false,
+    "supportsDarkMode": true,
+    "blocksZoom": false,
+    "usesTabularNums": true,
+    "usesTextWrapBalance": true,
+    "usesOklchInCode": false
+  },
+  "exemplars": [
+    {
+      "id": "ex:anatomy:object-as-explanation",
+      "sourceId": "src:anatomy",
+      "dimension": "layout",
+      "name": "The Object Is The Explanation",
+      "archetype": "tufte_containerless_instrument",
+      "structuralSignature": [
+        "Three-track grid (168px left rail, 550px main column, 168px right margin with 48px gaps)",
+        "Interactive figure renders directly on #fafafa ground with zero enclosing box or caption clutter",
+        "One shared mathematical state drives visual geometry, right-margin live numeric readouts, and ARIA text"
+      ],
+      "parameterAnchors": {
+        "readingColumnPx": 550,
+        "marginWidthPx": 168,
+        "columnGapPx": 48,
+        "strokeWeightPx": 0.6
+      },
+      "qualitativeFeel": "Calm, tactile engineering monograph where every moving part is truthful data",
+      "antiExemplars": [
+        "Boxed flowchart rectangles with floating labels and arrows",
+        "Explanatory filler paragraphs beneath every control",
+        "Disconnected animations that disagree with displayed numbers"
+      ],
+      "epistemic": "measured",
+      "referenceUrl": "https://skills.wheresryan.sh/anatomy"
+    }
+  ],
+  "rules": [
+    {
+      "id": "rule:anatomy:containerless",
+      "sourceId": "src:anatomy",
+      "standing": "taste",
+      "scope": {
+        "platform": "web"
+      },
+      "dimension": "layout",
+      "polarity": "require",
+      "statement": "Render live explanatory figures directly on the page ground with zero enclosing card container.",
+      "check": {
+        "kind": "containerless_figures"
+      },
+      "evidenceType": "dissected_reference",
+      "strength": 0.95
+    }
+  ]
+}
