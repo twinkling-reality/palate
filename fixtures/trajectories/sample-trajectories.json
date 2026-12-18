@@ -1,0 +1,2080 @@
+[
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:actions-one-axis",
+    "recordedAt": "2026-12-18T10:00:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:public-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "design_inspector",
+      "platform": "web",
+      "surface": "docked_sheet",
+      "formFactor": "laptop",
+      "occasion": "editing_controls"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t1:before",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "design_inspector",
+        "platform": "web",
+        "surface": "docked_sheet",
+        "formFactor": "laptop",
+        "occasion": "editing_controls"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "sheet-root",
+          "parentId": null,
+          "tag": "aside",
+          "role": "complementary",
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 1080,
+            "y": 0,
+            "w": 360,
+            "h": 900
+          },
+          "textExtent": {
+            "x": 1080,
+            "y": 0,
+            "w": 360,
+            "h": 900
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 2,
+          "key": "btn-close",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Close",
+          "text": "Close",
+          "textLines": 1,
+          "rect": {
+            "x": 1380,
+            "y": 16,
+            "w": 44,
+            "h": 28
+          },
+          "textExtent": {
+            "x": 1380,
+            "y": 16,
+            "w": 44,
+            "h": 28
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#f3f3f3",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 3,
+          "key": "btn-reset",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Clear",
+          "text": "Clear",
+          "textLines": 1,
+          "rect": {
+            "x": 1104,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "textExtent": {
+            "x": 1104,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 4,
+          "key": "btn-done",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Done",
+          "text": "Done",
+          "textLines": 1,
+          "rect": {
+            "x": 1344,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "textExtent": {
+            "x": 1344,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#050505",
+          "colorHex": "#ffffff",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": []
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t1:after",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "design_inspector",
+        "platform": "web",
+        "surface": "docked_sheet",
+        "formFactor": "laptop",
+        "occasion": "editing_controls"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "sheet-root",
+          "parentId": null,
+          "tag": "aside",
+          "role": "complementary",
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 1080,
+            "y": 0,
+            "w": 360,
+            "h": 900
+          },
+          "textExtent": {
+            "x": 1080,
+            "y": 0,
+            "w": 360,
+            "h": 900
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 3,
+          "key": "btn-reset",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Clear",
+          "text": "Clear",
+          "textLines": 1,
+          "rect": {
+            "x": 1104,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "textExtent": {
+            "x": 1104,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 4,
+          "key": "btn-done",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Done",
+          "text": "Done",
+          "textLines": 1,
+          "rect": {
+            "x": 1344,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "textExtent": {
+            "x": 1344,
+            "y": 844,
+            "w": 72,
+            "h": 32
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#050505",
+          "colorHex": "#ffffff",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": []
+    },
+    "beforeSummary": "Close button stranded in top-right header while Clear and Done sat at the bottom.",
+    "afterSummary": "All sheet actions aligned on one bottom axis with Clear and Done sharing a single baseline.",
+    "diff": {
+      "addedBoxKeys": [],
+      "removedBoxKeys": [
+        "btn-close"
+      ],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": {
+        "added": [],
+        "removed": []
+      },
+      "topologySignals": {
+        "boxCountDelta": -1,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 830,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      }
+    },
+    "ownerWords": "Put Clear and Done on one shared bottom row and remove the stranded top-right close button.",
+    "scope": {
+      "level": "surface",
+      "platform": "web",
+      "surface": "docked_sheet"
+    },
+    "ontologyTags": [
+      "layout.grouping",
+      "information.hierarchy"
+    ],
+    "craftConceptIds": [
+      "craft:actions-on-one-axis",
+      "craft:opens-on-controls"
+    ],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:actions-one-axis",
+        "trajectoryId": "traj:public:actions-one-axis",
+        "kind": "actions_on_one_axis",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": {
+          "failedBefore": true,
+          "passedAfter": true
+        },
+        "laterKeptEvaluations": {
+          "total": 0,
+          "falseAlarms": 0
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:row-same-size",
+    "recordedAt": "2026-12-18T10:15:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:public-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "workspace_shell",
+      "platform": "web",
+      "surface": "header_toolbar",
+      "formFactor": "laptop",
+      "occasion": "navigation"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t2:before",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "workspace_shell",
+        "platform": "web",
+        "surface": "header_toolbar",
+        "formFactor": "laptop",
+        "occasion": "navigation"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "toolbar",
+          "parentId": null,
+          "tag": "header",
+          "role": "banner",
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1440,
+            "h": 56
+          },
+          "textExtent": {
+            "x": 0,
+            "y": 0,
+            "w": 1440,
+            "h": 56
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#eaeaea",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 2,
+          "key": "btn-cloud",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Cloud",
+          "text": "Cloud",
+          "textLines": 1,
+          "rect": {
+            "x": 1120,
+            "y": 15,
+            "w": 68,
+            "h": 26
+          },
+          "textExtent": {
+            "x": 1120,
+            "y": 15,
+            "w": 68,
+            "h": 26
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 9999,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 3,
+          "key": "btn-mosaic",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Mosaic",
+          "text": "Mosaic",
+          "textLines": 1,
+          "rect": {
+            "x": 1196,
+            "y": 8,
+            "w": 80,
+            "h": 40
+          },
+          "textExtent": {
+            "x": 1196,
+            "y": 8,
+            "w": 80,
+            "h": 40
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#050505",
+          "colorHex": "#ffffff",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 9999,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": []
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t2:after",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "workspace_shell",
+        "platform": "web",
+        "surface": "header_toolbar",
+        "formFactor": "laptop",
+        "occasion": "navigation"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "toolbar",
+          "parentId": null,
+          "tag": "header",
+          "role": "banner",
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1440,
+            "h": 56
+          },
+          "textExtent": {
+            "x": 0,
+            "y": 0,
+            "w": 1440,
+            "h": 56
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#eaeaea",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 2,
+          "key": "btn-cloud",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Cloud",
+          "text": "Cloud",
+          "textLines": 1,
+          "rect": {
+            "x": 1120,
+            "y": 13,
+            "w": 68,
+            "h": 30
+          },
+          "textExtent": {
+            "x": 1120,
+            "y": 13,
+            "w": 68,
+            "h": 30
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 9999,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 3,
+          "key": "btn-mosaic",
+          "parentId": 1,
+          "tag": "button",
+          "role": "button",
+          "headingLevel": null,
+          "name": "Mosaic",
+          "text": "Mosaic",
+          "textLines": 1,
+          "rect": {
+            "x": 1196,
+            "y": 13,
+            "w": 80,
+            "h": 30
+          },
+          "textExtent": {
+            "x": 1196,
+            "y": 13,
+            "w": 80,
+            "h": 30
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#050505",
+          "colorHex": "#ffffff",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 9999,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": []
+    },
+    "beforeSummary": "Toolbar row mixed a 26px chip beside a 40px button on the same axis.",
+    "afterSummary": "All sibling toolbar controls locked to a uniform 30px height on one centerline.",
+    "diff": {
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [
+        {
+          "key": "btn-cloud",
+          "dx": 0,
+          "dy": -2,
+          "dw": 0,
+          "dh": 4
+        },
+        {
+          "key": "btn-mosaic",
+          "dx": 0,
+          "dy": 5,
+          "dw": 0,
+          "dh": -10
+        }
+      ],
+      "styleChanges": [],
+      "copyChanges": {
+        "added": [],
+        "removed": []
+      },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      }
+    },
+    "ownerWords": "Keep controls sharing a header row at the same height instead of mixing tall and short buttons.",
+    "scope": {
+      "level": "platform",
+      "platform": "web"
+    },
+    "ontologyTags": [
+      "layout.size",
+      "combinations.pairing.size_and_form"
+    ],
+    "craftConceptIds": [
+      "craft:row-same-size"
+    ],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:row-same-size",
+        "trajectoryId": "traj:public:row-same-size",
+        "kind": "row_same_size",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": {
+          "failedBefore": true,
+          "passedAfter": true
+        },
+        "laterKeptEvaluations": {
+          "total": 0,
+          "falseAlarms": 0
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:no-middle-dots-copy",
+    "recordedAt": "2026-12-18T10:30:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:public-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "editorial_reader",
+      "platform": "web",
+      "surface": "workspace_header",
+      "formFactor": "laptop",
+      "occasion": "reading"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t3:before",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "editorial_reader",
+        "platform": "web",
+        "surface": "workspace_header",
+        "formFactor": "laptop",
+        "occasion": "reading"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "meta-line",
+          "parentId": null,
+          "tag": "p",
+          "role": null,
+          "headingLevel": null,
+          "name": null,
+          "text": "14 systems · Dark polarity · Verified",
+          "textLines": 1,
+          "rect": {
+            "x": 32,
+            "y": 24,
+            "w": 320,
+            "h": 20
+          },
+          "textExtent": {
+            "x": 32,
+            "y": 24,
+            "w": 320,
+            "h": 20
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": null,
+          "colorHex": "#444444",
+          "filled": false,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": [
+        {
+          "slot": "telemetry",
+          "text": "14 systems · Dark polarity · Verified",
+          "boxKey": "meta-line"
+        }
+      ]
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t3:after",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "editorial_reader",
+        "platform": "web",
+        "surface": "workspace_header",
+        "formFactor": "laptop",
+        "occasion": "reading"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "meta-line",
+          "parentId": null,
+          "tag": "p",
+          "role": null,
+          "headingLevel": null,
+          "name": null,
+          "text": "Dark polarity, verified",
+          "textLines": 1,
+          "rect": {
+            "x": 32,
+            "y": 24,
+            "w": 320,
+            "h": 20
+          },
+          "textExtent": {
+            "x": 32,
+            "y": 24,
+            "w": 320,
+            "h": 20
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": null,
+          "colorHex": "#444444",
+          "filled": false,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": [
+        {
+          "slot": "telemetry",
+          "text": "Dark polarity, verified",
+          "boxKey": "meta-line"
+        }
+      ]
+    },
+    "beforeSummary": "Status strip chained metadata fragments with middle dots and a count prefix.",
+    "afterSummary": "Status strip stated polarity and verification status directly in plain prose with zero middle dots.",
+    "diff": {
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": {
+        "added": [
+          "Dark polarity, verified"
+        ],
+        "removed": [
+          "14 systems · Dark polarity · Verified"
+        ]
+      },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      }
+    },
+    "ownerWords": "Remove middle dots between labels and separate metadata with alignment or plain punctuation.",
+    "scope": {
+      "level": "global",
+      "platform": "all"
+    },
+    "ontologyTags": [
+      "words.voice"
+    ],
+    "craftConceptIds": [
+      "craft:space-over-dividers"
+    ],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:no-middle-dots",
+        "trajectoryId": "traj:public:no-middle-dots-copy",
+        "kind": "no_middle_dots",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": {
+          "failedBefore": true,
+          "passedAfter": true
+        },
+        "laterKeptEvaluations": {
+          "total": 0,
+          "falseAlarms": 0
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:apca-contrast-lock",
+    "recordedAt": "2026-12-18T10:45:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:public-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "developer_workbench",
+      "platform": "web",
+      "surface": "inspector_table",
+      "formFactor": "monitor",
+      "occasion": "data_dense"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t4:before",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "developer_workbench",
+        "platform": "web",
+        "surface": "inspector_table",
+        "formFactor": "monitor",
+        "occasion": "data_dense"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#08090a",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "dark-panel",
+          "parentId": null,
+          "tag": "section",
+          "role": null,
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 40,
+            "y": 40,
+            "w": 600,
+            "h": 220
+          },
+          "textExtent": {
+            "x": 40,
+            "y": 40,
+            "w": 600,
+            "h": 220
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#121316",
+          "colorHex": "#f7f8f8",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 2,
+          "key": "muted-label",
+          "parentId": 1,
+          "tag": "p",
+          "role": null,
+          "headingLevel": null,
+          "name": null,
+          "text": "Latency budget 150ms",
+          "textLines": 1,
+          "rect": {
+            "x": 64,
+            "y": 72,
+            "w": 280,
+            "h": 20
+          },
+          "textExtent": {
+            "x": 64,
+            "y": 72,
+            "w": 280,
+            "h": 20
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#121316",
+          "colorHex": "#474a54",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#08090a",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": [
+        {
+          "slot": "telemetry",
+          "text": "Latency budget 150ms",
+          "boxKey": "muted-label"
+        }
+      ]
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t4:after",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "developer_workbench",
+        "platform": "web",
+        "surface": "inspector_table",
+        "formFactor": "monitor",
+        "occasion": "data_dense"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#08090a",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "dark-panel",
+          "parentId": null,
+          "tag": "section",
+          "role": null,
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 40,
+            "y": 40,
+            "w": 600,
+            "h": 220
+          },
+          "textExtent": {
+            "x": 40,
+            "y": 40,
+            "w": 600,
+            "h": 220
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#121316",
+          "colorHex": "#f7f8f8",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 2,
+          "key": "muted-label",
+          "parentId": 1,
+          "tag": "p",
+          "role": null,
+          "headingLevel": null,
+          "name": null,
+          "text": "Latency budget 150ms",
+          "textLines": 1,
+          "rect": {
+            "x": 64,
+            "y": 72,
+            "w": 280,
+            "h": 20
+          },
+          "textExtent": {
+            "x": 64,
+            "y": 72,
+            "w": 280,
+            "h": 20
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#121316",
+          "colorHex": "#b8beca",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#08090a",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": [
+        {
+          "slot": "telemetry",
+          "text": "Latency budget 150ms",
+          "boxKey": "muted-label"
+        }
+      ]
+    },
+    "beforeSummary": "Secondary metadata text dropped to low contrast (#474a54 on #121316, APCA Lc below 60).",
+    "afterSummary": "Raised secondary ink lightness along the same cool neutral hue (#b8beca on #121316) to pass APCA Lc >= 60.",
+    "diff": {
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [
+        {
+          "key": "muted-label",
+          "property": "colorHex",
+          "before": "#474a54",
+          "after": "#b8beca"
+        }
+      ],
+      "copyChanges": {
+        "added": [],
+        "removed": []
+      },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      }
+    },
+    "ownerWords": "Keep secondary text legible against dark panels without muddying the surface contrast.",
+    "scope": {
+      "level": "global",
+      "platform": "all"
+    },
+    "ontologyTags": [
+      "combinations.pairing.colour_pairs",
+      "look.colour"
+    ],
+    "craftConceptIds": [
+      "craft:albers-polarity"
+    ],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:apca-contrast",
+        "trajectoryId": "traj:public:apca-contrast-lock",
+        "kind": "apca_contrast",
+        "params": {
+          "minLc": 60
+        },
+        "gateState": "active",
+        "verifiedOnTeachingPair": {
+          "failedBefore": true,
+          "passedAfter": true
+        },
+        "laterKeptEvaluations": {
+          "total": 0,
+          "falseAlarms": 0
+        }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:one-primary-surface",
+    "recordedAt": "2026-12-18T11:00:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:public-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "analytics_workspace",
+      "platform": "web",
+      "surface": "primary_workspace",
+      "formFactor": "laptop",
+      "occasion": "reviewing"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t5:before",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "analytics_workspace",
+        "platform": "web",
+        "surface": "primary_workspace",
+        "formFactor": "laptop",
+        "occasion": "reviewing"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1,
+          "key": "tablist",
+          "parentId": null,
+          "tag": "nav",
+          "role": "tablist",
+          "headingLevel": null,
+          "name": null,
+          "text": null,
+          "textLines": 0,
+          "rect": {
+            "x": 48,
+            "y": 24,
+            "w": 320,
+            "h": 36
+          },
+          "textExtent": {
+            "x": 48,
+            "y": 24,
+            "w": 320,
+            "h": 36
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": true,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 2,
+          "key": "tab-overview",
+          "parentId": 1,
+          "tag": "button",
+          "role": "tab",
+          "headingLevel": null,
+          "name": "Overview",
+          "text": "Overview",
+          "textLines": 1,
+          "rect": {
+            "x": 52,
+            "y": 28,
+            "w": 100,
+            "h": 28
+          },
+          "textExtent": {
+            "x": 52,
+            "y": 28,
+            "w": 100,
+            "h": 28
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#050505",
+          "colorHex": "#ffffff",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": "true",
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 3,
+          "key": "tab-details",
+          "parentId": 1,
+          "tag": "button",
+          "role": "tab",
+          "headingLevel": null,
+          "name": "Details",
+          "text": "Details",
+          "textLines": 1,
+          "rect": {
+            "x": 160,
+            "y": 28,
+            "w": 100,
+            "h": 28
+          },
+          "textExtent": {
+            "x": 160,
+            "y": 28,
+            "w": 100,
+            "h": 28
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 6,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": true,
+          "expanded": null,
+          "selected": "false",
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        },
+        {
+          "id": 4,
+          "key": "main-doc",
+          "parentId": null,
+          "tag": "main",
+          "role": "main",
+          "headingLevel": null,
+          "name": null,
+          "text": "Workspace",
+          "textLines": 1,
+          "rect": {
+            "x": 48,
+            "y": 80,
+            "w": 960,
+            "h": 720
+          },
+          "textExtent": {
+            "x": 48,
+            "y": 80,
+            "w": 960,
+            "h": 720
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": []
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:t5:after",
+      "capturedAt": "2026-12-18T12:00:00.000Z",
+      "context": {
+        "productType": "analytics_workspace",
+        "platform": "web",
+        "surface": "primary_workspace",
+        "formFactor": "laptop",
+        "occasion": "reviewing"
+      },
+      "viewport": {
+        "widthPx": 1440,
+        "heightPx": 900,
+        "dpr": 2
+      },
+      "scroll": {
+        "x": 0,
+        "y": 0,
+        "docHeightPx": 900
+      },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 4,
+          "key": "main-doc",
+          "parentId": null,
+          "tag": "main",
+          "role": "main",
+          "headingLevel": null,
+          "name": null,
+          "text": "Workspace",
+          "textLines": 1,
+          "rect": {
+            "x": 48,
+            "y": 32,
+            "w": 960,
+            "h": 768
+          },
+          "textExtent": {
+            "x": 48,
+            "y": 32,
+            "w": 960,
+            "h": 768
+          },
+          "opacity": 1,
+          "visibleShare": 1,
+          "position": "static",
+          "zIndex": null,
+          "bgHex": "#ffffff",
+          "colorHex": "#050505",
+          "filled": true,
+          "bordered": false,
+          "isMedia": false,
+          "font": {
+            "family": "Geist",
+            "sizePx": 14,
+            "weight": 400
+          },
+          "radiusPx": 0,
+          "paddingPx": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "focusable": false,
+          "expanded": null,
+          "selected": null,
+          "controlsId": null,
+          "domId": null,
+          "href": null
+        }
+      ],
+      "computedTokens": {
+        "groundHex": "#eaeaea",
+        "surfaceHex": "#ffffff",
+        "inkHex": "#050505",
+        "accentHex": "#386a34",
+        "baseSpacingPx": 4,
+        "radiiPx": [
+          0,
+          6,
+          9999
+        ],
+        "fontFamilies": [
+          "Newsreader",
+          "Geist",
+          "Geist Mono"
+        ],
+        "durationsMs": [
+          150,
+          220
+        ]
+      },
+      "copyLines": []
+    },
+    "beforeSummary": "Split related domain details across competing top-level tabs.",
+    "afterSummary": "Collapsed to one primary workspace with related details attached directly to entries.",
+    "diff": {
+      "addedBoxKeys": [],
+      "removedBoxKeys": [
+        "tablist",
+        "tab-overview",
+        "tab-details"
+      ],
+      "movedBoxes": [
+        {
+          "key": "main-doc",
+          "dx": 0,
+          "dy": -48,
+          "dw": 0,
+          "dh": 48
+        }
+      ],
+      "styleChanges": [],
+      "copyChanges": {
+        "added": [],
+        "removed": []
+      },
+      "topologySignals": {
+        "boxCountDelta": -3,
+        "maxMainShiftPx": 48,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": -1
+      }
+    },
+    "ownerWords": "Keep everything on one primary surface instead of splitting into parallel tabs.",
+    "scope": {
+      "level": "product",
+      "platform": "web",
+      "productType": "analytics_workspace"
+    },
+    "ontologyTags": [
+      "information.organisation",
+      "layout.grouping"
+    ],
+    "craftConceptIds": [
+      "craft:one-primary-surface"
+    ],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:one-surface",
+        "trajectoryId": "traj:public:one-primary-surface",
+        "kind": "one_surface",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": {
+          "failedBefore": true,
+          "passedAfter": true
+        },
+        "laterKeptEvaluations": {
+          "total": 0,
+          "falseAlarms": 0
+        }
+      }
+    ]
+  }
+]
