@@ -1,0 +1,615 @@
+import { createHash, randomUUID } from "node:crypto";
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import {
+  advanceCraftStage,
+  parseDesignIR,
+  parsePreferenceTrajectory,
+  SkillArtifactSchema,
+  type AcceptanceGatedCheck,
+  type CraftProgressRecord,
+  type CraftStage,
+  type DesignIR,
+  type PreferenceTrajectory,
+  type SkillArtifact
+} from "@palate/ir";
+
+export type LedgerActor = "owner" | "agent" | "dissector" | "verifier";
+
+export type LedgerEventKind =
+  | "source_ingested"
+  | "skill_ingested"
+  | "trajectory_recorded"
+  | "trajectory_superseded"
+  | "check_evaluated"
+  | "craft_progressed";
+
+export interface LedgerEvent {
+  seq: number;
+  eventId: string;
+  occurredAt: string;
+  kind: LedgerEventKind;
+  actor: LedgerActor;
+  payloadJson: string;
+  prevHash: string;
+  hash: string;
+}
+
+export interface LedgerIntegrityReport {
+  ok: boolean;
+  eventCount: number;
+  headHash: string;
+  brokenAtSeq?: number;
+  reason?: string;
+}
+
+const GENESIS_HASH = "0".repeat(64);
+
+function hashEvent(
+  eventId: string,
+  occurredAt: string,
+  kind: LedgerEventKind,
+  actor: LedgerActor,
+  payloadJson: string,
+  prevHash: string
+): string {
+  return createHash("sha256")
+    .update(`${prevHash}|${eventId}|${occurredAt}|${kind}|${actor}|${payloadJson}`)
+    .digest("hex");
+}
+
+export class PalateStore {
+  readonly storeDir: string;
+  readonly dbPath: string;
+  readonly jsonlPath: string;
+  protected readonly db: DatabaseSync;
+
+  constructor(storeDir: string) {
+    this.storeDir = storeDir;
+    mkdirSync(storeDir, { recursive: true });
+    this.dbPath = join(storeDir, "palate.db");
+    this.jsonlPath = join(storeDir, "ledger.jsonl");
+    this.db = new DatabaseSync(this.dbPath);
+    this.initSchema();
+  }
+
+  private initSchema(): void {
+    this.db.exec(`
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+
+      CREATE TABLE IF NOT EXISTS ledger_events (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        event_id TEXT NOT NULL UNIQUE,
+        occurred_at TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        actor TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        prev_hash TEXT NOT NULL,
+        hash TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS sources_view (
+        source_id TEXT PRIMARY KEY,
+        standing TEXT NOT NULL,
+        captured_at TEXT NOT NULL,
+        ir_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS skills_view (
+        source_id TEXT PRIMARY KEY,
+        standing TEXT NOT NULL,
+        skill_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS trajectories_view (
+        id TEXT PRIMARY KEY,
+        recorded_at TEXT NOT NULL,
+        platform TEXT NOT NULL,
+        surface TEXT NOT NULL,
+        standing TEXT NOT NULL,
+        superseded_by TEXT,
+        trajectory_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS checks_view (
+        id TEXT PRIMARY KEY,
+        trajectory_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        gate_state TEXT NOT NULL,
+        scope_level TEXT NOT NULL,
+        scope_platform TEXT NOT NULL,
+        scope_surface TEXT,
+        check_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS craft_progress_view (
+        concept_id TEXT PRIMARY KEY,
+        stage TEXT NOT NULL,
+        record_json TEXT NOT NULL
+      );
+    `);
+  }
+
+  protected getHeadHash(): string {
+    const row = this.db
+      .prepare("SELECT hash FROM ledger_events ORDER BY seq DESC LIMIT 1")
+      .get() as { hash: string } | undefined;
+    return row ? row.hash : GENESIS_HASH;
+  }
+
+  protected appendEvent(
+    kind: LedgerEventKind,
+    actor: LedgerActor,
+    payload: unknown,
+    occurredAt = new Date().toISOString()
+  ): LedgerEvent {
+    const eventId = `evt:${randomUUID()}`;
+    const payloadJson = JSON.stringify(payload);
+    const prevHash = this.getHeadHash();
+    const hash = hashEvent(eventId, occurredAt, kind, actor, payloadJson, prevHash);
+
+    const stmt = this.db.prepare(
+      `INSERT INTO ledger_events (event_id, occurred_at, kind, actor, payload_json, prev_hash, hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    );
+    const result = stmt.run(eventId, occurredAt, kind, actor, payloadJson, prevHash, hash);
+    const seq = Number(result.lastInsertRowid);
+    const event: LedgerEvent = {
+      seq,
+      eventId,
+      occurredAt,
+      kind,
+      actor,
+      payloadJson,
+      prevHash,
+      hash
+    };
+
+    appendFileSync(this.jsonlPath, `${JSON.stringify(event)}\n`, "utf8");
+    this.applyEventToViews(event);
+    return event;
+  }
+
+  protected applyEventToViews(event: LedgerEvent): void {
+    const payload = JSON.parse(event.payloadJson) as Record<string, unknown>;
+
+    switch (event.kind) {
+      case "source_ingested": {
+        const ir = parseDesignIR(payload.ir);
+        this.db
+          .prepare(
+            `INSERT INTO sources_view (source_id, standing, captured_at, ir_json)
+             VALUES (?, ?, ?, ?)
+             ON CONFLICT(source_id) DO UPDATE SET
+               standing = excluded.standing,
+               captured_at = excluded.captured_at,
+               ir_json = excluded.ir_json`
+          )
+          .run(ir.source.id, ir.source.standing, ir.source.capturedAt, JSON.stringify(ir));
+        break;
+      }
+
+      case "skill_ingested": {
+        const skill = SkillArtifactSchema.parse(payload.skill);
+        this.db
+          .prepare(
+            `INSERT INTO skills_view (source_id, standing, skill_json)
+             VALUES (?, ?, ?)
+             ON CONFLICT(source_id) DO UPDATE SET
+               standing = excluded.standing,
+               skill_json = excluded.skill_json`
+          )
+          .run(skill.sourceId, skill.standing, JSON.stringify(skill));
+        break;
+      }
+
+      case "trajectory_recorded": {
+        const traj = parsePreferenceTrajectory(payload.trajectory);
+        this.db
+          .prepare(
+            `INSERT INTO trajectories_view (id, recorded_at, platform, surface, standing, superseded_by, trajectory_json)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(id) DO UPDATE SET
+               recorded_at = excluded.recorded_at,
+               platform = excluded.platform,
+               surface = excluded.surface,
+               standing = excluded.standing,
+               superseded_by = excluded.superseded_by,
+               trajectory_json = excluded.trajectory_json`
+          )
+          .run(
+            traj.id,
+            traj.recordedAt,
+            traj.context.platform,
+            traj.context.surface,
+            traj.standing,
+            traj.supersededBy,
+            JSON.stringify(traj)
+          );
+
+        for (const check of traj.synthesizedChecks) {
+          this.db
+            .prepare(
+              `INSERT INTO checks_view (id, trajectory_id, kind, gate_state, scope_level, scope_platform, scope_surface, check_json)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 gate_state = excluded.gate_state,
+                 scope_level = excluded.scope_level,
+                 scope_platform = excluded.scope_platform,
+                 scope_surface = excluded.scope_surface,
+                 check_json = excluded.check_json`
+            )
+            .run(
+              check.id,
+              check.trajectoryId,
+              check.kind,
+              check.gateState,
+              traj.scope.level,
+              traj.scope.platform,
+              traj.scope.surface ?? traj.context.surface,
+              JSON.stringify(check)
+            );
+        }
+        break;
+      }
+
+      case "trajectory_superseded": {
+        const targetId = String(payload.targetId);
+        const supersededBy = String(payload.supersededBy);
+        const existing = this.db
+          .prepare("SELECT trajectory_json FROM trajectories_view WHERE id = ?")
+          .get(targetId) as { trajectory_json: string } | undefined;
+        if (existing) {
+          const parsed = parsePreferenceTrajectory(JSON.parse(existing.trajectory_json));
+          const updated: PreferenceTrajectory = {
+            ...parsed,
+            standing: "superseded",
+            supersededBy
+          };
+          this.db
+            .prepare(
+              `UPDATE trajectories_view
+               SET standing = ?, superseded_by = ?, trajectory_json = ?
+               WHERE id = ?`
+            )
+            .run("superseded", supersededBy, JSON.stringify(updated), targetId);
+
+          // Detach checks owned by superseded trajectories
+          const checkRows = this.db
+            .prepare("SELECT id, check_json FROM checks_view WHERE trajectory_id = ?")
+            .all(targetId) as Array<{ id: string; check_json: string }>;
+          for (const row of checkRows) {
+            const chk = JSON.parse(row.check_json) as AcceptanceGatedCheck;
+            const detached: AcceptanceGatedCheck = { ...chk, gateState: "detached" };
+            this.db
+              .prepare("UPDATE checks_view SET gate_state = ?, check_json = ? WHERE id = ?")
+              .run("detached", JSON.stringify(detached), row.id);
+          }
+        }
+        break;
+      }
+
+      case "check_evaluated": {
+        const checkId = String(payload.checkId);
+        const passed = Boolean(payload.passed);
+        const evaluatedAt = String(payload.evaluatedAt ?? event.occurredAt);
+        const row = this.db
+          .prepare("SELECT scope_level, check_json FROM checks_view WHERE id = ?")
+          .get(checkId) as { scope_level: string; check_json: string } | undefined;
+        if (row) {
+          const chk = JSON.parse(row.check_json) as AcceptanceGatedCheck;
+          const total = chk.laterKeptEvaluations.total + 1;
+          const falseAlarms = chk.laterKeptEvaluations.falseAlarms + (passed ? 0 : 1);
+          let nextState = chk.gateState;
+          let nextScope = row.scope_level;
+
+          if (!passed) {
+            // Auto-narrow broad scope on first false alarm; detach if already surface-scoped or repeated false alarm
+            if (chk.gateState === "active" && row.scope_level !== "surface") {
+              nextState = "narrowed";
+              nextScope = "surface";
+            } else {
+              nextState = "detached";
+            }
+          }
+
+          const updated: AcceptanceGatedCheck = {
+            ...chk,
+            gateState: nextState,
+            laterKeptEvaluations: {
+              total,
+              falseAlarms,
+              lastEvaluatedAt: evaluatedAt
+            }
+          };
+          this.db
+            .prepare(
+              `UPDATE checks_view
+               SET gate_state = ?, scope_level = ?, check_json = ?
+               WHERE id = ?`
+            )
+            .run(nextState, nextScope, JSON.stringify(updated), checkId);
+        }
+        break;
+      }
+
+      case "craft_progressed": {
+        const conceptId = String(payload.conceptId);
+        const observedStage = payload.stage as CraftStage;
+        const trajectoryId = typeof payload.trajectoryId === "string" ? payload.trajectoryId : undefined;
+        const existing = this.db
+          .prepare("SELECT record_json FROM craft_progress_view WHERE concept_id = ?")
+          .get(conceptId) as { record_json: string } | undefined;
+
+        const prev: CraftProgressRecord = existing
+          ? (JSON.parse(existing.record_json) as CraftProgressRecord)
+          : { conceptId, stage: "unseen", evidenceTrajectoryIds: [] };
+
+        const nextStage = advanceCraftStage(prev.stage, observedStage);
+        const evidence = trajectoryId && !prev.evidenceTrajectoryIds.includes(trajectoryId)
+          ? [...prev.evidenceTrajectoryIds, trajectoryId]
+          : prev.evidenceTrajectoryIds;
+
+        const updated: CraftProgressRecord = {
+          ...prev,
+          stage: nextStage,
+          evidenceTrajectoryIds: evidence,
+          ...(observedStage === "met" && !prev.metAt ? { metAt: event.occurredAt } : {}),
+          ...(observedStage === "guided" && !prev.guidedAt ? { guidedAt: event.occurredAt } : {}),
+          ...(observedStage === "unaided" && !prev.unaidedAt ? { unaidedAt: event.occurredAt } : {}),
+          ...(observedStage === "explained" && !prev.explainedAt ? { explainedAt: event.occurredAt } : {})
+        };
+
+        this.db
+          .prepare(
+            `INSERT INTO craft_progress_view (concept_id, stage, record_json)
+             VALUES (?, ?, ?)
+             ON CONFLICT(concept_id) DO UPDATE SET
+               stage = excluded.stage,
+               record_json = excluded.record_json`
+          )
+          .run(conceptId, updated.stage, JSON.stringify(updated));
+        break;
+      }
+    }
+  }
+
+  recordSource(ir: DesignIR, actor: LedgerActor = "dissector"): LedgerEvent {
+    const validated = parseDesignIR(ir);
+    return this.appendEvent("source_ingested", actor, { ir: validated }, validated.source.capturedAt);
+  }
+
+  recordSkill(skill: SkillArtifact, actor: LedgerActor = "dissector"): LedgerEvent {
+    const validated = SkillArtifactSchema.parse(skill);
+    return this.appendEvent("skill_ingested", actor, { skill: validated });
+  }
+
+  recordTrajectory(
+    trajectory: PreferenceTrajectory,
+    actor: LedgerActor = "owner",
+    options?: { supersedesId?: string }
+  ): LedgerEvent {
+    const validated = parsePreferenceTrajectory(trajectory);
+    const evt = this.appendEvent(
+      "trajectory_recorded",
+      actor,
+      { trajectory: validated },
+      validated.recordedAt
+    );
+    if (options?.supersedesId) {
+      this.supersedeTrajectory(options.supersedesId, validated.id, actor, validated.recordedAt);
+    }
+    return evt;
+  }
+
+  supersedeTrajectory(
+    targetId: string,
+    supersededBy: string,
+    actor: LedgerActor = "owner",
+    occurredAt?: string
+  ): LedgerEvent {
+    return this.appendEvent(
+      "trajectory_superseded",
+      actor,
+      { targetId, supersededBy },
+      occurredAt
+    );
+  }
+
+  recordLaterKeptEvaluation(
+    checkId: string,
+    passed: boolean,
+    actor: LedgerActor = "verifier",
+    evaluatedAt = new Date().toISOString()
+  ): LedgerEvent {
+    return this.appendEvent(
+      "check_evaluated",
+      actor,
+      { checkId, passed, evaluatedAt },
+      evaluatedAt
+    );
+  }
+
+  recordCraftProgress(
+    conceptId: string,
+    stage: CraftStage,
+    trajectoryId?: string,
+    actor: LedgerActor = "owner",
+    occurredAt?: string
+  ): LedgerEvent {
+    return this.appendEvent(
+      "craft_progressed",
+      actor,
+      { conceptId, stage, trajectoryId },
+      occurredAt
+    );
+  }
+
+  verifyLedgerIntegrity(): LedgerIntegrityReport {
+    const rows = this.db
+      .prepare(
+        `SELECT seq, event_id, occurred_at, kind, actor, payload_json, prev_hash, hash
+         FROM ledger_events ORDER BY seq ASC`
+      )
+      .all() as Array<{
+      seq: number;
+      event_id: string;
+      occurred_at: string;
+      kind: LedgerEventKind;
+      actor: LedgerActor;
+      payload_json: string;
+      prev_hash: string;
+      hash: string;
+    }>;
+
+    let expectedPrev = GENESIS_HASH;
+    for (const row of rows) {
+      if (row.prev_hash !== expectedPrev) {
+        return {
+          ok: false,
+          eventCount: rows.length,
+          headHash: expectedPrev,
+          brokenAtSeq: row.seq,
+          reason: `prev_hash mismatch at seq ${row.seq}`
+        };
+      }
+      const recomputed = hashEvent(
+        row.event_id,
+        row.occurred_at,
+        row.kind,
+        row.actor,
+        row.payload_json,
+        row.prev_hash
+      );
+      if (recomputed !== row.hash) {
+        return {
+          ok: false,
+          eventCount: rows.length,
+          headHash: expectedPrev,
+          brokenAtSeq: row.seq,
+          reason: `hash mismatch at seq ${row.seq}`
+        };
+      }
+      expectedPrev = row.hash;
+    }
+
+    return {
+      ok: true,
+      eventCount: rows.length,
+      headHash: expectedPrev
+    };
+  }
+
+  rebuildMaterializedViews(): void {
+    this.db.exec(`
+      DELETE FROM sources_view;
+      DELETE FROM skills_view;
+      DELETE FROM trajectories_view;
+      DELETE FROM checks_view;
+      DELETE FROM craft_progress_view;
+    `);
+    const rows = this.db
+      .prepare(
+        `SELECT seq, event_id, occurred_at, kind, actor, payload_json, prev_hash, hash
+         FROM ledger_events ORDER BY seq ASC`
+      )
+      .all() as Array<{
+      seq: number;
+      event_id: string;
+      occurred_at: string;
+      kind: LedgerEventKind;
+      actor: LedgerActor;
+      payload_json: string;
+      prev_hash: string;
+      hash: string;
+    }>;
+
+    for (const row of rows) {
+      this.applyEventToViews({
+        seq: row.seq,
+        eventId: row.event_id,
+        occurredAt: row.occurred_at,
+        kind: row.kind,
+        actor: row.actor,
+        payloadJson: row.payload_json,
+        prevHash: row.prev_hash,
+        hash: row.hash
+      });
+    }
+  }
+
+  listSources(options?: { includeSuperseded?: boolean }): DesignIR[] {
+    const rows = options?.includeSuperseded
+      ? (this.db.prepare("SELECT ir_json FROM sources_view ORDER BY captured_at DESC").all() as Array<{
+          ir_json: string;
+        }>)
+      : (this.db
+          .prepare("SELECT ir_json FROM sources_view WHERE standing != 'superseded' ORDER BY captured_at DESC")
+          .all() as Array<{ ir_json: string }>);
+    return rows.map((r) => parseDesignIR(JSON.parse(r.ir_json)));
+  }
+
+  listSkills(): SkillArtifact[] {
+    const rows = this.db
+      .prepare("SELECT skill_json FROM skills_view ORDER BY source_id ASC")
+      .all() as Array<{ skill_json: string }>;
+    return rows.map((r) => SkillArtifactSchema.parse(JSON.parse(r.skill_json)));
+  }
+
+  listTrajectories(options?: { includeSuperseded?: boolean; platform?: string }): PreferenceTrajectory[] {
+    const conditions: string[] = [];
+    const params: string[] = [];
+    if (!options?.includeSuperseded) {
+      conditions.push("standing = 'active'");
+    }
+    if (options?.platform) {
+      conditions.push("platform = ?");
+      params.push(options.platform);
+    }
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+    const rows = this.db
+      .prepare(`SELECT trajectory_json FROM trajectories_view ${where} ORDER BY recorded_at DESC, id ASC`)
+      .all(...params) as Array<{ trajectory_json: string }>;
+    return rows.map((r) => parsePreferenceTrajectory(JSON.parse(r.trajectory_json)));
+  }
+
+  listChecks(options?: { activeOnly?: boolean }): Array<
+    AcceptanceGatedCheck & {
+      scopeLevel: string;
+      scopePlatform: string;
+      scopeSurface: string | null;
+    }
+  > {
+    const where = options?.activeOnly ? "WHERE gate_state IN ('active', 'narrowed')" : "";
+    const rows = this.db
+      .prepare(
+        `SELECT scope_level, scope_platform, scope_surface, check_json
+         FROM checks_view ${where} ORDER BY id ASC`
+      )
+      .all() as Array<{
+      scope_level: string;
+      scope_platform: string;
+      scope_surface: string | null;
+      check_json: string;
+    }>;
+    return rows.map((r) => ({
+      ...(JSON.parse(r.check_json) as AcceptanceGatedCheck),
+      scopeLevel: r.scope_level,
+      scopePlatform: r.scope_platform,
+      scopeSurface: r.scope_surface
+    }));
+  }
+
+  listCraftProgress(): CraftProgressRecord[] {
+    const rows = this.db
+      .prepare("SELECT record_json FROM craft_progress_view ORDER BY concept_id ASC")
+      .all() as Array<{ record_json: string }>;
+    return rows.map((r) => JSON.parse(r.record_json) as CraftProgressRecord);
+  }
+
+  close(): void {
+    this.db.close();
+  }
+}
