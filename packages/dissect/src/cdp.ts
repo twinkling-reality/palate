@@ -1,0 +1,581 @@
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  parseRenderedObservation,
+  type DesignIR,
+  type RenderedObservation,
+  type Standing,
+  type TrajectoryContext
+} from "@palate/ir";
+import type { CopySlotSample } from "@palate/solver";
+import { dissectWebSnapshot } from "./web.js";
+
+const CHROME_CANDIDATES = [
+  process.env.PALATE_CHROME ?? "",
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/usr/bin/google-chrome",
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser"
+].filter(Boolean);
+
+export function findChromeBinary(): string | null {
+  for (const candidate of CHROME_CANDIDATES) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchJson<T>(url: string, tries = 40): Promise<T> {
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(url);
+      if (res.ok) return (await res.json()) as T;
+    } catch {
+      // Chrome debugging port still starting up
+    }
+    await sleep(150);
+  }
+  throw new Error(`Timed out waiting for Chrome DevTools endpoint at ${url}`);
+}
+
+class CdpSession {
+  private id = 0;
+  private readonly pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+
+  constructor(private readonly ws: WebSocket) {
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(String(ev.data)) as {
+        id?: number;
+        result?: unknown;
+        error?: unknown;
+      };
+      if (msg.id && this.pending.has(msg.id)) {
+        const entry = this.pending.get(msg.id)!;
+        this.pending.delete(msg.id);
+        if (msg.error) entry.reject(new Error(JSON.stringify(msg.error)));
+        else entry.resolve(msg.result);
+      }
+    };
+  }
+
+  send<T = Record<string, unknown>>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    const id = ++this.id;
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, {
+        resolve: (v) => resolve(v as T),
+        reject
+      });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  close(): void {
+    try {
+      this.ws.close();
+    } catch {
+      // ignore close errors
+    }
+  }
+}
+
+function connectCdp(wsUrl: string): Promise<CdpSession> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    ws.onopen = () => resolve(new CdpSession(ws));
+    ws.onerror = () => reject(new Error(`WebSocket failed connecting to ${wsUrl}`));
+  });
+}
+
+/**
+ * In-page DOM + accessibility + bounding box + computed style probe serialized via toString().
+ */
+const IN_PAGE_PROBE_SCRIPT = `(() => {
+  const rgbToHex = (raw) => {
+    if (!raw || raw === 'transparent') return null;
+    const m = raw.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/i);
+    if (!m) return null;
+    if (m[4] !== undefined && parseFloat(m[4]) <= 0.02) return null;
+    const h = (n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0');
+    return '#' + h(m[1]) + h(m[2]) + h(m[3]);
+  };
+  const ROLE_BY_TAG = {
+    A: (el) => (el.hasAttribute('href') ? 'link' : null),
+    BUTTON: () => 'button',
+    NAV: () => 'navigation',
+    MAIN: () => 'main',
+    ASIDE: () => 'complementary',
+    HEADER: () => 'banner',
+    FOOTER: () => 'contentinfo',
+    DIALOG: () => 'dialog',
+    H1: () => 'heading', H2: () => 'heading', H3: () => 'heading',
+    H4: () => 'heading', H5: () => 'heading', H6: () => 'heading',
+    UL: () => 'list', OL: () => 'list', LI: () => 'listitem',
+    TABLE: () => 'table', TR: () => 'row', TH: () => 'columnheader', TD: () => 'cell',
+    IMG: () => 'img', P: () => 'paragraph',
+    INPUT: (el) => ({ checkbox: 'checkbox', radio: 'radio', range: 'slider', button: 'button', submit: 'button' }[el.type] || 'textbox'),
+    TEXTAREA: () => 'textbox', SELECT: () => 'combobox', FORM: () => 'form'
+  };
+  const roleOf = (el) => {
+    const explicit = el.getAttribute('role');
+    if (explicit) return explicit.split(' ')[0];
+    const fn = ROLE_BY_TAG[el.tagName];
+    return fn ? fn(el) : null;
+  };
+  const clean = (s) => (s || '').replace(/\\s+/g, ' ').trim();
+  const ownText = (el) => {
+    let t = '';
+    for (const n of el.childNodes) if (n.nodeType === 3) t += n.textContent;
+    return clean(t);
+  };
+  const textExtent = (el) => {
+    const r = document.createRange();
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !clean(n.textContent)) continue;
+      r.selectNodeContents(n);
+      for (const q of r.getClientRects()) {
+        if (q.width < 0.5) continue;
+        x0 = Math.min(x0, q.left); y0 = Math.min(y0, q.top);
+        x1 = Math.max(x1, q.right); y1 = Math.max(y1, q.bottom);
+      }
+    }
+    return x1 > x0 ? { x: +x0.toFixed(1), y: +y0.toFixed(1), w: +(x1 - x0).toFixed(1), h: +(y1 - y0).toFixed(1) } : null;
+  };
+  const lineCount = (el) => {
+    const r = document.createRange();
+    const tops = new Set();
+    for (const n of el.childNodes) {
+      if (n.nodeType !== 3 || !clean(n.textContent)) continue;
+      r.selectNodeContents(n);
+      for (const q of r.getClientRects()) if (q.width > 0.5) tops.add(Math.round(q.top / 2));
+    }
+    return tops.size;
+  };
+  const effOpacity = (el) => {
+    let o = 1;
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      o *= parseFloat(cs.opacity);
+      if (cs.visibility === 'hidden' || cs.visibility === 'collapse') return 0;
+    }
+    return Math.max(0, Math.min(1, o));
+  };
+  const hash = (s) => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  };
+
+  const boxes = [];
+  const copyLines = [];
+  const bgCounts = new Map();
+  const fgCounts = new Map();
+  const accentCounts = new Map();
+  const fontCounts = new Map();
+  const radiiSet = new Set();
+  const durationsSet = new Set();
+  const beziers = [];
+  const headingSizes = {};
+  const idMap = new Map();
+  const seenKeys = new Map();
+  let nextId = 1;
+
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('script,style,template,noscript')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 0.5 && r.height < 0.5) continue;
+
+    const rl = roleOf(el);
+    const own = ownText(el);
+    const bgHex = rgbToHex(cs.backgroundColor);
+    const colorHex = rgbToHex(cs.color);
+    const isMedia = el.tagName === 'IMG' || el.tagName === 'SVG' || el.tagName === 'CANVAS';
+    const bordered = ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(cs['border' + side + 'Width']) > 0 && rgbToHex(cs['border' + side + 'Color']) !== null);
+    const filled = bgHex !== null;
+    const isPanel = (filled || bordered) && r.width > 40 && r.height > 24;
+    if (!rl && !own && !isMedia && !isPanel) continue;
+
+    if (bgHex) bgCounts.set(bgHex, (bgCounts.get(bgHex) || 0) + 1);
+    if (colorHex && own) fgCounts.set(colorHex, (fgCounts.get(colorHex) || 0) + 1);
+    if ((rl === 'button' || rl === 'link') && bgHex) accentCounts.set(bgHex, (accentCounts.get(bgHex) || 0) + 1);
+
+    const fam = (cs.fontFamily.split(',')[0] || 'sans-serif').replace(/['"]/g, '').trim();
+    if (fam) fontCounts.set(fam, (fontCounts.get(fam) || 0) + 1);
+    const rad = Math.round(parseFloat(cs.borderTopLeftRadius) || 0);
+    if (rad > 0) radiiSet.add(rad);
+
+    const durMs = Math.round((parseFloat(cs.transitionDuration) || 0) * 1000);
+    if (durMs > 0 && durMs < 4000) durationsSet.add(durMs);
+    const bezMatch = cs.transitionTimingFunction.match(/cubic-bezier\\(([^)]+)\\)/);
+    if (bezMatch) {
+      const nums = bezMatch[1].split(',').map((v) => parseFloat(v.trim()));
+      if (nums.length === 4 && nums.every(Number.isFinite)) beziers.push(nums);
+    }
+
+    const headingLevel = /^H[1-6]$/.test(el.tagName) ? parseInt(el.tagName[1], 10) : null;
+    const fsize = Math.round(parseFloat(cs.fontSize) || 14);
+    if (headingLevel && !headingSizes['h' + headingLevel]) {
+      headingSizes['h' + headingLevel] = fsize;
+    }
+
+    let anc = el.parentElement;
+    while (anc && anc !== document.body && !idMap.has(anc)) anc = anc.parentElement;
+    const boxId = nextId++;
+    idMap.set(el, boxId);
+
+    const baseKey = el.tagName.toLowerCase() + ':' + hash((own || el.getAttribute('aria-label') || '') + '|' + (el.id || ''));
+    const count = (seenKeys.get(baseKey) || 0) + 1;
+    seenKeys.set(baseKey, count);
+    const key = baseKey + '#' + count;
+
+    const zNum = parseInt(cs.zIndex, 10);
+    const box = {
+      id: boxId,
+      key,
+      parentId: anc && idMap.has(anc) ? idMap.get(anc) : null,
+      tag: el.tagName.toLowerCase(),
+      role: rl,
+      headingLevel,
+      name: clean(el.getAttribute('aria-label') || own || el.getAttribute('title') || '') || null,
+      text: own ? own.slice(0, 160) : null,
+      textLines: own ? lineCount(el) : null,
+      rect: { x: +r.left.toFixed(1), y: +r.top.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) },
+      textExtent: own ? textExtent(el) : null,
+      opacity: +effOpacity(el).toFixed(3),
+      visibleShare: 1,
+      position: cs.position,
+      zIndex: Number.isFinite(zNum) ? zNum : null,
+      bgHex,
+      colorHex,
+      filled,
+      bordered,
+      isMedia,
+      font: {
+        family: fam || 'sans-serif',
+        sizePx: Math.max(1, parseFloat(cs.fontSize) || 14),
+        weight: Math.max(100, Math.min(900, parseInt(cs.fontWeight, 10) || 400))
+      },
+      radiusPx: Math.max(0, parseFloat(cs.borderTopLeftRadius) || 0),
+      paddingPx: [
+        Math.max(0, parseFloat(cs.paddingTop) || 0),
+        Math.max(0, parseFloat(cs.paddingRight) || 0),
+        Math.max(0, parseFloat(cs.paddingBottom) || 0),
+        Math.max(0, parseFloat(cs.paddingLeft) || 0)
+      ],
+      focusable: el.tabIndex >= 0,
+      expanded: el.getAttribute('aria-expanded'),
+      selected: el.getAttribute('aria-selected') || el.getAttribute('aria-current') || el.getAttribute('aria-pressed'),
+      controlsId: el.getAttribute('aria-controls'),
+      domId: el.id || null,
+      href: el.tagName === 'A' ? el.getAttribute('href') : null
+    };
+    boxes.push(box);
+
+    if (own) {
+      const slot = rl === 'button' || rl === 'link' ? 'control' : headingLevel ? 'heading' : 'body';
+      copyLines.push({ slot, text: own.slice(0, 140), boxKey: key });
+    }
+  }
+
+  const bodyCs = getComputedStyle(document.body);
+  const htmlCs = getComputedStyle(document.documentElement);
+  const pageBgHex = rgbToHex(bodyCs.backgroundColor) || rgbToHex(htmlCs.backgroundColor) || '#ffffff';
+  const bodyInkHex = rgbToHex(bodyCs.color) || '#050505';
+
+  return {
+    title: document.title || '',
+    viewport: { widthPx: innerWidth, heightPx: innerHeight, dpr: devicePixelRatio || 1 },
+    scroll: { x: scrollX, y: scrollY, docHeightPx: document.documentElement.scrollHeight },
+    pageBackgroundHex: pageBgHex,
+    bodyInkHex,
+    bodyFontSizePx: Math.round(parseFloat(bodyCs.fontSize) || 15),
+    headingSizes,
+    boxes: boxes.slice(0, 400),
+    copyLines: copyLines.slice(0, 120),
+    topBackgrounds: [...bgCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => k),
+    topForegrounds: [...fgCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => k),
+    topAccents: [...accentCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k),
+    topFonts: [...fontCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k),
+    radiiPx: [...radiiSet].sort((a, b) => a - b).slice(0, 8),
+    durationsMs: [...durationsSet].sort((a, b) => a - b).slice(0, 8),
+    beziers: beziers.slice(0, 4)
+  };
+})()`;
+
+interface RawProbeResult {
+  title: string;
+  viewport: { widthPx: number; heightPx: number; dpr: number };
+  scroll: { x: number; y: number; docHeightPx: number };
+  pageBackgroundHex: string;
+  bodyInkHex: string;
+  bodyFontSizePx: number;
+  headingSizes: Record<string, number>;
+  boxes: RenderedObservation["boxes"];
+  copyLines: RenderedObservation["copyLines"];
+  topBackgrounds: string[];
+  topForegrounds: string[];
+  topAccents: string[];
+  topFonts: string[];
+  radiiPx: number[];
+  durationsMs: number[];
+  beziers: Array<[number, number, number, number]>;
+}
+
+export interface CaptureOptions {
+  width?: number;
+  height?: number;
+  settleMs?: number;
+  context?: Partial<TrajectoryContext>;
+  screenshotPath?: string;
+  colorScheme?: "light" | "dark";
+}
+
+async function waitForDevToolsPort(profileDir: string, tries = 80): Promise<number> {
+  const portFile = join(profileDir, "DevToolsActivePort");
+  for (let i = 0; i < tries; i++) {
+    if (existsSync(portFile)) {
+      const firstLine = readFileSync(portFile, "utf8").split(/\r?\n/)[0]?.trim();
+      const parsed = Number(firstLine);
+      if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    }
+    await sleep(75);
+  }
+  throw new Error(`Timed out waiting for Chrome DevToolsActivePort in ${profileDir}`);
+}
+
+async function runChromeProbe(
+  target: { url?: string; html?: string },
+  options: CaptureOptions = {}
+): Promise<{ probe: RawProbeResult; frameHash?: string }> {
+  const chrome = findChromeBinary();
+  if (!chrome) {
+    throw new Error(
+      "Chrome/Chromium binary not found. Set PALATE_CHROME or install Google Chrome to run live browser probes."
+    );
+  }
+
+  const profileDir = mkdtempSync(join(tmpdir(), "palate-cdp-"));
+  const width = options.width ?? 1440;
+  const height = options.height ?? 900;
+  const settleMs = options.settleMs ?? 500;
+
+  const proc = spawn(
+    chrome,
+    [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      `--user-data-dir=${profileDir}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--disable-background-networking",
+      "--disable-sync",
+      "--hide-scrollbars",
+      "--force-device-scale-factor=1",
+      "about:blank"
+    ],
+    { stdio: "ignore" }
+  );
+
+  let session: CdpSession | null = null;
+  try {
+    const port = await waitForDevToolsPort(profileDir);
+    await fetchJson(`http://127.0.0.1:${port}/json/version`);
+    const targets = await fetchJson<Array<{ type: string; webSocketDebuggerUrl: string }>>(
+      `http://127.0.0.1:${port}/json/list`
+    );
+    const pageTarget = targets.find((t) => t.type === "page");
+    if (!pageTarget) {
+      throw new Error("No page target available in headless Chrome.");
+    }
+
+    session = await connectCdp(pageTarget.webSocketDebuggerUrl);
+    await session.send("Page.enable");
+    await session.send("Runtime.enable");
+    await session.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile: width < 640
+    });
+    await session.send("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "prefers-color-scheme", value: options.colorScheme ?? "light" },
+        { name: "prefers-reduced-motion", value: "reduce" }
+      ]
+    });
+
+    if (target.url) {
+      await session.send("Page.navigate", { url: target.url });
+      for (let i = 0; i < 80; i++) {
+        const ready = await session.send<{ result?: { value?: string } }>("Runtime.evaluate", {
+          expression: "location.href !== 'about:blank' && document.readyState === 'complete' ? 'ready' : 'loading'",
+          returnByValue: true
+        });
+        if (ready.result?.value === "ready") break;
+        await sleep(80);
+      }
+    } else if (target.html) {
+      const frameTree = await session.send<{ frameTree: { frame: { id: string } } }>("Page.getFrameTree");
+      await session.send("Page.setDocumentContent", {
+        frameId: frameTree.frameTree.frame.id,
+        html: target.html
+      });
+    } else {
+      throw new Error("Either target.url or target.html must be supplied.");
+    }
+
+    await sleep(settleMs);
+
+    const evalRes = await session.send<{
+      result?: { value?: RawProbeResult };
+      exceptionDetails?: unknown;
+    }>("Runtime.evaluate", {
+      expression: IN_PAGE_PROBE_SCRIPT,
+      returnByValue: true
+    });
+    if (evalRes.exceptionDetails || !evalRes.result?.value) {
+      throw new Error(`Probe evaluation failed: ${JSON.stringify(evalRes.exceptionDetails ?? {})}`);
+    }
+
+    let frameHash: string | undefined;
+    if (options.screenshotPath) {
+      const shot = await session.send<{ data: string }>("Page.captureScreenshot", { format: "png" });
+      const buf = Buffer.from(shot.data, "base64");
+      writeFileSync(options.screenshotPath, buf);
+      frameHash = createHash("sha256").update(buf).digest("hex");
+    }
+
+    return { probe: evalRes.result.value, frameHash };
+  } finally {
+    if (session) {
+      try {
+        await session.send("Browser.close");
+      } catch {
+        // ignore close failure
+      }
+      session.close();
+    }
+    proc.kill("SIGKILL");
+    await sleep(120);
+    rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+export async function captureRenderedObservation(
+  target: { url?: string; html?: string },
+  options: CaptureOptions = {}
+): Promise<RenderedObservation> {
+  const { probe, frameHash } = await runChromeProbe(target, options);
+  const now = new Date().toISOString();
+  const idHash = createHash("sha256")
+    .update(`${target.url ?? "html"}|${now}|${probe.boxes.length}`)
+    .digest("hex")
+    .slice(0, 12);
+
+  return parseRenderedObservation({
+    schemaVersion: "palate.observation/v1",
+    id: `obs:${idHash}`,
+    capturedAt: now,
+    context: {
+      productType: options.context?.productType ?? "web_app",
+      platform: options.context?.platform ?? "web",
+      surface: options.context?.surface ?? "primary",
+      formFactor: options.context?.formFactor ?? ((options.width ?? 1440) < 640 ? "phone" : "laptop"),
+      occasion: options.context?.occasion ?? "inspect",
+      route: options.context?.route
+    },
+    viewport: probe.viewport,
+    scroll: probe.scroll,
+    pageBackgroundHex: probe.pageBackgroundHex,
+    boxes: probe.boxes,
+    computedTokens: {
+      groundHex: probe.pageBackgroundHex,
+      surfaceHex: probe.topBackgrounds[0] ?? probe.pageBackgroundHex,
+      inkHex: probe.bodyInkHex,
+      accentHex: probe.topAccents[0] ?? probe.bodyInkHex,
+      radiiPx: probe.radiiPx,
+      fontFamilies: probe.topFonts,
+      durationsMs: probe.durationsMs
+    },
+    copyLines: probe.copyLines,
+    localFrameHash: frameHash
+  });
+}
+
+export interface DissectLiveUrlOptions extends CaptureOptions {
+  name?: string;
+  standing?: Standing;
+}
+
+/**
+ * Dissects a live public URL using headless Chromium computed style measurement.
+ * Stores only official URL, measured tokens, geometry, and aggregate copy stats
+ * (zero downloaded images, videos, fonts, or raw stylesheets).
+ */
+export async function dissectLiveUrl(
+  url: string,
+  options: DissectLiveUrlOptions = {}
+): Promise<DesignIR> {
+  const parsedUrl = new URL(url);
+  const slug = parsedUrl.hostname.replace(/^www\./, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+  const { probe } = await runChromeProbe({ url }, options);
+
+  const primaryAccent =
+    probe.topAccents.find((hex) => hex !== probe.pageBackgroundHex && hex !== probe.bodyInkHex) ??
+    probe.topAccents[0] ??
+    probe.bodyInkHex;
+  const primarySans = probe.topFonts[0] ?? "Geist";
+  const uiStrings: CopySlotSample[] = probe.copyLines
+    .filter((c) => c.slot === "control" || c.slot === "heading" || c.slot === "body")
+    .map((c) => ({ slot: c.slot as CopySlotSample["slot"], text: c.text }));
+
+  const radiiByRole: Record<string, number> = {
+    button: probe.radiiPx[0] ?? 8,
+    panel: probe.radiiPx[probe.radiiPx.length - 1] ?? 12
+  };
+
+  return dissectWebSnapshot({
+    id: `ir:${slug}`,
+    sourceId: `src:${slug}`,
+    name: options.name ?? (probe.title || parsedUrl.hostname),
+    url,
+    kind: "live_site",
+    standing: options.standing ?? "taste",
+    colors: {
+      ground: probe.pageBackgroundHex,
+      ink: probe.bodyInkHex,
+      accent: primaryAccent,
+      surface: probe.topBackgrounds.find((h) => h !== probe.pageBackgroundHex)
+    },
+    radiiByRole,
+    families: {
+      sans: { name: primarySans, fallbacks: ["-apple-system", "sans-serif"], classification: "neo_grotesque" },
+      mono: { name: "ui-monospace", fallbacks: ["monospace"], classification: "technical_mono" }
+    },
+    typeSizes: {
+      body: probe.bodyFontSizePx,
+      h1: probe.headingSizes.h1 ?? 32,
+      h2: probe.headingSizes.h2 ?? 22,
+      h3: probe.headingSizes.h3 ?? 17
+    },
+    curves: probe.beziers[0] ? { primary: probe.beziers[0] } : undefined,
+    durationsMs: probe.durationsMs[0]
+      ? {
+          micro: Math.max(80, Math.round(probe.durationsMs[0] * 0.7)),
+          control: probe.durationsMs[0],
+          panel: Math.round(probe.durationsMs[0] * 1.25),
+          stage: Math.round(probe.durationsMs[0] * 1.8)
+        }
+      : undefined,
+    uiStrings
+  });
+}
