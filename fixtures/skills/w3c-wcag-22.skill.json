@@ -1,0 +1,86 @@
+{
+  "sourceId": "src:skill:w3c-wcag-22",
+  "name": "W3C WCAG 2.2 AA",
+  "license": {
+    "spdx": "W3C-20150513",
+    "redistribution": "permissive"
+  },
+  "independenceGroup": "grp:w3c-wcag",
+  "contentHash": "w3c_wcag_22_aa_canonical_01",
+  "standing": "taste",
+  "claims": [
+    {
+      "id": "claim:wcag:allow-zoom",
+      "sourceId": "src:skill:w3c-wcag-22",
+      "ontologyNodeId": "quality.accessibility.zoom",
+      "layer": "quality",
+      "polarity": "do",
+      "ruleKind": "consistency",
+      "statement": "Keep pinch-to-zoom and 200% text resize unblocked (WCAG 1.4.4, never user-scalable=no or maximum-scale=1).",
+      "codeCheckId": "allow_zoom",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:w3c-wcag",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:wcag:reduced-motion",
+      "sourceId": "src:skill:w3c-wcag-22",
+      "ontologyNodeId": "quality.accessibility.reduced_motion",
+      "layer": "quality",
+      "polarity": "do",
+      "ruleKind": "consistency",
+      "statement": "Honour prefers-reduced-motion media queries on non-essential animations (WCAG 2.3.3).",
+      "codeCheckId": "honor_reduced_motion",
+      "scope": {
+        "platform": "all"
+      },
+      "independenceGroup": "grp:w3c-wcag",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:wcag:dark-mode",
+      "sourceId": "src:skill:w3c-wcag-22",
+      "ontologyNodeId": "quality.preferences",
+      "layer": "quality",
+      "polarity": "do",
+      "ruleKind": "consistency",
+      "statement": "Respect user colour-scheme preferences with tested light and dark token polarity.",
+      "codeCheckId": "dark_mode",
+      "scope": {
+        "platform": "all"
+      },
+      "independenceGroup": "grp:w3c-wcag",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:wcag:target-size",
+      "sourceId": "src:skill:w3c-wcag-22",
+      "ontologyNodeId": "quality.accessibility.target_size",
+      "layer": "quality",
+      "polarity": "do",
+      "ruleKind": "consistency",
+      "statement": "Ensure pointer hit targets meet at least 24 by 24 CSS pixels (WCAG 2.2 SC 2.5.8).",
+      "scope": {
+        "platform": "all"
+      },
+      "independenceGroup": "grp:w3c-wcag",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:wcag:focus-visible",
+      "sourceId": "src:skill:w3c-wcag-22",
+      "ontologyNodeId": "quality.accessibility.focus_visible",
+      "layer": "quality",
+      "polarity": "do",
+      "ruleKind": "consistency",
+      "statement": "Provide an unobscured visible focus indicator on every keyboard-reachable control (WCAG 2.4.7 / 2.4.11).",
+      "scope": {
+        "platform": "all"
+      },
+      "independenceGroup": "grp:w3c-wcag",
+      "standing": "taste"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "sourceId": "src:skill:surface-restraint",
+  "name": "Surface Restraint Spec",
+  "license": {
+    "spdx": "Apache-2.0",
+    "redistribution": "permissive"
+  },
+  "independenceGroup": "grp:surface-restraint",
+  "contentHash": "surface_restraint_spec_01",
+  "standing": "taste",
+  "claims": [
+    {
+      "id": "claim:surf:no-shadows",
+      "sourceId": "src:skill:surface-restraint",
+      "ontologyNodeId": "look.depth",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "pattern",
+      "statement": "Prefer crisp 1px hairlines and tonal steps over decorative drop shadows on flat cards.",
+      "codeCheckId": "no_shadows",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:surface-restraint",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:surf:no-backdrop-blur",
+      "sourceId": "src:skill:surface-restraint",
+      "ontologyNodeId": "look.depth",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "pattern",
+      "statement": "Reserve translucent backdrop blur strictly for focused floating controls rather than content cards.",
+      "codeCheckId": "no_backdrop_blur",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:surface-restraint",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:surf:no-gradients",
+      "sourceId": "src:skill:surface-restraint",
+      "ontologyNodeId": "look.colour",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "pattern",
+      "statement": "Use flat calibrated neutral surfaces instead of decorative multi-stop hero gradients.",
+      "codeCheckId": "no_gradients",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:surface-restraint",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:surf:no-side-stripes",
+      "sourceId": "src:skill:surface-restraint",
+      "ontologyNodeId": "look.strokes",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "pattern",
+      "statement": "Avoid thick coloured left-edge accent stripes on rounded cards.",
+      "codeCheckId": "no_side_stripes",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:surface-restraint",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:surf:hairline-dividers",
+      "sourceId": "src:skill:surface-restraint",
+      "ontologyNodeId": "look.strokes",
+      "layer": "dimensions",
+      "polarity": "do",
+      "ruleKind": "pattern",
+      "statement": "Use crisp 1px architectural hairlines to structure dense data tables and rails.",
+      "codeCheckId": "hairline_dividers",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:surface-restraint",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:surf:pills-controls",
+      "sourceId": "src:skill:surface-restraint",
+      "ontologyNodeId": "combinations.pairing.size_and_form",
+      "layer": "combinations",
+      "polarity": "do",
+      "ruleKind": "pattern",
+      "statement": "Reserve pill geometry for compact single-line controls and floating docks.",
+      "codeCheckId": "pills_for_controls",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:surface-restraint",
+      "standing": "taste"
+    }
+  ]
+}

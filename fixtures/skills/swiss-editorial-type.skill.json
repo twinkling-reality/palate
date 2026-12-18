@@ -1,0 +1,103 @@
+{
+  "sourceId": "src:skill:swiss-editorial-type",
+  "name": "Swiss & Editorial Type",
+  "license": {
+    "spdx": "CC0-1.0",
+    "redistribution": "permissive"
+  },
+  "independenceGroup": "grp:editorial-type-craft",
+  "contentHash": "swiss_editorial_type_01",
+  "standing": "taste",
+  "claims": [
+    {
+      "id": "claim:type:tabular-nums",
+      "sourceId": "src:skill:swiss-editorial-type",
+      "ontologyNodeId": "look.typesetting",
+      "layer": "dimensions",
+      "polarity": "do",
+      "ruleKind": "consistency",
+      "statement": "Enable tabular-nums on numeric metrics, timestamps, and ledger columns so digits stay aligned.",
+      "codeCheckId": "tabular_nums",
+      "scope": {
+        "platform": "all"
+      },
+      "independenceGroup": "grp:editorial-type-craft",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:type:no-all-caps",
+      "sourceId": "src:skill:swiss-editorial-type",
+      "ontologyNodeId": "words.voice",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "voice",
+      "statement": "Avoid setting extended UI copy or navigation controls in ALL CAPS.",
+      "codeCheckId": "no_all_caps",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:editorial-type-craft",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:type:no-widened-tracking",
+      "sourceId": "src:skill:swiss-editorial-type",
+      "ontologyNodeId": "look.type",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "pattern",
+      "statement": "Avoid artificially widened positive letter-spacing on lowercase body or UI copy.",
+      "codeCheckId": "no_widened_tracking",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:editorial-type-craft",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:type:no-em-dash",
+      "sourceId": "src:skill:swiss-editorial-type",
+      "ontologyNodeId": "words.voice",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "voice",
+      "statement": "Keep interface labels, status lines, and documentation free of em dashes.",
+      "codeCheckId": "no_em_dash",
+      "scope": {
+        "platform": "all"
+      },
+      "independenceGroup": "grp:editorial-type-craft",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:type:no-middle-dots",
+      "sourceId": "src:skill:swiss-editorial-type",
+      "ontologyNodeId": "words.voice",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "voice",
+      "statement": "Separate inline metadata with clear whitespace rather than chaining middle dots.",
+      "codeCheckId": "no_middle_dots",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:editorial-type-craft",
+      "standing": "taste"
+    },
+    {
+      "id": "claim:type:no-emoji",
+      "sourceId": "src:skill:swiss-editorial-type",
+      "ontologyNodeId": "words.voice",
+      "layer": "dimensions",
+      "polarity": "dont",
+      "ruleKind": "voice",
+      "statement": "Keep technical headings and navigation labels free of decorative emoji.",
+      "codeCheckId": "no_emoji",
+      "scope": {
+        "platform": "web"
+      },
+      "independenceGroup": "grp:editorial-type-craft",
+      "standing": "taste"
+    }
+  ]
+}
