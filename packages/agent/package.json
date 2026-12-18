@@ -1,0 +1,31 @@
+{
+  "name": "@palate/agent",
+  "version": "0.2.0",
+  "type": "module",
+  "bin": {
+    "palate": "./src/cli.ts"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./mcp": {
+      "types": "./src/mcp.ts",
+      "default": "./src/mcp.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "@palate/dissect": "workspace:*",
+    "@palate/graph": "workspace:*",
+    "@palate/ir": "workspace:*",
+    "@palate/solver": "workspace:*",
+    "@palate/store": "workspace:*",
+    "zod": "^3.25.0"
+  }
+}
