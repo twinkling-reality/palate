@@ -14,6 +14,11 @@ import {
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
 import { isModelProviderPresetId } from "./critic.js";
+import {
+  formatCausalReplayMarkdown,
+  loadBenchmarkTrajectories,
+  runCausalReplayEval
+} from "./eval.js";
 import { verifyTarget } from "./verify.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 import { startPalateMcpStdio } from "./mcp.js";
@@ -51,6 +56,7 @@ const HELP_TEXT = [
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
   "  palate watch --dir <sessionDir> [--once] [--interval-ms <ms>] [--git-dir <repoDir>]",
+  "  palate eval [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate mcp"
 ].join("\n");
 
@@ -262,6 +268,24 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       process.once("SIGTERM", stop);
     });
     return { exitCode: 0, stdout: "", stderr: "" };
+  }
+
+  if (cmd === "eval") {
+    const inputPath = getFlag(argv, "--input");
+    const topKRaw = getFlag(argv, "--top-k");
+    const topK = topKRaw ? Math.max(1, Number(topKRaw)) : 5;
+    const trajectories = inputPath ? loadBenchmarkTrajectories(inputPath) : ws.trajectories;
+    const report = await runCausalReplayEval(trajectories, {
+      topK: Number.isFinite(topK) ? topK : 5
+    });
+    const outPath = getFlag(argv, "--out");
+    if (outPath) {
+      writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    }
+    if (hasFlag(argv, "--markdown")) {
+      return { exitCode: 0, stdout: `${formatCausalReplayMarkdown(report)}\n`, stderr: "" };
+    }
+    return { exitCode: 0, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr: "" };
   }
 
   return { exitCode: 1, stdout: "", stderr: `Unknown command '${cmd}'.\n\n${HELP_TEXT}\n` };
