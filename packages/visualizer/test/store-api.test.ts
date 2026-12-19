@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { parsePreferenceTrajectory } from "@palate/ir";
 import { PalateStore } from "@palate/store";
@@ -122,20 +123,33 @@ describe("@palate/visualizer local store API endpoints", () => {
     const snap = readLocalStoreSnapshot(storeDir);
     expect(snap.isLocalStore).toBe(true);
     expect(snap.writable).toBe(true);
+    expect(snap.ledgerHealth?.chainVerified).toBe(true);
+    expect(snap.ledgerHealth?.eventCount).toBeGreaterThanOrEqual(3);
     const linear = (snap.sources as Array<{ source: { id: string; standing: string } }>).find(
       (s) => s.source.id === "src:linear"
     );
     expect(linear?.source.standing).toBe("record_only");
 
-    const updatedTraj = (snap.trajectories as Array<{ id: string; standing: string }>).find(
-      (t) => t.id === "traj:local:test-1"
-    );
+    const updatedTraj = (
+      snap.trajectories as Array<{ id: string; standing: string; originLayer?: string }>
+    ).find((t) => t.id === "traj:local:test-1");
     expect(updatedTraj?.standing).toBe("superseded");
+    expect(updatedTraj?.originLayer).toBe("workspace");
 
     const verifyStore = new PalateStore(storeDir);
     expect(verifyStore.verifyLedgerIntegrity().ok).toBe(true);
     const detachedCheck = verifyStore.listChecks().find((c) => c.id === "chk:local:1");
     expect(detachedCheck?.gateState).toBe("detached");
     verifyStore.close();
+
+    // Tampering with ledger_events is surfaced in snapshot ledgerHealth
+    const rawDb = new DatabaseSync(join(storeDir, "palate.db"));
+    rawDb
+      .prepare("UPDATE ledger_events SET payload_json = ? WHERE seq = 1")
+      .run(JSON.stringify({ tampered: true }));
+    rawDb.close();
+    const brokenSnap = readLocalStoreSnapshot(storeDir);
+    expect(brokenSnap.ledgerHealth?.chainVerified).toBe(false);
+    expect(brokenSnap.ledgerHealth?.brokenAtSeq).toBe(1);
   });
 });

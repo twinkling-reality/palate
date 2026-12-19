@@ -1,5 +1,6 @@
 import {
   TASTE_AXIS_IDS,
+  type AcceptanceGatedCheck,
   type DesignIR,
   type TasteAxisId,
   type TastePosteriorState
@@ -40,6 +41,9 @@ export interface AxisCertaintyRow {
   id: TasteAxisId;
   shortLabel: string;
   label: string;
+  lowPoleShort: string;
+  highPoleShort: string;
+  leaningLabel: string;
   mean: number;
   certaintyPct: number;
   observations: number;
@@ -62,6 +66,17 @@ const AXIS_SHORT_LABELS: Record<TasteAxisId, string> = {
   hierarchySharpness: "Hierarchy",
   motionPhysics: "Motion",
   voiceTerseness: "Voice"
+};
+
+const AXIS_SHORT_POLES: Record<TasteAxisId, { low: string; high: string }> = {
+  surfaceSeparation: { low: "Hairline", high: "Stepped" },
+  spatialDensity: { low: "Compact", high: "Airy" },
+  chromaticRestraint: { low: "Monochrome", high: "Tinted" },
+  typographicContrast: { low: "Technical", high: "Serif lead" },
+  cornerGeometry: { low: "Crisp 2px", high: "Capsule" },
+  hierarchySharpness: { low: "Indexed", high: "Focal lead" },
+  motionPhysics: { low: "Snappy", high: "Fluid" },
+  voiceTerseness: { low: "Telegraphic", high: "Explanatory" }
 };
 
 /**
@@ -197,10 +212,20 @@ export function buildActiveCalibrationViewState(
   const axes: AxisCertaintyRow[] = TASTE_AXIS_IDS.map((id) => {
     const state = posterior.axes[id];
     const certaintyPct = Math.round(computeAxisCertainty(state) * 100);
+    const poles = AXIS_SHORT_POLES[id];
+    let leaningLabel = "Unprobed";
+    if (state.comparisons > 0) {
+      if (state.mean < 0.44) leaningLabel = poles.low;
+      else if (state.mean > 0.56) leaningLabel = poles.high;
+      else leaningLabel = "Balanced";
+    }
     return {
       id,
       shortLabel: AXIS_SHORT_LABELS[id],
       label: TASTE_AXIS_DESCRIPTORS[id].label,
+      lowPoleShort: poles.low,
+      highPoleShort: poles.high,
+      leaningLabel,
       mean: state.mean,
       certaintyPct,
       observations: state.comparisons
@@ -220,4 +245,70 @@ export function buildActiveCalibrationViewState(
     totalObservations,
     meanCertaintyPct
   };
+}
+
+/**
+ * Generates clean, copy-pasteable regime-scoped taste rules directly in the browser
+ * separating inferred owner axioms from measured deterministic checks without em dashes.
+ */
+export function formatBrowserRegimeRules(
+  axioms: readonly OwnerTasteAxiom[],
+  checks: readonly AcceptanceGatedCheck[],
+  regimeFilter: string
+): string {
+  const partitioned = partitionAxiomsByScope(axioms, regimeFilter);
+  const scopeLabel =
+    regimeFilter === "all" ? "All active regimes" : formatRegimeDisplayLabel(regimeFilter);
+
+  const lines: string[] = [];
+  lines.push("# Palate Taste Rules");
+  lines.push("");
+  lines.push(`Scope: ${scopeLabel}`);
+  lines.push("");
+
+  lines.push("## Global Invariants ([inferred])");
+  if (partitioned.globalInvariants.length === 0) {
+    lines.push("- [inferred] No promoted global invariants yet.");
+  } else {
+    for (const ax of partitioned.globalInvariants) {
+      lines.push(
+        `- [inferred] ${ax.title}: ${ax.statement.replace(/\u2014/g, ", ").replace(/\u00b7/g, " ")} (${ax.supportCount} edits)`
+      );
+    }
+  }
+  lines.push("");
+
+  lines.push("## Regime-Scoped Axioms ([inferred])");
+  if (partitioned.regimeScoped.length === 0) {
+    lines.push("- [inferred] No regime-scoped overrides for this selection.");
+  } else {
+    for (const ax of partitioned.regimeScoped) {
+      const regLabel = formatRegimeDisplayLabel(ax.regimeKey ?? "");
+      lines.push(
+        `- [inferred] ${ax.title} (${regLabel}): ${ax.statement.replace(/\u2014/g, ", ").replace(/\u00b7/g, " ")} (${ax.supportCount} edits)`
+      );
+    }
+  }
+  lines.push("");
+
+  lines.push("## Active Deterministic Checks ([measured])");
+  const activeChecks = checks.filter(
+    (c) => c.gateState === "active" || c.gateState === "narrowed"
+  );
+  const seenKinds = new Set<string>();
+  const dedupedChecks: AcceptanceGatedCheck[] = [];
+  for (const c of activeChecks) {
+    if (seenKinds.has(c.kind)) continue;
+    seenKinds.add(c.kind);
+    dedupedChecks.push(c);
+  }
+  if (dedupedChecks.length === 0) {
+    lines.push("- [measured] Baseline physical checks active (apca_contrast, min_hit_target, row_same_size, motion_zero_layout_shift, no_em_dash).");
+  } else {
+    for (const c of dedupedChecks) {
+      lines.push(`- [measured] ${c.kind} (${c.gateState})`);
+    }
+  }
+
+  return lines.join("\n").replace(/\u2014/g, ", ").replace(/\u00b7/g, " ");
 }

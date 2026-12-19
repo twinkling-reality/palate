@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   sectorTag,
   shortSourceName,
@@ -66,6 +66,18 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
   onResetView
 }) => {
   const [focused, setFocused] = useState(false);
+  const [isCompactViewport, setIsCompactViewport] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 640 : false
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 640px)");
+    const update = () => setIsCompactViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const urlDetected = useMemo(() => isDissectableUrlInput(query), [query]);
 
@@ -239,7 +251,9 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
             type="text"
             className="dock-input"
             value={query}
-            placeholder="Search systems, paste URL, or A + B"
+            placeholder={
+              isCompactViewport ? "Search" : "Search systems, paste URL, or A + B"
+            }
             aria-label="Search systems, paste URL to dissect, or combine"
             onFocus={() => setFocused(true)}
             onBlur={() => window.setTimeout(() => setFocused(false), 120)}

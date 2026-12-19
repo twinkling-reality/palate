@@ -84,6 +84,11 @@ export interface RealGraphModel {
   tastePosterior: TastePosteriorState;
   isLocalHydrated: boolean;
   isLocalWritable: boolean;
+  ledgerHealth: {
+    mode: "local_verified" | "local_broken" | "read_only";
+    eventCount: number;
+    brokenAtSeq?: number;
+  };
   searchIndex: {
     sources: Map<string, string>;
     skills: Map<string, string>;
@@ -100,6 +105,11 @@ export interface RemoteStoreSnapshot {
   trajectories: PreferenceTrajectory[];
   checks: AcceptanceGatedCheck[];
   tastePosterior?: TastePosteriorState | null;
+  ledgerHealth?: {
+    chainVerified: boolean;
+    eventCount: number;
+    brokenAtSeq?: number;
+  };
 }
 
 let cachedFixturesPromise: Promise<PublicFixtureBundle> | null = null;
@@ -232,7 +242,8 @@ export function buildRealGraphModel(
   extraChecks: AcceptanceGatedCheck[] = [],
   isLocalHydrated = false,
   isLocalWritable = false,
-  tastePosterior: TastePosteriorState | null = null
+  tastePosterior: TastePosteriorState | null = null,
+  rawLedgerHealth?: { chainVerified: boolean; eventCount: number; brokenAtSeq?: number }
 ): RealGraphModel {
   const uniqueIRs: DesignIR[] = [];
   const seenIRs = new Set<string>();
@@ -458,6 +469,18 @@ export function buildRealGraphModel(
     tastePosterior: tastePosterior ?? createInitialTastePosterior(),
     isLocalHydrated,
     isLocalWritable,
+    ledgerHealth: !isLocalHydrated
+      ? { mode: "read_only", eventCount: 0 }
+      : rawLedgerHealth && !rawLedgerHealth.chainVerified
+        ? {
+            mode: "local_broken",
+            eventCount: rawLedgerHealth.eventCount,
+            brokenAtSeq: rawLedgerHealth.brokenAtSeq
+          }
+        : {
+            mode: "local_verified",
+            eventCount: rawLedgerHealth?.eventCount ?? 0
+          },
     searchIndex: {
       sources: sourceSearch,
       skills: skillSearch,
@@ -473,10 +496,14 @@ export function createEmptyGraphModel(): RealGraphModel {
 
 export async function loadInitialGraphModel(): Promise<RealGraphModel> {
   const fixtures = await loadPublicFixtures();
+  const seedTrajs = fixtures.trajectories.map((t) => ({
+    ...t,
+    originLayer: t.originLayer ?? ("seed" as const)
+  }));
   return buildRealGraphModel(
     fixtures.irs,
     fixtures.skills,
-    fixtures.trajectories,
+    seedTrajs,
     [],
     false,
     false
@@ -487,20 +514,28 @@ export async function buildModelFromSnapshot(
   snap: RemoteStoreSnapshot | null
 ): Promise<RealGraphModel> {
   const fixtures = await loadPublicFixtures();
+  const seedTrajs = fixtures.trajectories.map((t) => ({
+    ...t,
+    originLayer: t.originLayer ?? ("seed" as const)
+  }));
   if (!snap || !snap.isLocalStore) {
     return buildRealGraphModel(
       fixtures.irs,
       fixtures.skills,
-      fixtures.trajectories,
+      seedTrajs,
       [],
       false,
       false
     );
   }
 
+  const localTrajs = (snap.trajectories ?? []).map((t) => ({
+    ...t,
+    originLayer: t.originLayer ?? ("workspace" as const)
+  }));
   const mergedIrs = [...(snap.sources ?? []), ...fixtures.irs];
   const mergedSkills = [...(snap.skills ?? []), ...fixtures.skills];
-  const mergedTrajs = [...(snap.trajectories ?? []), ...fixtures.trajectories];
+  const mergedTrajs = [...localTrajs, ...seedTrajs];
 
   return buildRealGraphModel(
     mergedIrs,
@@ -509,7 +544,8 @@ export async function buildModelFromSnapshot(
     snap.checks ?? [],
     true,
     Boolean(snap.writable ?? true),
-    snap.tastePosterior ?? null
+    snap.tastePosterior ?? null,
+    snap.ledgerHealth
   );
 }
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   CRAFT_VOCABULARY_MAP,
   ONTOLOGY_NODE_MAP,
@@ -16,6 +16,7 @@ import type {
 } from "../data/parametricSpecimens.js";
 import {
   buildActiveCalibrationViewState,
+  formatBrowserRegimeRules,
   formatRegimeDisplayLabel,
   partitionAxiomsByScope
 } from "../graph/livingInstrument.js";
@@ -277,6 +278,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   const [calStatus, setCalStatus] = useState<string | null>(null);
   const [distillSaving, setDistillSaving] = useState(false);
   const [distillStatus, setDistillStatus] = useState<string | null>(null);
+  const [copyRulesStatus, setCopyRulesStatus] = useState<string | null>(null);
   const [showAllAxioms, setShowAllAxioms] = useState(false);
 
   const filteredTrajectories = useMemo(
@@ -356,6 +358,55 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
     selection?.kind === "calibrate" ||
     selection?.kind === "craft";
 
+  const handleChooseActiveCalibration = async (keptOption: "A" | "B") => {
+    if (!onActiveCalibrateSelect || calSaving) return;
+    setCalSaving(true);
+    setCalStatus(null);
+    const res = await onActiveCalibrateSelect(activeCalState.pair, keptOption);
+    setCalSaving(false);
+    if (res.ok) {
+      const checksText =
+        res.activatedChecks && res.activatedChecks.length > 0
+          ? `Active checks: ${res.activatedChecks.join(", ")}`
+          : res.persistedLocally
+            ? "Updated taste posterior and local ledger"
+            : "Updated taste posterior locally";
+      setCalStatus(checksText);
+    } else {
+      setCalStatus(res.error ?? "Calibration save failed.");
+    }
+  };
+
+  // Interactive keyboard shortcuts (A / B / S) when Calibrate tab is open
+  useEffect(() => {
+    if (selection?.kind !== "calibrate") return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const target = ev.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = ev.key.toLowerCase();
+      if (key === "a") {
+        ev.preventDefault();
+        void handleChooseActiveCalibration("A");
+      } else if (key === "b") {
+        ev.preventDefault();
+        void handleChooseActiveCalibration("B");
+      } else if (key === "s" && onSkipActiveCalibration && !calSaving) {
+        ev.preventDefault();
+        void onSkipActiveCalibration(activeCalState.pair.axis);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selection?.kind, activeCalState.pair, calSaving, onSkipActiveCalibration, onActiveCalibrateSelect]);
+
   if (!selection || (!ontologyView && !skillView && !isHistoryMode)) return null;
 
   const title = ontologyView
@@ -374,22 +425,17 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
       ? skillView.skill.license.spdx
       : null;
 
-  const handleChooseActiveCalibration = async (keptOption: "A" | "B") => {
-    if (!onActiveCalibrateSelect || calSaving) return;
-    setCalSaving(true);
-    setCalStatus(null);
-    const res = await onActiveCalibrateSelect(activeCalState.pair, keptOption);
-    setCalSaving(false);
-    if (res.ok) {
-      const checksText =
-        res.activatedChecks && res.activatedChecks.length > 0
-          ? `Active checks: ${res.activatedChecks.join(", ")}`
-          : res.persistedLocally
-            ? "Updated taste posterior and local ledger"
-            : "Updated taste posterior locally";
-      setCalStatus(checksText);
-    } else {
-      setCalStatus(res.error ?? "Calibration save failed.");
+  const handleCopyRules = async () => {
+    const rulesText = formatBrowserRegimeRules(model.axioms, model.checks, regimeFilter);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(rulesText);
+      }
+      setCopyRulesStatus("Copied rules");
+      window.setTimeout(() => setCopyRulesStatus(null), 2200);
+    } catch {
+      setCopyRulesStatus("Rules ready");
+      window.setTimeout(() => setCopyRulesStatus(null), 2200);
     }
   };
 
@@ -468,19 +514,46 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                     <span className="sheet-row-meta">
                       {distillStatus ??
                         (activeTrajectoryCount >= TARGET_DPO_PAIRS
-                          ? "Ready for LoRA DPO tuning"
-                          : "Retrieval and checks active at $0")}
+                          ? "Ready for LoRA DPO"
+                          : "Active locally at $0")}
                     </span>
-                    {onExportDistill && (
+                    <div className="cal-nav">
                       <button
                         type="button"
                         className="sheet-inline-action"
-                        disabled={distillSaving}
-                        onClick={handleTriggerDistill}
+                        onClick={handleCopyRules}
                       >
-                        {distillSaving ? "Exporting" : "Export DPO"}
+                        {copyRulesStatus ?? "Copy rules"}
                       </button>
-                    )}
+                      {onExportDistill && (
+                        <button
+                          type="button"
+                          className="sheet-inline-action"
+                          disabled={distillSaving}
+                          onClick={handleTriggerDistill}
+                        >
+                          {distillSaving ? "Exporting" : "Export DPO"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="ledger-health-line" role="status">
+                    <span
+                      className={
+                        model.ledgerHealth.mode === "local_verified"
+                          ? "is-taste"
+                          : model.ledgerHealth.mode === "local_broken"
+                            ? "is-tension"
+                            : ""
+                      }
+                    >
+                      {model.ledgerHealth.mode === "local_verified"
+                        ? `Ledger chain verified (${model.ledgerHealth.eventCount} events)`
+                        : model.ledgerHealth.mode === "local_broken"
+                          ? `Ledger hash mismatch at seq ${model.ledgerHealth.brokenAtSeq ?? "?"}`
+                          : "Read-only fixture mode"}
+                    </span>
+                    <span>{model.isLocalWritable ? "Local writable" : "Static view"}</span>
                   </div>
                 </section>
 
@@ -596,6 +669,9 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                           <div className="traj-head-left">
                             <span>{formatEnum(traj.context.surface)}</span>
                             <span className="traj-medium">{mediumLabel(trajMedium)}</span>
+                            <span className="traj-layer">
+                              {traj.originLayer ?? "seed"}
+                            </span>
                           </div>
                           <div className="traj-head-right">
                             <span
@@ -696,7 +772,9 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                         >
                           <div className="cal-axis-head">
                             <span className="cal-axis-name">{ax.shortLabel}</span>
-                            <span className="cal-axis-pct">{ax.certaintyPct}%</span>
+                            <span className="cal-axis-pct">
+                              {ax.leaningLabel} {ax.certaintyPct}%
+                            </span>
                           </div>
                           <div
                             className="cal-axis-track"
@@ -719,7 +797,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
 
                 <div className="cal-top">
                   <span className="distill-count">
-                    Info gain {activeCalState.pair.expectedInformationGain.toFixed(2)}
+                    Info gain {activeCalState.pair.expectedInformationGain.toFixed(2)} (A / B / S)
                   </span>
                   <div className="cal-nav">
                     {onSkipActiveCalibration && (

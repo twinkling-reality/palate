@@ -5,6 +5,7 @@ import {
   buildActiveCalibrationViewState,
   derivePerceptualReadout,
   extractDissectUrlFromSearch,
+  formatBrowserRegimeRules,
   partitionAxiomsByScope
 } from "../src/graph/livingInstrument.js";
 import { getPublicFixtureBundle } from "../src/graph/fixturesData.js";
@@ -137,6 +138,116 @@ describe("Track 6: Visualizer living-instrument helpers and bookmarklet CLI", ()
     const initialAxisRow = state0.axes.find((a) => a.id === state0.pair.axis)!;
     expect(updatedAxisRow.certaintyPct).toBeGreaterThan(initialAxisRow.certaintyPct);
     expect(state1.totalObservations).toBe(1);
+    expect(initialAxisRow.leaningLabel).toBe("Unprobed");
+    expect(updatedAxisRow.leaningLabel).not.toBe("Unprobed");
+
+    // Verify low vs high leaning labels across key axes
+    let lowDensity = createInitialTastePosterior();
+    for (let i = 0; i < 3; i++) {
+      lowDensity = updateTastePosterior(lowDensity, {
+        axis: "spatialDensity",
+        valueA: 0.15,
+        valueB: 0.85,
+        kept: "A"
+      });
+    }
+    const lowState = buildActiveCalibrationViewState(lowDensity);
+    expect(lowState.axes.find((a) => a.id === "spatialDensity")?.leaningLabel).toBe("Compact");
+
+    let highDensity = createInitialTastePosterior();
+    for (let i = 0; i < 3; i++) {
+      highDensity = updateTastePosterior(highDensity, {
+        axis: "spatialDensity",
+        valueA: 0.15,
+        valueB: 0.85,
+        kept: "B"
+      });
+    }
+    const highState = buildActiveCalibrationViewState(highDensity);
+    expect(highState.axes.find((a) => a.id === "spatialDensity")?.leaningLabel).toBe("Airy");
+  });
+
+  it("compiles clean regime-scoped rules in the browser for Copy rules without em dashes or cross-regime bleed", () => {
+    const sampleAxioms: OwnerTasteAxiom[] = [
+      {
+        id: "ax:global-1",
+        title: "Zero em dashes",
+        statement: "Never use em dashes in interface copy.",
+        ontologyNodeId: "words.voice",
+        epistemic: "inferred",
+        medium: "web_dom",
+        clusterKey: "no_em_dash",
+        clusterKind: "check_kind",
+        polarity: "dont",
+        supportCount: 4,
+        confidence: 0.94,
+        sourceTrajectoryIds: ["t1", "t2", "t3", "t4"],
+        latestRecordedAt: "2026-12-18T12:00:00.000Z",
+        scopeTier: "global_invariant",
+        regimeKey: "global",
+        corroboratingRegimes: ["web_dom|editorial_gallery|light|review|airy", "web_dom|pro_workbench|dark|review|dense"]
+      },
+      {
+        id: "ax:reg-dark",
+        title: "Obsidian compact rows",
+        statement: "Use compact rows in dark workbench tables.",
+        ontologyNodeId: "layout.space",
+        epistemic: "inferred",
+        medium: "web_dom",
+        clusterKey: "dense_dark",
+        clusterKind: "regime_axis",
+        polarity: "do",
+        supportCount: 2,
+        confidence: 0.85,
+        sourceTrajectoryIds: ["t5", "t6"],
+        latestRecordedAt: "2026-12-18T12:00:00.000Z",
+        scopeTier: "regime_scoped",
+        regimeKey: "web_dom|pro_workbench|dark|review|dense",
+        corroboratingRegimes: ["web_dom|pro_workbench|dark|review|dense"]
+      },
+      {
+        id: "ax:reg-light",
+        title: "Warm paper airy field",
+        statement: "Keep airy breathing room on light editorial screens.",
+        ontologyNodeId: "layout.space",
+        epistemic: "inferred",
+        medium: "web_dom",
+        clusterKey: "airy_light",
+        clusterKind: "regime_axis",
+        polarity: "do",
+        supportCount: 2,
+        confidence: 0.84,
+        sourceTrajectoryIds: ["t7", "t8"],
+        latestRecordedAt: "2026-12-18T12:00:00.000Z",
+        scopeTier: "regime_scoped",
+        regimeKey: "web_dom|editorial_gallery|light|review|airy",
+        corroboratingRegimes: ["web_dom|editorial_gallery|light|review|airy"]
+      }
+    ];
+
+    const text = formatBrowserRegimeRules(
+      sampleAxioms,
+      [
+        {
+          id: "chk:1",
+          trajectoryId: "t1",
+          kind: "no_em_dash",
+          params: {},
+          gateState: "active",
+          verifiedOnTeachingPair: { failedBefore: true, passedAfter: true },
+          laterKeptEvaluations: { total: 0, falseAlarms: 0 }
+        }
+      ],
+      "web_dom|editorial_gallery|light|review|airy"
+    );
+
+    expect(text).toContain("[inferred]");
+    expect(text).toContain("[measured]");
+    expect(text).toContain("Zero em dashes");
+    expect(text).toContain("Warm paper airy field");
+    expect(text).not.toContain("Obsidian compact rows");
+    expect(text.includes("\u2014")).toBe(false);
+    expect(text.includes("\u00b7")).toBe(false);
   });
 
   it("outputs a clean local bookmarklet via palate bookmarklet CLI", async () => {

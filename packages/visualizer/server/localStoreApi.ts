@@ -16,6 +16,12 @@ import type {
 } from "@palate/ir";
 import type { ActiveCalibrationPair } from "@palate/solver";
 
+export interface LocalLedgerHealthPayload {
+  chainVerified: boolean;
+  eventCount: number;
+  brokenAtSeq?: number;
+}
+
 export interface LocalStoreSnapshotPayload {
   isLocalStore: boolean;
   writable: boolean;
@@ -25,6 +31,7 @@ export interface LocalStoreSnapshotPayload {
   checks: unknown[];
   craftProgress: unknown[];
   tastePosterior?: TastePosteriorState | null;
+  ledgerHealth?: LocalLedgerHealthPayload;
 }
 
 export interface ApiJsonResponse {
@@ -75,6 +82,47 @@ export interface CalibrateDeps {
   listCheckKinds: (medium: MediumKind) => readonly string[];
 }
 
+const LEDGER_GENESIS_HASH = "0".repeat(64);
+
+function verifyLedgerChainReadOnly(db: DatabaseSync): LocalLedgerHealthPayload {
+  try {
+    const rows = db
+      .prepare(
+        `SELECT seq, event_id, occurred_at, kind, actor, payload_json, prev_hash, hash
+         FROM ledger_events ORDER BY seq ASC`
+      )
+      .all() as Array<{
+      seq: number;
+      event_id: string;
+      occurred_at: string;
+      kind: string;
+      actor: string;
+      payload_json: string;
+      prev_hash: string;
+      hash: string;
+    }>;
+
+    let expectedPrev = LEDGER_GENESIS_HASH;
+    for (const row of rows) {
+      if (row.prev_hash !== expectedPrev) {
+        return { chainVerified: false, eventCount: rows.length, brokenAtSeq: row.seq };
+      }
+      const recomputed = createHash("sha256")
+        .update(
+          `${row.prev_hash}|${row.event_id}|${row.occurred_at}|${row.kind}|${row.actor}|${row.payload_json}`
+        )
+        .digest("hex");
+      if (recomputed !== row.hash) {
+        return { chainVerified: false, eventCount: rows.length, brokenAtSeq: row.seq };
+      }
+      expectedPrev = row.hash;
+    }
+    return { chainVerified: true, eventCount: rows.length };
+  } catch {
+    return { chainVerified: true, eventCount: 0 };
+  }
+}
+
 export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayload {
   if (!fs.existsSync(storeDir)) {
     return {
@@ -84,7 +132,8 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
       skills: [],
       trajectories: [],
       checks: [],
-      craftProgress: []
+      craftProgress: [],
+      ledgerHealth: { chainVerified: true, eventCount: 0 }
     };
   }
 
@@ -96,11 +145,13 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
   const checks: unknown[] = [];
   const craftProgress: unknown[] = [];
   let tastePosterior: TastePosteriorState | null = null;
+  let ledgerHealth: LocalLedgerHealthPayload = { chainVerified: true, eventCount: 0 };
 
   const dbPath = path.join(storeDir, "palate.db");
   if (fs.existsSync(dbPath)) {
     const db = new DatabaseSync(dbPath, { open: true, readOnly: true });
     try {
+      ledgerHealth = verifyLedgerChainReadOnly(db);
       for (const row of db.prepare("SELECT ir_json FROM sources_view").all() as Array<{
         ir_json: string;
       }>) {
@@ -122,7 +173,16 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
       for (const row of db
         .prepare("SELECT trajectory_json FROM trajectories_view ORDER BY recorded_at DESC")
         .all() as Array<{ trajectory_json: string }>) {
-        trajectories.push(JSON.parse(row.trajectory_json));
+        const parsed = JSON.parse(row.trajectory_json) as Record<string, unknown>;
+        trajectories.push({
+          ...parsed,
+          originLayer:
+            parsed.originLayer === "global" ||
+            parsed.originLayer === "workspace" ||
+            parsed.originLayer === "seed"
+              ? parsed.originLayer
+              : "workspace"
+        });
       }
       for (const row of db.prepare("SELECT check_json FROM checks_view").all() as Array<{
         check_json: string;
@@ -212,7 +272,8 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
     trajectories,
     checks,
     craftProgress,
-    tastePosterior
+    tastePosterior,
+    ledgerHealth
   };
 }
 

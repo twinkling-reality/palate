@@ -97,15 +97,16 @@ function resolveHeroSurface(ir: DesignIR): {
   const groundIsDark = (pal.ground.oklch?.[0] ?? 0.5) < 0.52;
   const inkHex = safeContrastColor(pal.ground.hex, pal.ink.hex, groundIsDark);
   const accentIsDark = (pal.accent.oklch?.[0] ?? 0.45) < 0.56;
+  const surfaceIsDark = (pal.surface.oklch?.[0] ?? 0.5) < 0.52;
   return {
     canvasHex: pal.ground.hex,
     inkHex,
-    mutedHex: groundIsDark ? "rgba(245, 245, 242, 0.62)" : "rgba(5, 5, 5, 0.56)",
+    mutedHex: groundIsDark ? "rgba(245, 245, 242, 0.68)" : "rgba(5, 5, 5, 0.64)",
     ruleHex: groundIsDark ? "rgba(255, 255, 255, 0.12)" : "rgba(5, 5, 5, 0.1)",
     primaryBg: pal.accent.hex,
     primaryInk: safeContrastColor(pal.accent.hex, pal.ground.hex, accentIsDark),
     secondaryBg: pal.surface.hex,
-    secondaryInk: inkHex,
+    secondaryInk: safeContrastColor(pal.surface.hex, inkHex, surfaceIsDark),
     isDarkCanvas: groundIsDark
   };
 }
