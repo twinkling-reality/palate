@@ -6,12 +6,15 @@ import { join } from "node:path";
 import {
   parseRenderedObservation,
   type DesignIR,
+  type InteractiveStateProbe,
+  type MobileViewportSnapshot,
   type RenderedObservation,
   type Standing,
   type TrajectoryContext
 } from "@palate/ir";
 import type { CopySlotSample } from "@palate/solver";
 import { dissectWebSnapshot } from "./web.js";
+import { redactText } from "./sanitize.js";
 
 const CHROME_CANDIDATES = [
   process.env.PALATE_CHROME ?? "",
@@ -174,6 +177,7 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
 
   const boxes = [];
   const copyLines = [];
+  const probeTargets = [];
   const bgCounts = new Map();
   const fgCounts = new Map();
   const accentCounts = new Map();
@@ -236,6 +240,13 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
     seenKeys.set(baseKey, count);
     const key = baseKey + '#' + count;
 
+    if ((rl === 'button' || rl === 'link' || el.tagName === 'BUTTON') && probeTargets.length < 6 && r.width >= 16 && r.height >= 16) {
+      const idx = probeTargets.length;
+      el.setAttribute('data-palate-probe', String(idx));
+      const cls = typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '';
+      probeTargets.push({ idx, boxKey: key, selector: el.tagName.toLowerCase() + (el.id ? '#' + el.id : cls) });
+    }
+
     const zNum = parseInt(cs.zIndex, 10);
     const box = {
       id: boxId,
@@ -290,6 +301,38 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
   const pageBgHex = rgbToHex(bodyCs.backgroundColor) || rgbToHex(htmlCs.backgroundColor) || '#ffffff';
   const bodyInkHex = rgbToHex(bodyCs.color) || '#050505';
 
+  const cssCustomProperties = {};
+  let reducedMotionDeclared = false;
+  const walkRules = (rules) => {
+    if (!rules) return;
+    for (const rule of rules) {
+      if (rule.type === 4) {
+        const cond = (rule.conditionText || (rule.media && rule.media.mediaText) || '').toLowerCase();
+        if (cond.includes('prefers-reduced-motion')) reducedMotionDeclared = true;
+        walkRules(rule.cssRules);
+      } else if (rule.type === 1 && rule.style) {
+        const sel = (rule.selectorText || '').trim();
+        if (sel.includes(':root') || sel === 'html' || sel === 'body') {
+          for (let i = 0; i < rule.style.length; i++) {
+            const prop = rule.style[i];
+            if (prop && prop.startsWith('--') && Object.keys(cssCustomProperties).length < 60) {
+              const rawVal = rule.style.getPropertyValue(prop).trim();
+              const resolved = htmlCs.getPropertyValue(prop).trim() || rawVal;
+              if (resolved) cssCustomProperties[prop] = resolved.slice(0, 120);
+            }
+          }
+        }
+      }
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try {
+      walkRules(sheet.cssRules);
+    } catch {
+      // Skip cross-origin stylesheets
+    }
+  }
+
   return {
     title: document.title || '',
     viewport: { widthPx: innerWidth, heightPx: innerHeight, dpr: devicePixelRatio || 1 },
@@ -306,9 +349,77 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
     topFonts: [...fontCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k),
     radiiPx: [...radiiSet].sort((a, b) => a - b).slice(0, 8),
     durationsMs: [...durationsSet].sort((a, b) => a - b).slice(0, 8),
-    beziers: beziers.slice(0, 4)
+    beziers: beziers.slice(0, 4),
+    cssCustomProperties,
+    reducedMotionDeclared,
+    probeTargets
   };
 })()`;
+
+const MOBILE_VIEWPORT_PROBE_SCRIPT = `(() => {
+  let minHit = Infinity;
+  let boxCount = 0;
+  for (const el of document.body.querySelectorAll('*')) {
+    if (el.closest('script,style,template,noscript')) continue;
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 0.5 || r.height < 0.5) continue;
+    boxCount++;
+    const tag = el.tagName;
+    const role = el.getAttribute('role');
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || role === 'button' || role === 'link') {
+      minHit = Math.min(minHit, r.width, r.height);
+    }
+  }
+  const docEl = document.documentElement;
+  const overflow = Math.max(0, Math.round(Math.max(docEl.scrollWidth || 390, innerWidth) - 390));
+  return {
+    viewport: { widthPx: Math.min(innerWidth, 390), heightPx: Math.min(innerHeight, 844), dpr: devicePixelRatio || 1 },
+    scroll: { x: scrollX, y: scrollY, docHeightPx: docEl.scrollHeight || innerHeight },
+    horizontalOverflowPx: overflow,
+    minHitTargetPx: Number.isFinite(minHit) ? +minHit.toFixed(1) : 24,
+    boxCount
+  };
+})()`;
+
+function buildControlStyleReadScript(idx: number): string {
+  return `(() => {
+    const el = document.querySelector('[data-palate-probe="${idx}"]');
+    if (!el) return null;
+    const rgbToHex = (raw) => {
+      if (!raw || raw === 'transparent') return null;
+      const m = raw.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/i);
+      if (!m) return null;
+      if (m[4] !== undefined && parseFloat(m[4]) <= 0.02) return null;
+      const h = (n) => Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0');
+      return '#' + h(m[1]) + h(m[2]) + h(m[3]);
+    };
+    const cs = getComputedStyle(el);
+    const r = el.getBoundingClientRect();
+    return {
+      bgHex: rgbToHex(cs.backgroundColor),
+      borderHex: parseFloat(cs.borderTopWidth) > 0 ? rgbToHex(cs.borderTopColor) : null,
+      borderWidthPx: parseFloat(cs.borderTopWidth) || 0,
+      outlineWidthPx: parseFloat(cs.outlineWidth) || 0,
+      outlineStyle: cs.outlineStyle || 'none',
+      outlineColorHex: cs.outlineStyle && cs.outlineStyle !== 'none' ? rgbToHex(cs.outlineColor) : null,
+      boxShadow: cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '',
+      rect: { x: +r.left.toFixed(1), y: +r.top.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) }
+    };
+  })()`;
+}
+
+interface ControlStateSnapshot {
+  bgHex: string | null;
+  borderHex: string | null;
+  borderWidthPx: number;
+  outlineWidthPx: number;
+  outlineStyle: string;
+  outlineColorHex: string | null;
+  boxShadow: string;
+  rect: { x: number; y: number; w: number; h: number };
+}
 
 interface RawProbeResult {
   title: string;
@@ -327,6 +438,9 @@ interface RawProbeResult {
   radiiPx: number[];
   durationsMs: number[];
   beziers: Array<[number, number, number, number]>;
+  cssCustomProperties: Record<string, string>;
+  reducedMotionDeclared: boolean;
+  probeTargets: Array<{ idx: number; boxKey: string; selector: string }>;
 }
 
 export interface CaptureOptions {
@@ -336,6 +450,8 @@ export interface CaptureOptions {
   context?: Partial<TrajectoryContext>;
   screenshotPath?: string;
   colorScheme?: "light" | "dark";
+  probeMobile?: boolean;
+  probeInteractiveStates?: boolean;
 }
 
 async function waitForDevToolsPort(profileDir: string, tries = 80): Promise<number> {
@@ -354,7 +470,12 @@ async function waitForDevToolsPort(profileDir: string, tries = 80): Promise<numb
 async function runChromeProbe(
   target: { url?: string; html?: string },
   options: CaptureOptions = {}
-): Promise<{ probe: RawProbeResult; frameHash?: string }> {
+): Promise<{
+  probe: RawProbeResult;
+  interactiveStates: InteractiveStateProbe[];
+  mobileSnapshot?: MobileViewportSnapshot;
+  frameHash?: string;
+}> {
   const chrome = findChromeBinary();
   if (!chrome) {
     throw new Error(
@@ -366,6 +487,8 @@ async function runChromeProbe(
   const width = options.width ?? 1440;
   const height = options.height ?? 900;
   const settleMs = options.settleMs ?? 500;
+  const probeInteractive = options.probeInteractiveStates !== false;
+  const probeMobile = options.probeMobile !== false && width >= 640;
 
   const proc = spawn(
     chrome,
@@ -400,6 +523,8 @@ async function runChromeProbe(
     session = await connectCdp(pageTarget.webSocketDebuggerUrl);
     await session.send("Page.enable");
     await session.send("Runtime.enable");
+    await session.send("DOM.enable");
+    await session.send("CSS.enable");
     await session.send("Emulation.setDeviceMetricsOverride", {
       width,
       height,
@@ -445,6 +570,113 @@ async function runChromeProbe(
     if (evalRes.exceptionDetails || !evalRes.result?.value) {
       throw new Error(`Probe evaluation failed: ${JSON.stringify(evalRes.exceptionDetails ?? {})}`);
     }
+    const probe = evalRes.result.value;
+
+    const interactiveStates: InteractiveStateProbe[] = [];
+    if (probeInteractive && probe.probeTargets.length > 0) {
+      try {
+        // Temporarily disable transitions during pseudo-state sampling so final hover/focus styles resolve immediately
+        await session.send("Runtime.evaluate", {
+          expression: `(() => {
+            const st = document.createElement('style');
+            st.id = '__palate_probe_instant';
+            st.textContent = '[data-palate-probe], [data-palate-probe] * { transition: none !important; animation: none !important; }';
+            document.head.appendChild(st);
+          })()`,
+          returnByValue: true
+        });
+        const doc = await session.send<{ root: { nodeId: number } }>("DOM.getDocument", { depth: -1 });
+        const rootNodeId = doc.root.nodeId;
+
+        for (const item of probe.probeTargets) {
+          const queried = await session.send<{ nodeId: number }>("DOM.querySelector", {
+            nodeId: rootNodeId,
+            selector: `[data-palate-probe="${item.idx}"]`
+          });
+          if (!queried.nodeId) continue;
+
+          const restEval = await session.send<{ result?: { value?: ControlStateSnapshot | null } }>(
+            "Runtime.evaluate",
+            { expression: buildControlStyleReadScript(item.idx), returnByValue: true }
+          );
+          const rest = restEval.result?.value;
+          if (!rest) continue;
+
+          await session.send("CSS.forcePseudoState", {
+            nodeId: queried.nodeId,
+            forcedPseudoClasses: ["hover"]
+          });
+          const hoverEval = await session.send<{ result?: { value?: ControlStateSnapshot | null } }>(
+            "Runtime.evaluate",
+            { expression: buildControlStyleReadScript(item.idx), returnByValue: true }
+          );
+          const hovered = hoverEval.result?.value ?? rest;
+
+          await session.send("CSS.forcePseudoState", {
+            nodeId: queried.nodeId,
+            forcedPseudoClasses: ["focus-visible", "focus"]
+          });
+          const focusEval = await session.send<{ result?: { value?: ControlStateSnapshot | null } }>(
+            "Runtime.evaluate",
+            { expression: buildControlStyleReadScript(item.idx), returnByValue: true }
+          );
+          const focused = focusEval.result?.value ?? rest;
+
+          await session.send("CSS.forcePseudoState", {
+            nodeId: queried.nodeId,
+            forcedPseudoClasses: []
+          });
+
+          const hoverShift = Math.round(
+            Math.max(
+              Math.abs(hovered.rect.x - rest.rect.x),
+              Math.abs(hovered.rect.y - rest.rect.y),
+              Math.abs(hovered.rect.w - rest.rect.w),
+              Math.abs(hovered.rect.h - rest.rect.h)
+            ) * 10
+          ) / 10;
+          const focusShift = Math.round(
+            Math.max(
+              Math.abs(focused.rect.x - rest.rect.x),
+              Math.abs(focused.rect.y - rest.rect.y),
+              Math.abs(focused.rect.w - rest.rect.w),
+              Math.abs(focused.rect.h - rest.rect.h)
+            ) * 10
+          ) / 10;
+
+          const borderPopped =
+            hovered.borderHex !== rest.borderHex ||
+            Math.abs(hovered.borderWidthPx - rest.borderWidthPx) > 0.5;
+          const shadowPopped = hovered.boxShadow !== rest.boxShadow && hovered.boxShadow.length > 0;
+          const hoverUsesWashOnly = hoverShift <= 0.5 && !borderPopped && !shadowPopped;
+
+          interactiveStates.push({
+            boxKey: item.boxKey,
+            selector: redactText(item.selector),
+            restBgHex: rest.bgHex,
+            hoverBgHex: hovered.bgHex,
+            restBorderHex: rest.borderHex,
+            hoverBorderHex: hovered.borderHex,
+            focusOutlineWidthPx: focused.outlineWidthPx,
+            focusOutlineStyle: focused.outlineStyle,
+            focusOutlineColorHex: focused.outlineColorHex,
+            hoverLayoutShiftPx: hoverShift,
+            focusLayoutShiftPx: focusShift,
+            hoverUsesWashOnly
+          });
+        }
+      } catch {
+        // Non-fatal if target DOM mutated mid-probe
+      } finally {
+        await session.send("Runtime.evaluate", {
+          expression: `(() => {
+            document.getElementById('__palate_probe_instant')?.remove();
+            document.querySelectorAll('[data-palate-probe]').forEach((el) => el.removeAttribute('data-palate-probe'));
+          })()`,
+          returnByValue: true
+        });
+      }
+    }
 
     let frameHash: string | undefined;
     if (options.screenshotPath) {
@@ -454,7 +686,27 @@ async function runChromeProbe(
       frameHash = createHash("sha256").update(buf).digest("hex");
     }
 
-    return { probe: evalRes.result.value, frameHash };
+    let mobileSnapshot: MobileViewportSnapshot | undefined;
+    if (probeMobile) {
+      await session.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 1,
+        mobile: true
+      });
+      await sleep(80);
+      const mobileEval = await session.send<{
+        result?: { value?: MobileViewportSnapshot };
+      }>("Runtime.evaluate", {
+        expression: MOBILE_VIEWPORT_PROBE_SCRIPT,
+        returnByValue: true
+      });
+      if (mobileEval.result?.value) {
+        mobileSnapshot = mobileEval.result.value;
+      }
+    }
+
+    return { probe, interactiveStates, mobileSnapshot, frameHash };
   } finally {
     if (session) {
       try {
@@ -474,12 +726,27 @@ export async function captureRenderedObservation(
   target: { url?: string; html?: string },
   options: CaptureOptions = {}
 ): Promise<RenderedObservation> {
-  const { probe, frameHash } = await runChromeProbe(target, options);
+  const { probe, interactiveStates, mobileSnapshot, frameHash } = await runChromeProbe(target, options);
   const now = new Date().toISOString();
   const idHash = createHash("sha256")
     .update(`${target.url ?? "html"}|${now}|${probe.boxes.length}`)
     .digest("hex")
     .slice(0, 12);
+
+  const sanitizedCssVars: Record<string, string> = {};
+  for (const [k, v] of Object.entries(probe.cssCustomProperties ?? {})) {
+    sanitizedCssVars[k] = redactText(v);
+  }
+
+  const computedTokens = {
+    groundHex: probe.pageBackgroundHex,
+    surfaceHex: probe.topBackgrounds[0] ?? probe.pageBackgroundHex,
+    inkHex: probe.bodyInkHex,
+    accentHex: probe.topAccents[0] ?? probe.bodyInkHex,
+    radiiPx: probe.radiiPx,
+    fontFamilies: probe.topFonts,
+    durationsMs: probe.durationsMs
+  };
 
   return parseRenderedObservation({
     schemaVersion: "palate.observation/v1",
@@ -491,22 +758,33 @@ export async function captureRenderedObservation(
       surface: options.context?.surface ?? "primary",
       formFactor: options.context?.formFactor ?? ((options.width ?? 1440) < 640 ? "phone" : "laptop"),
       occasion: options.context?.occasion ?? "inspect",
-      route: options.context?.route
+      route: options.context?.route,
+      medium: "web_dom"
+    },
+    medium: "web_dom",
+    payload: {
+      medium: "web_dom",
+      viewport: probe.viewport,
+      scroll: probe.scroll,
+      pageBackgroundHex: probe.pageBackgroundHex,
+      boxes: probe.boxes,
+      computedTokens,
+      copyLines: probe.copyLines,
+      interactiveStates,
+      cssCustomProperties: sanitizedCssVars,
+      reducedMotionDeclared: probe.reducedMotionDeclared,
+      mobileSnapshot
     },
     viewport: probe.viewport,
     scroll: probe.scroll,
     pageBackgroundHex: probe.pageBackgroundHex,
     boxes: probe.boxes,
-    computedTokens: {
-      groundHex: probe.pageBackgroundHex,
-      surfaceHex: probe.topBackgrounds[0] ?? probe.pageBackgroundHex,
-      inkHex: probe.bodyInkHex,
-      accentHex: probe.topAccents[0] ?? probe.bodyInkHex,
-      radiiPx: probe.radiiPx,
-      fontFamilies: probe.topFonts,
-      durationsMs: probe.durationsMs
-    },
+    computedTokens,
     copyLines: probe.copyLines,
+    interactiveStates,
+    cssCustomProperties: sanitizedCssVars,
+    reducedMotionDeclared: probe.reducedMotionDeclared,
+    mobileSnapshot,
     localFrameHash: frameHash
   });
 }
@@ -517,7 +795,9 @@ export interface DissectLiveUrlOptions extends CaptureOptions {
 }
 
 /**
- * Dissects a live public URL using headless Chromium computed style measurement.
+ * Dissects a live public URL using headless Chromium computed style measurement
+ * across desktop (1440x900) and mobile (390x844) viewports, interactive pseudo-states,
+ * CSS custom properties, and prefers-reduced-motion declarations.
  * Stores only official URL, measured tokens, geometry, and aggregate copy stats
  * (zero downloaded images, videos, fonts, or raw stylesheets).
  */
@@ -527,7 +807,7 @@ export async function dissectLiveUrl(
 ): Promise<DesignIR> {
   const parsedUrl = new URL(url);
   const slug = parsedUrl.hostname.replace(/^www\./, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-  const { probe } = await runChromeProbe({ url }, options);
+  const { probe, interactiveStates, mobileSnapshot } = await runChromeProbe({ url }, options);
 
   const primaryAccent =
     probe.topAccents.find((hex) => hex !== probe.pageBackgroundHex && hex !== probe.bodyInkHex) ??
@@ -542,6 +822,22 @@ export async function dissectLiveUrl(
     button: probe.radiiPx[0] ?? 8,
     panel: probe.radiiPx[probe.radiiPx.length - 1] ?? 12
   };
+
+  const firstProbe = interactiveStates[0];
+  const hoverStateNote = firstProbe
+    ? firstProbe.hoverUsesWashOnly
+      ? `wash hover (${firstProbe.restBgHex ?? "transparent"} -> ${firstProbe.hoverBgHex ?? "transparent"}, 0px shift)`
+      : `border/layout shift hover (${firstProbe.hoverLayoutShiftPx}px shift)`
+    : "subtle wash";
+  const focusStateNote =
+    firstProbe && firstProbe.focusOutlineWidthPx > 0
+      ? `${firstProbe.focusOutlineWidthPx}px ${firstProbe.focusOutlineStyle} ${firstProbe.focusOutlineColorHex ?? "currentColor"}`
+      : "2px visible ring";
+
+  const supportedFormFactors =
+    mobileSnapshot && mobileSnapshot.horizontalOverflowPx <= 2
+      ? ["laptop", "monitor", "phone"]
+      : ["laptop", "monitor"];
 
   return dissectWebSnapshot({
     id: `ir:${slug}`,
@@ -576,6 +872,68 @@ export async function dissectLiveUrl(
           stage: Math.round(probe.durationsMs[0] * 1.8)
         }
       : undefined,
+    components: {
+      button: {
+        role: "button",
+        anatomyParts: ["container", "label"],
+        heightPx: 32,
+        paddingX: 12,
+        paddingY: 8,
+        radiusRole: "button",
+        borderStyle: "hairline",
+        states: {
+          rest: "surface fill",
+          hover: hoverStateNote,
+          active: "scale 0.99",
+          focus: focusStateNote,
+          disabled: "opacity 0.4"
+        },
+        variants: ["primary", "quiet"],
+        antiPatterns: ["drop_shadow"]
+      }
+    },
+    codeTraits: {
+      usesGradients: false,
+      usesShadows: false,
+      usesMiddleDots: probe.copyLines.some((c) => c.text.includes("\u00b7")),
+      usesAllCaps: false,
+      usesWidenedTracking: false,
+      usesBackdropBlur: false,
+      usesEmDashInUi: probe.copyLines.some((c) => c.text.includes("\u2014")),
+      usesColoredSideStripes: false,
+      usesSprings: false,
+      usesEmojiInUi: false,
+      honorsReducedMotion: probe.reducedMotionDeclared,
+      usesPillControls: probe.radiiPx.some((r) => r >= 999),
+      usesHairlineDividers: true,
+      supportsDarkMode: false,
+      blocksZoom: false,
+      usesTabularNums: false,
+      usesTextWrapBalance: false,
+      usesOklchInCode: Object.values(probe.cssCustomProperties).some((v) => v.includes("oklch"))
+    },
+    facets: {
+      time: { recordedAt: new Date().toISOString() },
+      provenance: {
+        sourceId: `src:${slug}`,
+        kind: "live_site",
+        ownership: "third_party",
+        measurement: "rendered_dom",
+        license: { spdx: "Proprietary-Reference-Only", redistribution: "restricted" },
+        independenceGroup: `grp:src:${slug}`
+      },
+      occasion: {
+        productType: "general",
+        platform: "web",
+        theme: probe.pageBackgroundHex.toLowerCase() < "#666666" ? "dark" : "light",
+        moment: "rest",
+        surface: "primary"
+      },
+      formFactor: {
+        primary: "laptop",
+        supported: supportedFormFactors
+      }
+    },
     uiStrings
   });
 }
