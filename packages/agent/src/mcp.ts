@@ -33,6 +33,7 @@ import {
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
 import { verifyTarget } from "./verify.js";
+import { runPalateFix } from "./fix.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 
 export interface PalateMcpOptions {
@@ -571,6 +572,46 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
     }
   );
   registeredTools.push("palate_list_graph");
+
+  server.tool(
+    "palate_fix_render",
+    "Synthesize deterministic Tier 0 patches for failing contrast, hit targets, row heights, reading measure, reduced motion, and copy hygiene checks. Defaults to dry-run unified diff preview unless apply=true.",
+    {
+      url: z.string().url().optional(),
+      files: z.array(z.string().min(1)).min(1),
+      apply: z.boolean().default(false),
+      record: z.boolean().default(false),
+      platform: z.string().optional(),
+      surface: z.string().optional(),
+      maxIterations: z.number().int().min(1).max(2).optional()
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      try {
+        const report = await runPalateFix(
+          {
+            url: args.url,
+            files: args.files,
+            apply: args.apply,
+            record: args.record,
+            platform: args.platform,
+            surface: args.surface,
+            maxIterations: args.maxIterations
+          },
+          ws
+        );
+        return {
+          content: [{ type: "text", text: JSON.stringify(report, null, 2) }]
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }]
+        };
+      }
+    }
+  );
+  registeredTools.push("palate_fix_render");
 
   return { server, registeredTools };
 }

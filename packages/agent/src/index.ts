@@ -1,6 +1,7 @@
 export * from "./workspace.js";
 export * from "./brief.js";
 export * from "./verify.js";
+export * from "./fix.js";
 export * from "./critic.js";
 export * from "./router.js";
 export * from "./vlmDissect.js";

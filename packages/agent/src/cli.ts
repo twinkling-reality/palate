@@ -31,6 +31,7 @@ import {
   runCausalReplayEval
 } from "./eval.js";
 import { verifyTarget } from "./verify.js";
+import { runPalateFix } from "./fix.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 import { discoverSessionDirectories, runPalateInit } from "./init.js";
 import {
@@ -70,6 +71,19 @@ function hasFlag(args: readonly string[], flag: string): boolean {
   return args.includes(flag);
 }
 
+function getMultiFlag(args: readonly string[], flag: string): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] !== flag) continue;
+    for (let j = i + 1; j < args.length; j++) {
+      const val = args[j]!;
+      if (val.startsWith("--")) break;
+      out.push(val);
+    }
+  }
+  return out;
+}
+
 const HELP_TEXT = [
   "Palate CLI",
   "",
@@ -80,6 +94,7 @@ const HELP_TEXT = [
   "  palate hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]",
   "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark] [--density-band airy|balanced|dense] [--include-cross-regime]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
+  "  palate fix [--url <http://...>] --files <paths...> [--dry-run] [--apply] [--record] [--max-iterations 2]",
   "  palate review --url <http://...> [--brief <text>] [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
   "  palate dissect repo <dir> [--name <name>] [--save]",
@@ -397,6 +412,47 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
         null,
         2
       )}\n`,
+      stderr: ""
+    };
+  }
+
+  if (cmd === "fix") {
+    const url = getFlag(argv, "--url");
+    const files = getMultiFlag(argv, "--files");
+    if (files.length === 0) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: "Usage: palate fix [--url <http://...>] --files <paths...> [--dry-run] [--apply] [--record]\n"
+      };
+    }
+    const apply = hasFlag(argv, "--apply") && !hasFlag(argv, "--dry-run");
+    const record = hasFlag(argv, "--record");
+    const maxIterRaw = getFlag(argv, "--max-iterations");
+    const maxIterations = maxIterRaw ? Number(maxIterRaw) : 2;
+    const report = await runPalateFix(
+      {
+        url,
+        files,
+        apply,
+        record,
+        maxIterations: Number.isFinite(maxIterations) ? maxIterations : 2,
+        platform: getFlag(argv, "--platform"),
+        surface: getFlag(argv, "--surface")
+      },
+      ws
+    );
+    if (hasFlag(argv, "--json")) {
+      return {
+        exitCode: report.dryRun || report.afterPassed ? 0 : 1,
+        stdout: `${JSON.stringify(report, null, 2)}\n`,
+        stderr: ""
+      };
+    }
+    const diffText = report.patches.map((p) => p.unifiedDiff).filter(Boolean).join("\n");
+    return {
+      exitCode: report.dryRun || report.afterPassed ? 0 : 1,
+      stdout: `${report.summary}\n${diffText ? `\n${diffText}` : ""}`,
       stderr: ""
     };
   }
