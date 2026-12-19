@@ -9,7 +9,8 @@ import {
   type DesignIR,
   type OriginLayer,
   type PreferenceTrajectory,
-  type SkillArtifact
+  type SkillArtifact,
+  type TastePosteriorState
 } from "@palate/ir";
 import { DesignGraph } from "@palate/graph";
 import {
@@ -35,6 +36,8 @@ export interface PalateWorkspaceData {
   trajectories: PreferenceTrajectory[];
   checks: ScopedAcceptanceCheck[];
   craftProgress: CraftProgressRecord[];
+  tastePosterior: TastePosteriorState | null;
+  posteriorOrigin: "workspace" | "global" | null;
   sourceOrigins: Map<string, LayeredRecordProvenance>;
   skillOrigins: Map<string, LayeredRecordProvenance>;
   trajectoryOrigins: Map<string, LayeredRecordProvenance>;
@@ -153,6 +156,8 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
     trajectories: layered.trajectories,
     checks: layered.checks,
     craftProgress: layered.craftProgress,
+    tastePosterior: layered.tastePosterior,
+    posteriorOrigin: layered.posteriorOrigin,
     sourceOrigins: layered.provenance.sources,
     skillOrigins: layered.provenance.skills,
     trajectoryOrigins: layered.provenance.trajectories,

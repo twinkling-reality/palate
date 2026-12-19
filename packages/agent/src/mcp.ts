@@ -35,6 +35,7 @@ import { compileDesignBrief } from "./brief.js";
 import { verifyTarget } from "./verify.js";
 import { runPalateFix } from "./fix.js";
 import { runPalateDoctor } from "./doctor.js";
+import { exportSynthesizedTokens } from "./tokens.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 
 export interface PalateMcpOptions {
@@ -636,6 +637,53 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
     }
   );
   registeredTools.push("palate_doctor");
+
+  server.tool(
+    "palate_export_tokens",
+    "Synthesize APCA-reconciled design tokens from the owner's 8-axis Bayesian taste posterior as CSS custom properties, Tailwind v4 @theme, W3C DTCG 2025.10, or full JSON.",
+    {
+      format: z.enum(["css", "tailwind-v4", "dtcg", "json"]).default("css"),
+      polarity: z.enum(["light", "dark"]).optional(),
+      sourceId: z.string().optional(),
+      accentHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+      name: z.string().optional()
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      const exported = exportSynthesizedTokens(ws, {
+        format: args.format,
+        polarity: args.polarity,
+        sourceId: args.sourceId,
+        accentHex: args.accentHex,
+        name: args.name
+      });
+      return {
+        content: [
+          {
+            type: "text",
+            text:
+              args.format === "css" || args.format === "tailwind-v4"
+                ? exported.content
+                : JSON.stringify(
+                    {
+                      format: exported.format,
+                      polarity: exported.polarity,
+                      posteriorOrigin: exported.posteriorOrigin,
+                      comparisons: exported.comparisons,
+                      failedConstraints: exported.failedConstraints,
+                      repairedConstraints: exported.repairedConstraints,
+                      axisSummary: exported.synthesized.axisSummary,
+                      dtcg: exported.synthesized.dtcg
+                    },
+                    null,
+                    2
+                  )
+          }
+        ]
+      };
+    }
+  );
+  registeredTools.push("palate_export_tokens");
 
   return { server, registeredTools };
 }

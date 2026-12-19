@@ -29,7 +29,8 @@ describe("@palate/agent MCP server and CLI", () => {
         "palate_compose",
         "palate_list_graph",
         "palate_fix_render",
-        "palate_doctor"
+        "palate_doctor",
+        "palate_export_tokens"
       ]);
 
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -114,6 +115,15 @@ describe("@palate/agent MCP server and CLI", () => {
       const doctorJson = JSON.parse((doctorRes.content as Array<{ text: string }>)[0]!.text);
       expect(doctorJson.ok).toBe(true);
       expect(doctorJson.workspaceStore.integrity.ok).toBe(true);
+
+      const tokensRes = await client.callTool({
+        name: "palate_export_tokens",
+        arguments: { format: "css", polarity: "light", accentHex: "#386a34" }
+      });
+      expect(tokensRes.isError).toBeFalsy();
+      const tokensCss = (tokensRes.content as Array<{ text: string }>)[0]!.text;
+      expect(tokensCss).toContain("--palate-ground:");
+      expect(tokensCss).toContain("@media (prefers-reduced-motion: reduce)");
 
       await client.close();
       await server.close();

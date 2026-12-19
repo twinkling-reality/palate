@@ -42,6 +42,7 @@ import { discoverSessionDirectories, runPalateInit } from "./init.js";
 import { formatPalateDoctorReport, runPalateDoctor } from "./doctor.js";
 import { exportTasteBundle, importTasteBundle } from "./bundle.js";
 import { compileExportRules, type ExportRulesFormat } from "./exportRules.js";
+import { exportSynthesizedTokens, type ExportTokensFormat } from "./tokens.js";
 import {
   handlePostEditHook,
   handlePreEditHook,
@@ -112,6 +113,7 @@ const HELP_TEXT = [
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
   "  palate export-rules --format agents-md|cursor-mdc|claude-md|markdown [--regime <key>] [--polarity light|dark] [--density-band airy|dense] [--out <path>]",
+  "  palate tokens [--format css|tailwind-v4|dtcg|json] [--polarity light|dark] [--source <srcId>] [--accent <#hex>] [--name <name>] [--out <path>]",
   "  palate bundle export --out <file.json> [--regime <key>] [--include-posterior] [--json]",
   "  palate bundle import <file.json> [--global] [--dry-run] [--json]",
   "  palate watch [--dir <sessionDir>] [--once] [--interval <sec>] [--interval-ms <ms>] [--git-dir <repoDir>]",
@@ -714,6 +716,44 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       };
     }
     return { exitCode: 0, stdout: `${compiled.content}\n`, stderr: "" };
+  }
+
+  if (cmd === "tokens") {
+    const formatRaw = getFlag(argv, "--format") ?? "css";
+    const format: ExportTokensFormat | null =
+      formatRaw === "css" ||
+      formatRaw === "tailwind-v4" ||
+      formatRaw === "dtcg" ||
+      formatRaw === "json"
+        ? formatRaw
+        : null;
+    if (!format) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr:
+          "Usage: palate tokens [--format css|tailwind-v4|dtcg|json] [--polarity light|dark] [--source <srcId>] [--accent <#hex>] [--name <name>] [--out <path>]\n"
+      };
+    }
+    const polarityRaw = getFlag(argv, "--polarity");
+    const polarity =
+      polarityRaw === "light" || polarityRaw === "dark" ? polarityRaw : undefined;
+    const exported = exportSynthesizedTokens(ws, {
+      format,
+      polarity,
+      sourceId: getFlag(argv, "--source"),
+      accentHex: getFlag(argv, "--accent"),
+      name: getFlag(argv, "--name"),
+      outPath: getFlag(argv, "--out")
+    });
+    if (exported.outPath) {
+      return {
+        exitCode: 0,
+        stdout: `Wrote ${exported.format} tokens (${exported.polarity}, ${exported.comparisons} comparisons) to ${exported.outPath}\n`,
+        stderr: ""
+      };
+    }
+    return { exitCode: 0, stdout: exported.content, stderr: "" };
   }
 
   if (cmd === "bundle") {

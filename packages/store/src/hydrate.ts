@@ -7,7 +7,8 @@ import {
   type CraftProgressRecord,
   type DesignIR,
   type PreferenceTrajectory,
-  type SkillArtifact
+  type SkillArtifact,
+  type TastePosteriorState
 } from "@palate/ir";
 import { PalateStore } from "./ledger.js";
 
@@ -24,6 +25,7 @@ export interface LocalStoreSnapshot {
     }
   >;
   craftProgress: CraftProgressRecord[];
+  tastePosterior: TastePosteriorState | null;
 }
 
 /**
@@ -39,7 +41,8 @@ export function hydrateLocalStoreSnapshot(storeDir: string): LocalStoreSnapshot 
       skills: [],
       trajectories: [],
       checks: [],
-      craftProgress: []
+      craftProgress: [],
+      tastePosterior: null
     };
   }
 
@@ -48,6 +51,7 @@ export function hydrateLocalStoreSnapshot(storeDir: string): LocalStoreSnapshot 
   let trajectories: PreferenceTrajectory[] = [];
   let checks: LocalStoreSnapshot["checks"] = [];
   let craftProgress: CraftProgressRecord[] = [];
+  let tastePosterior: TastePosteriorState | null = null;
 
   const dbPath = join(storeDir, "palate.db");
   if (existsSync(dbPath)) {
@@ -62,6 +66,7 @@ export function hydrateLocalStoreSnapshot(storeDir: string): LocalStoreSnapshot 
       trajectories = store.listTrajectories({ includeSuperseded: true });
       checks = store.listChecks();
       craftProgress = store.listCraftProgress();
+      tastePosterior = store.getTastePosterior();
     } finally {
       store.close();
     }
@@ -103,6 +108,7 @@ export function hydrateLocalStoreSnapshot(storeDir: string): LocalStoreSnapshot 
     skills: [...skillMap.values()],
     trajectories,
     checks,
-    craftProgress
+    craftProgress,
+    tastePosterior
   };
 }

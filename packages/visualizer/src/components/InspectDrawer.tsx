@@ -8,7 +8,11 @@ import {
   type TasteAxisId,
   type TastePosteriorState
 } from "@palate/ir";
-import type { ActiveCalibrationPair } from "@palate/solver";
+import {
+  formatCssVariablesTheme,
+  synthesizeThemeFromPosterior,
+  type ActiveCalibrationPair
+} from "@palate/solver";
 import type {
   ParametricSpecimenOption,
   ParametricSpecimenPair
@@ -274,6 +278,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   const [distillSaving, setDistillSaving] = useState(false);
   const [distillStatus, setDistillStatus] = useState<string | null>(null);
   const [copyRulesStatus, setCopyRulesStatus] = useState<string | null>(null);
+  const [copyTokensStatus, setCopyTokensStatus] = useState<string | null>(null);
   const [showAllAxioms, setShowAllAxioms] = useState(false);
 
   const filteredTrajectories = useMemo(
@@ -352,6 +357,25 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
     selection?.kind === "trajectories" ||
     selection?.kind === "calibrate" ||
     selection?.kind === "craft";
+
+  const handleCopyTokensCss = async () => {
+    const posterior = activePosterior ?? model.tastePosterior;
+    const synthesized = synthesizeThemeFromPosterior(posterior, {
+      polarity: "light",
+      accentHex: "#386a34"
+    });
+    const cssText = formatCssVariablesTheme(synthesized);
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(cssText);
+      }
+      setCopyTokensStatus("Copied CSS");
+      setTimeout(() => setCopyTokensStatus(null), 2200);
+    } catch {
+      setCopyTokensStatus("Tokens ready");
+      setTimeout(() => setCopyTokensStatus(null), 2200);
+    }
+  };
 
   const handleChooseActiveCalibration = async (keptOption: "A" | "B") => {
     if (!onActiveCalibrateSelect || calSaving) return;
@@ -787,6 +811,20 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                         </div>
                       );
                     })}
+                  </div>
+                  <div className="distill-foot">
+                    <span className="sheet-row-meta">
+                      {activeCalState.totalObservations === 0
+                        ? "Default prior"
+                        : `${activeCalState.totalObservations} comparisons`}
+                    </span>
+                    <button
+                      type="button"
+                      className="sheet-inline-action"
+                      onClick={handleCopyTokensCss}
+                    >
+                      {copyTokensStatus ?? "Copy CSS"}
+                    </button>
                   </div>
                 </section>
 

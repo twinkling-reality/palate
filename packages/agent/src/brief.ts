@@ -1,11 +1,18 @@
 import {
+  TASTE_AXIS_IDS,
   compareTasteRegimes,
   inferTargetRegimeFromQuery,
+  parseTasteRegimeKey,
   type DesignIR,
   type MediumKind,
   type OriginLayer
 } from "@palate/ir";
 import type { AxiomSkillContradiction, OwnerTasteAxiom } from "@palate/graph";
+import {
+  TASTE_AXIS_DESCRIPTORS,
+  computeAxisCertainty,
+  type SynthesizedAxisSummary
+} from "@palate/solver";
 import { retrieveRelevantTrajectories, type RetrievedTrajectory } from "@palate/store";
 import type { PalateWorkspaceData, ScopedAcceptanceCheck } from "./workspace.js";
 
@@ -41,6 +48,7 @@ export interface CompiledDesignBrief {
   axiomContradictions: AxiomSkillContradiction[];
   activeChecks: ScopedAcceptanceCheck[];
   overriddenSkillClaims: OverriddenClaimNote[];
+  posteriorProfile: SynthesizedAxisSummary[];
   coupledTokens: {
     polarity: string;
     groundHex: string;
@@ -216,17 +224,8 @@ export function compileDesignBrief(
       }
       if (ax.scopeTier === "global_invariant") return true;
       if (request.includeCrossRegime) return true;
-      const parts = ax.regimeKey.split("|");
-      if (parts.length === 5) {
-        const compat = compareTasteRegimes(targetRegime, {
-          key: ax.regimeKey,
-          medium: parts[0] as MediumKind,
-          productType: parts[1]!,
-          polarity: parts[2]!,
-          occasion: parts[3]!,
-          densityBand: parts[4]!,
-          label: ax.regimeKey
-        });
+      if (ax.regimeKey.includes("|")) {
+        const compat = compareTasteRegimes(targetRegime, parseTasteRegimeKey(ax.regimeKey));
         return compat.compatible;
       }
       return true;
@@ -261,6 +260,24 @@ export function compileDesignBrief(
         elevationModel: reference.visual.surfaceTreatment.elevationModel
       }
     : null;
+
+  const posteriorProfile: SynthesizedAxisSummary[] =
+    workspace.tastePosterior && workspace.tastePosterior.totalComparisons > 0
+      ? TASTE_AXIS_IDS.map((axis) => {
+          const entry = workspace.tastePosterior!.axes[axis];
+          const mean = entry?.mean ?? 0.5;
+          const certainty = entry ? computeAxisCertainty(entry) : 0;
+          const desc = TASTE_AXIS_DESCRIPTORS[axis];
+          const leaning = mean <= 0.42 ? desc.lowLabel : mean >= 0.58 ? desc.highLabel : "Balanced";
+          return {
+            axis,
+            label: desc.label,
+            mean: Number(mean.toFixed(3)),
+            certainty: Number(certainty.toFixed(3)),
+            leaning
+          };
+        })
+      : [];
 
   const lines: string[] = [];
   lines.push(`# Palate Design Brief`);
@@ -309,6 +326,22 @@ export function compileDesignBrief(
     lines.push("");
   }
 
+  if (posteriorProfile.length > 0 && workspace.tastePosterior) {
+    lines.push(
+      `## Learned Taste Signature (${workspace.tastePosterior.totalComparisons} calibration comparisons, ${workspace.posteriorOrigin ?? "local"})`
+    );
+    const ranked = [...posteriorProfile]
+      .filter((a) => a.certainty > 0.05)
+      .sort((a, b) => b.certainty - a.certainty);
+    const toShow = ranked.length > 0 ? ranked : posteriorProfile;
+    for (const axis of toShow) {
+      lines.push(
+        `- [inferred] ${axis.label}: ${axis.leaning} (mean ${axis.mean.toFixed(2)}, certainty ${Math.round(axis.certainty * 100)}%)`
+      );
+    }
+    lines.push("");
+  }
+
   lines.push("## Active Acceptance-Gated Checks");
   if (activeChecks.length === 0) {
     lines.push("- Baseline physical invariants active: APCA Lc >= 60 UI / 75 body, hit targets >= 24px, zero em dashes, zero middle dots.");
@@ -345,6 +378,7 @@ export function compileDesignBrief(
     axiomContradictions,
     activeChecks,
     overriddenSkillClaims,
+    posteriorProfile,
     coupledTokens,
     markdown
   };

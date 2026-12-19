@@ -6,7 +6,8 @@ import type {
   DesignIR,
   OriginLayer,
   PreferenceTrajectory,
-  SkillArtifact
+  SkillArtifact,
+  TastePosteriorState
 } from "@palate/ir";
 import { hydrateLocalStoreSnapshot, type LocalStoreSnapshot } from "./hydrate.js";
 
@@ -63,6 +64,8 @@ export interface LayeredStoreResolution {
   trajectories: PreferenceTrajectory[];
   checks: ScopedCheckRecord[];
   craftProgress: CraftProgressRecord[];
+  tastePosterior: TastePosteriorState | null;
+  posteriorOrigin: "workspace" | "global" | null;
   provenance: {
     sources: Map<string, LayeredRecordProvenance>;
     skills: Map<string, LayeredRecordProvenance>;
@@ -270,6 +273,18 @@ export function resolveLayeredStores(
   const hasWorkspaceStore = Boolean(workspaceSnap?.isLocalStore);
   const hasGlobalStore = Boolean(globalSnap?.isLocalStore);
 
+  const wsPost = workspaceSnap?.tastePosterior ?? null;
+  const glPost = globalSnap?.tastePosterior ?? null;
+  let tastePosterior: TastePosteriorState | null = null;
+  let posteriorOrigin: "workspace" | "global" | null = null;
+  if (wsPost && (wsPost.totalComparisons > 0 || !glPost || glPost.totalComparisons === 0)) {
+    tastePosterior = wsPost;
+    posteriorOrigin = "workspace";
+  } else if (glPost) {
+    tastePosterior = glPost;
+    posteriorOrigin = "global";
+  }
+
   return {
     workspaceStoreDir,
     globalStoreDir,
@@ -281,6 +296,8 @@ export function resolveLayeredStores(
     trajectories,
     checks: [...checkMap.values()],
     craftProgress: [...craftMap.values()],
+    tastePosterior,
+    posteriorOrigin,
     provenance: {
       sources: sourceProv,
       skills: skillProv,

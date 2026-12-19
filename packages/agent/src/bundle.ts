@@ -164,17 +164,6 @@ export function computeBundleDigest(payload: TasteBundlePayload): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-function readPosteriorFromStore(storeDir: string | null | undefined): TastePosteriorState | null {
-  if (!storeDir) return null;
-  if (!existsSync(resolve(storeDir, "palate.db"))) return null;
-  const store = new PalateStore(storeDir);
-  try {
-    return store.getTastePosterior();
-  } finally {
-    store.close();
-  }
-}
-
 function sanitizeTrajectoryForBundle(traj: PreferenceTrajectory): PreferenceTrajectory {
   const redacted = redactDeep({
     ...traj,
@@ -239,9 +228,7 @@ export function exportTasteBundle(
 
   let posterior: TastePosteriorState | null = null;
   if (options.includePosterior) {
-    posterior =
-      readPosteriorFromStore(workspace.storeDir) ??
-      readPosteriorFromStore(workspace.globalStoreDir);
+    posterior = workspace.tastePosterior;
   }
 
   const payload: TasteBundlePayload = {
