@@ -7,6 +7,11 @@ import {
   type PreferenceTrajectory
 } from "@palate/ir";
 import {
+  CALIBRATION_PAIRS,
+  type CalibrationPairSpec,
+  type CalibrationSpecimenId
+} from "../data/calibrationPairs.js";
+import {
   branchIdOf,
   filterTrajectoriesByMedium,
   formatEnum,
@@ -26,6 +31,7 @@ export type DrawerSelection =
   | { kind: "ontology"; nodeId: string }
   | { kind: "skill"; skillId: string }
   | { kind: "trajectories"; trajectoryId?: string }
+  | { kind: "calibrate" }
   | { kind: "craft"; conceptId?: string };
 
 export interface InspectDrawerProps {
@@ -35,9 +41,15 @@ export interface InspectDrawerProps {
   onSelectSource: (sourceId: string) => void;
   onSelectSkill: (skillId: string) => void;
   onSelectTrajectories: (trajectoryId?: string) => void;
+  onSelectCalibrate: () => void;
   onSelectCraft: (conceptId?: string) => void;
   onToggleSourceStanding?: (ir: DesignIR) => void;
   onSupersedeTrajectory?: (traj: PreferenceTrajectory) => void;
+  onCalibrateSelect?: (
+    pair: CalibrationPairSpec,
+    keptOption: "A" | "B"
+  ) => Promise<{ ok: boolean; activatedChecks?: string[]; error?: string }>;
+  onExportDistill?: () => Promise<{ ok: boolean; pairCount?: number; error?: string }>;
   onClose: () => void;
 }
 
@@ -51,15 +63,153 @@ const MEDIUM_FILTERS: ReadonlyArray<{ id: MediumFilterValue; label: string }> = 
   { id: "prose_doc", label: "Prose" }
 ];
 
+const TARGET_DPO_PAIRS = 500;
+
 function cleanSentence(raw: string): string {
   return raw
     .replace(/\*\*(.*?)\*\*/g, "$1")
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\*/g, "")
     .replace(/\u2014/g, ", ")
+    .replace(/\u00b7/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
+
+const InlineSpecimen: React.FC<{ specimen: CalibrationSpecimenId }> = ({ specimen }) => {
+  switch (specimen) {
+    case "surface_hairline":
+      return (
+        <div className="cal-preview cal-preview-field">
+          <div className="cal-mini-sheet cal-sheet-hairline">
+            <span>Inspector</span>
+            <span className="cal-mini-meta">1px hairline</span>
+          </div>
+        </div>
+      );
+    case "surface_heavy_frame":
+      return (
+        <div className="cal-preview cal-preview-field">
+          <div className="cal-mini-sheet cal-sheet-heavy">
+            <span>Inspector</span>
+            <span className="cal-mini-meta">Heavy bezel</span>
+          </div>
+        </div>
+      );
+    case "row_uniform":
+      return (
+        <div className="cal-preview">
+          <div className="cal-mini-bar">
+            <span className="cal-mini-pill is-solid is-32">Cloud</span>
+            <span className="cal-mini-pill is-32">Mosaic</span>
+            <span className="cal-mini-pill is-32">Reset</span>
+          </div>
+        </div>
+      );
+    case "row_mismatched":
+      return (
+        <div className="cal-preview">
+          <div className="cal-mini-bar">
+            <span className="cal-mini-pill is-solid is-38">Cloud</span>
+            <span className="cal-mini-pill is-22">Mosaic</span>
+            <span className="cal-mini-pill is-28">Reset</span>
+          </div>
+        </div>
+      );
+    case "axis_unified":
+      return (
+        <div className="cal-preview cal-axis-box">
+          <div className="cal-axis-spacer" />
+          <div className="cal-axis-bottom">
+            <span className="cal-mini-pill is-26">Clear</span>
+            <span className="cal-mini-pill is-solid is-26">Done</span>
+          </div>
+        </div>
+      );
+    case "axis_scattered":
+      return (
+        <div className="cal-preview cal-axis-box">
+          <div className="cal-axis-top">
+            <span className="cal-mini-pill is-22">Close</span>
+          </div>
+          <div className="cal-axis-bottom">
+            <span />
+            <span className="cal-mini-pill is-solid is-26">Done</span>
+          </div>
+        </div>
+      );
+    case "contrast_crisp":
+      return (
+        <div className="cal-preview">
+          <p className="cal-copy-crisp">Measured surface tokens stay legible.</p>
+        </div>
+      );
+    case "contrast_washed":
+      return (
+        <div className="cal-preview">
+          <p className="cal-copy-washed">Measured surface tokens stay legible.</p>
+        </div>
+      );
+    case "heading_direct":
+      return (
+        <div className="cal-preview">
+          <div className="cal-head-direct">Systems</div>
+        </div>
+      );
+    case "heading_eyebrow":
+      return (
+        <div className="cal-preview">
+          <div className="cal-head-eyebrow-sample">14 SYSTEMS</div>
+          <div className="cal-head-direct">Systems</div>
+        </div>
+      );
+    case "copy_plain":
+      return (
+        <div className="cal-preview">
+          <p className="cal-copy-crisp">Checks run offline before review. Local state stays on disk.</p>
+        </div>
+      );
+    case "copy_filler":
+      return (
+        <div className="cal-preview">
+          <p className="cal-copy-crisp">We are delighted to seamlessly unlock verification and leverage workflows.</p>
+        </div>
+      );
+    case "prose_short":
+      return (
+        <div className="cal-preview">
+          <p className="cal-copy-crisp">Ledger writes stay local. Every event hashes the prior entry cleanly.</p>
+        </div>
+      );
+    case "prose_long":
+      return (
+        <div className="cal-preview">
+          <p className="cal-copy-crisp">
+            Every single ledger mutation that occurs during your workspace session is synchronously written while chaining digests across all entries.
+          </p>
+        </div>
+      );
+    case "timeline_tight":
+      return (
+        <div className="cal-preview">
+          <div className="cal-timeline">
+            <span className="cal-clip is-tight-a">2.4s</span>
+            <span className="cal-clip is-tight-b">1.9s</span>
+            <span className="cal-clip is-tight-c">2.2s</span>
+          </div>
+        </div>
+      );
+    case "timeline_stalled":
+      return (
+        <div className="cal-preview">
+          <div className="cal-timeline">
+            <span className="cal-clip is-stalled">6.8s hold</span>
+            <span className="cal-clip is-flash">0.2s</span>
+          </div>
+        </div>
+      );
+  }
+};
 
 export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   model,
@@ -68,18 +218,34 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   onSelectSource,
   onSelectSkill,
   onSelectTrajectories,
+  onSelectCalibrate,
   onSelectCraft,
   onToggleSourceStanding,
   onSupersedeTrajectory,
+  onCalibrateSelect,
+  onExportDistill,
   onClose
 }) => {
   const [tab, setTab] = useState<DrawerTab>("overview");
   const [mediumFilter, setMediumFilter] = useState<MediumFilterValue>("all");
+  const [calIndex, setCalIndex] = useState(0);
+  const [calSaving, setCalSaving] = useState(false);
+  const [calCompletedCount, setCalCompletedCount] = useState(0);
+  const [calStatus, setCalStatus] = useState<string | null>(null);
+  const [distillSaving, setDistillSaving] = useState(false);
+  const [distillStatus, setDistillStatus] = useState<string | null>(null);
+  const [showAllAxioms, setShowAllAxioms] = useState(false);
 
   const filteredTrajectories = useMemo(
     () => filterTrajectoriesByMedium(model.trajectories, mediumFilter),
     [model.trajectories, mediumFilter]
   );
+
+  const activeTrajectoryCount = useMemo(
+    () => model.trajectories.filter((t) => t.standing === "active").length,
+    [model.trajectories]
+  );
+  const dpoPct = Math.min(100, Math.max(2, Math.round((activeTrajectoryCount / TARGET_DPO_PAIRS) * 100)));
 
   const ontologyView = useMemo(() => {
     if (!selection || selection.kind !== "ontology") return null;
@@ -132,7 +298,10 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
     return { skill, verdicts };
   }, [model, selection]);
 
-  const isHistoryMode = selection?.kind === "trajectories" || selection?.kind === "craft";
+  const isHistoryMode =
+    selection?.kind === "trajectories" ||
+    selection?.kind === "calibrate" ||
+    selection?.kind === "craft";
 
   if (!selection || (!ontologyView && !skillView && !isHistoryMode)) return null;
 
@@ -142,13 +311,49 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
       ? skillView.skill.name
       : selection.kind === "craft"
         ? "Craft"
-        : "Trajectories";
+        : selection.kind === "calibrate"
+          ? "Calibrate"
+          : "Trajectories";
 
   const subtitle = ontologyView?.subtitle
     ? ontologyView.subtitle
     : skillView
       ? skillView.skill.license.spdx
       : null;
+
+  const currentPair = CALIBRATION_PAIRS[calIndex] ?? null;
+
+  const handleChooseCalibration = async (keptOption: "A" | "B") => {
+    if (!currentPair || !onCalibrateSelect || calSaving) return;
+    setCalSaving(true);
+    setCalStatus(null);
+    const res = await onCalibrateSelect(currentPair, keptOption);
+    setCalSaving(false);
+    if (res.ok) {
+      const checksText =
+        res.activatedChecks && res.activatedChecks.length > 0
+          ? `Active checks: ${res.activatedChecks.join(", ")}`
+          : "Saved trajectory to local ledger";
+      setCalStatus(checksText);
+      setCalCompletedCount((c) => Math.min(CALIBRATION_PAIRS.length, c + 1));
+      setCalIndex((idx) => (idx + 1 < CALIBRATION_PAIRS.length ? idx + 1 : CALIBRATION_PAIRS.length));
+    } else {
+      setCalStatus(res.error ?? "Calibration save failed.");
+    }
+  };
+
+  const handleTriggerDistill = async () => {
+    if (!onExportDistill || distillSaving) return;
+    setDistillSaving(true);
+    setDistillStatus(null);
+    const res = await onExportDistill();
+    setDistillSaving(false);
+    if (res.ok) {
+      setDistillStatus(`Exported ${res.pairCount ?? activeTrajectoryCount} pairs to .palate/store/distill`);
+    } else {
+      setDistillStatus(res.error ?? "Export unavailable in static mode.");
+    }
+  };
 
   return (
     <aside className="glaze-sheet" aria-label="Detail inspector">
@@ -181,6 +386,13 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
             </button>
             <button
               type="button"
+              className={`sheet-tab ${selection.kind === "calibrate" ? "is-active" : ""}`}
+              onClick={() => onSelectCalibrate()}
+            >
+              Calibrate
+            </button>
+            <button
+              type="button"
               className={`sheet-tab ${selection.kind === "craft" ? "is-active" : ""}`}
               onClick={() => onSelectCraft()}
             >
@@ -191,6 +403,67 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
           <div className="sheet-body">
             {selection.kind === "trajectories" && (
               <div className="sheet-list">
+                <section className="distill-strip" aria-label="Distillation readiness">
+                  <div className="distill-head">
+                    <span className="sheet-group-title">Distillation readiness</span>
+                    <span className="distill-count">
+                      {activeTrajectoryCount} / {TARGET_DPO_PAIRS} pairs
+                    </span>
+                  </div>
+                  <div className="distill-track" role="progressbar" aria-valuenow={activeTrajectoryCount} aria-valuemin={0} aria-valuemax={TARGET_DPO_PAIRS}>
+                    <div className="distill-fill" style={{ width: `${dpoPct}%` }} />
+                  </div>
+                  <div className="distill-foot">
+                    <span className="sheet-row-meta">
+                      {distillStatus ??
+                        (activeTrajectoryCount >= TARGET_DPO_PAIRS
+                          ? "Ready for LoRA DPO tuning"
+                          : "Retrieval and checks active at $0")}
+                    </span>
+                    {onExportDistill && (
+                      <button
+                        type="button"
+                        className="sheet-inline-action"
+                        disabled={distillSaving}
+                        onClick={handleTriggerDistill}
+                      >
+                        {distillSaving ? "Exporting" : "Export DPO"}
+                      </button>
+                    )}
+                  </div>
+                </section>
+
+                {model.axioms.length > 0 && (
+                  <section className="axiom-section" aria-label="Synthesized Owner Taste Axioms">
+                    <div className="distill-head">
+                      <span className="sheet-group-title">Owner taste axioms</span>
+                      <div className="cal-nav">
+                        <span className="distill-count">inferred</span>
+                        {model.axioms.length > 3 && (
+                          <button
+                            type="button"
+                            className="sheet-inline-action"
+                            onClick={() => setShowAllAxioms((v) => !v)}
+                          >
+                            {showAllAxioms ? "Fewer" : `All ${model.axioms.length}`}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="axiom-list">
+                      {(showAllAxioms ? model.axioms : model.axioms.slice(0, 3)).map((ax) => (
+                        <div key={ax.id} className="axiom-row">
+                          <div className="axiom-row-head">
+                            <span className="axiom-title">{ax.title}</span>
+                            <span className="axiom-meta">{ax.supportCount} edits</span>
+                          </div>
+                          <p className="axiom-stmt">{cleanSentence(ax.statement)}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
                 <div className="sheet-filter-row" role="group" aria-label="Filter trajectories by medium">
                   {MEDIUM_FILTERS.map((mf) => (
                     <button
@@ -292,6 +565,107 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                       </article>
                     );
                   })
+                )}
+              </div>
+            )}
+
+            {selection.kind === "calibrate" && (
+              <div className="cal-view">
+                {currentPair ? (
+                  <>
+                    <div className="cal-top">
+                      <span className="distill-count">
+                        Pair {calIndex + 1} of {CALIBRATION_PAIRS.length}
+                      </span>
+                      <div className="cal-nav">
+                        <button
+                          type="button"
+                          className="sheet-inline-action"
+                          disabled={calIndex === 0}
+                          onClick={() => setCalIndex((i) => Math.max(0, i - 1))}
+                        >
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          className="sheet-inline-action"
+                          onClick={() =>
+                            setCalIndex((i) =>
+                              i + 1 < CALIBRATION_PAIRS.length ? i + 1 : 0
+                            )
+                          }
+                        >
+                          Skip
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="cal-question">
+                      <h3 className="cal-pair-title">{currentPair.title}</h3>
+                      <p className="cal-pair-prompt">{currentPair.prompt}</p>
+                    </div>
+
+                    <div className="cal-option">
+                      <div className="cal-option-head">
+                        <span className="cal-option-name">{currentPair.optionA.label}</span>
+                        <button
+                          type="button"
+                          className="cal-keep-btn"
+                          disabled={calSaving}
+                          onClick={() => handleChooseCalibration("A")}
+                        >
+                          Keep A
+                        </button>
+                      </div>
+                      <InlineSpecimen specimen={currentPair.optionA.specimen} />
+                      <span className="sheet-row-meta">{currentPair.optionA.caption}</span>
+                    </div>
+
+                    <div className="cal-option">
+                      <div className="cal-option-head">
+                        <span className="cal-option-name">{currentPair.optionB.label}</span>
+                        <button
+                          type="button"
+                          className="cal-keep-btn"
+                          disabled={calSaving}
+                          onClick={() => handleChooseCalibration("B")}
+                        >
+                          Keep B
+                        </button>
+                      </div>
+                      <InlineSpecimen specimen={currentPair.optionB.specimen} />
+                      <span className="sheet-row-meta">{currentPair.optionB.caption}</span>
+                    </div>
+
+                    {calStatus && <p className="cal-status is-taste">{calStatus}</p>}
+                  </>
+                ) : (
+                  <div className="cal-done">
+                    <h3 className="cal-pair-title">Calibration complete</h3>
+                    <p className="cal-pair-prompt">
+                      Saved {calCompletedCount} preference trajectories into your local store and activated matching deterministic checks.
+                    </p>
+                    {calStatus && <p className="cal-status is-taste">{calStatus}</p>}
+                    <div className="cal-nav">
+                      <button
+                        type="button"
+                        className="sheet-inline-action"
+                        onClick={() => {
+                          setCalIndex(0);
+                          setCalStatus(null);
+                        }}
+                      >
+                        Restart
+                      </button>
+                      <button
+                        type="button"
+                        className="cal-keep-btn"
+                        onClick={() => onSelectTrajectories()}
+                      >
+                        View trajectories
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             )}

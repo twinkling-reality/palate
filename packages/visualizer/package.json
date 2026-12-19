@@ -17,6 +17,8 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@palate/agent": "workspace:*",
+    "@palate/dissect": "workspace:*",
     "@palate/store": "workspace:*",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

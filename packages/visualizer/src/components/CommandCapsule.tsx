@@ -12,16 +12,37 @@ export interface CommandCapsuleProps {
   focusedSourceId: string | null;
   historyOpen: boolean;
   query: string;
+  dissectingUrl?: boolean;
+  dissectError?: string | null;
   inputRef: React.RefObject<HTMLInputElement | null>;
   onTopologyChange: (next: ContinuumTopology) => void;
   onToggleHistory: () => void;
   onQueryChange: (next: string) => void;
   onSubmitQuery: () => void;
+  onDissectUrl?: (url: string) => void;
   onSelectSource: (sourceId: string) => void;
   onSelectOntology: (nodeId: string) => void;
   onSelectSkill: (skillId: string) => void;
   onStepSource: (delta: -1 | 1) => void;
   onResetView: () => void;
+}
+
+export function isDissectableUrlInput(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" && parsed.hostname.includes(".")) return true;
+    if (
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
@@ -30,11 +51,14 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
   focusedSourceId,
   historyOpen,
   query,
+  dissectingUrl = false,
+  dissectError = null,
   inputRef,
   onTopologyChange,
   onToggleHistory,
   onQueryChange,
   onSubmitQuery,
+  onDissectUrl,
   onSelectSource,
   onSelectOntology,
   onSelectSkill,
@@ -43,9 +67,11 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
 }) => {
   const [focused, setFocused] = useState(false);
 
+  const urlDetected = useMemo(() => isDissectableUrlInput(query), [query]);
+
   const suggestions = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) {
+    if (!q || urlDetected) {
       return {
         sources: model.irs.slice(0, 6),
         ontology: model.ontologyNodes.filter((n) => n.depth === 1).slice(0, 5),
@@ -62,12 +88,18 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
       .filter((s) => (model.searchIndex.skills.get(s.sourceId) ?? "").includes(q))
       .slice(0, 3);
     return { sources, ontology, skills };
-  }, [model, query]);
+  }, [model, query, urlDetected]);
 
-  const showPopover = focused && (query.trim().length > 0 || !focusedSourceId);
+  const showPopover = focused && !urlDetected && (query.trim().length > 0 || !focusedSourceId);
 
   return (
     <div className="dock-wrap">
+      {dissectError && (
+        <div className="dock-notice" role="status">
+          {dissectError}
+        </div>
+      )}
+
       {showPopover && (
         <div className="dock-popover" onMouseDown={(e) => e.preventDefault()}>
           {suggestions.sources.length > 0 && (
@@ -193,7 +225,11 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
           className="dock-search"
           onSubmit={(e) => {
             e.preventDefault();
-            onSubmitQuery();
+            if (urlDetected && onDissectUrl) {
+              onDissectUrl(query.trim());
+            } else {
+              onSubmitQuery();
+            }
             setFocused(false);
             inputRef.current?.blur();
           }}
@@ -203,20 +239,30 @@ export const CommandCapsule: React.FC<CommandCapsuleProps> = ({
             type="text"
             className="dock-input"
             value={query}
-            placeholder="Search systems, dimensions, or A + B"
-            aria-label="Search systems, dimensions, or combine"
+            placeholder="Search systems, paste URL, or A + B"
+            aria-label="Search systems, paste URL to dissect, or combine"
             onFocus={() => setFocused(true)}
             onBlur={() => window.setTimeout(() => setFocused(false), 120)}
             onChange={(e) => onQueryChange(e.target.value)}
           />
-          {query && (
+          {urlDetected && onDissectUrl && (
+            <button
+              type="button"
+              className="dock-dissect-btn"
+              disabled={dissectingUrl}
+              onClick={() => onDissectUrl(query.trim())}
+            >
+              {dissectingUrl ? "Dissecting" : "Dissect"}
+            </button>
+          )}
+          {query && !urlDetected && (
             <button
               type="button"
               className="dock-clear"
               onClick={() => onQueryChange("")}
               aria-label="Clear search"
             >
-              x
+              Clear
             </button>
           )}
         </form>

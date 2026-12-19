@@ -18,14 +18,20 @@ import {
 } from "@palate/ir";
 import {
   DesignGraph,
+  type AxiomSkillContradiction,
   type ClaimVerdict,
   type ConnectionAnalysis,
   type CorrectionEvidenceInput,
   type CraftConceptState,
-  type OntologyEvidenceStats
+  type OntologyEvidenceStats,
+  type OwnerTasteAxiom
 } from "@palate/graph";
 import { solveIR, type SolveReport } from "@palate/solver";
 import type { PublicFixtureBundle } from "./fixturesData.js";
+import {
+  buildCalibrationTrajectoryPayload,
+  type CalibrationPairSpec
+} from "../data/calibrationPairs.js";
 
 export type MediumFilterValue = "all" | "web_dom" | "timeline_cut" | "audio_mix" | "prose_doc";
 
@@ -55,6 +61,8 @@ export interface RealGraphModel {
   checks: AcceptanceGatedCheck[];
   checkMap: Map<string, AcceptanceGatedCheck>;
   craftSummary: CraftConceptState[];
+  axioms: OwnerTasteAxiom[];
+  axiomContradictions: AxiomSkillContradiction[];
   corrections: CorrectionEvidenceInput[];
   connections: ConnectionAnalysis;
   solveReports: Map<string, SolveReport>;
@@ -268,6 +276,8 @@ export function buildRealGraphModel(
   const connections = graph.analyzeConnections();
   const baseEvidence = graph.computeOntologyEvidence();
   const craftSummary = graph.getCraftSummary();
+  const axioms = graph.synthesizeAxioms();
+  const axiomContradictions = graph.analyzeAxiomContradictions();
 
   const ontologyEvidence = new Map<string, EnrichedOntologyEvidence>();
   let maxSignal = 1;
@@ -422,6 +432,8 @@ export function buildRealGraphModel(
     checks: [...checkMap.values()],
     checkMap,
     craftSummary,
+    axioms,
+    axiomContradictions,
     corrections: [],
     connections,
     solveReports,
@@ -533,6 +545,111 @@ export async function supersedeLocalTrajectory(
     return { ok: true, model: await buildModelFromSnapshot(data.snapshot) };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function dissectUrlInLocalStore(url: string): Promise<{
+  ok: boolean;
+  sourceId?: string;
+  name?: string;
+  error?: string;
+  model?: RealGraphModel;
+}> {
+  try {
+    const res = await fetch("/api/palate/dissect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      sourceId?: string;
+      name?: string;
+      error?: string;
+      snapshot?: RemoteStoreSnapshot;
+    };
+    if (!res.ok || !data.ok || !data.snapshot) {
+      return { ok: false, error: data.error ?? "Failed to dissect URL." };
+    }
+    return {
+      ok: true,
+      sourceId: data.sourceId,
+      name: data.name,
+      model: await buildModelFromSnapshot(data.snapshot)
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error." };
+  }
+}
+
+export async function recordCalibrationChoice(
+  pair: CalibrationPairSpec,
+  keptOption: "A" | "B"
+): Promise<{
+  ok: boolean;
+  trajectoryId?: string;
+  activatedChecks?: string[];
+  error?: string;
+  model?: RealGraphModel;
+}> {
+  try {
+    const payload = buildCalibrationTrajectoryPayload(pair, keptOption);
+    const res = await fetch("/api/palate/calibrate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      trajectoryId?: string;
+      activatedChecks?: string[];
+      error?: string;
+      snapshot?: RemoteStoreSnapshot;
+    };
+    if (!res.ok || !data.ok || !data.snapshot) {
+      return { ok: false, error: data.error ?? "Calibration save failed." };
+    }
+    return {
+      ok: true,
+      trajectoryId: data.trajectoryId,
+      activatedChecks: data.activatedChecks ?? [],
+      model: await buildModelFromSnapshot(data.snapshot)
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error." };
+  }
+}
+
+export async function exportDistillationBundle(
+  trajectories: readonly PreferenceTrajectory[]
+): Promise<{
+  ok: boolean;
+  pairCount?: number;
+  outDir?: string;
+  error?: string;
+}> {
+  try {
+    const res = await fetch("/api/palate/distill", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trajectories })
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      outDir?: string;
+      error?: string;
+      health?: { totalActiveUniquePairs?: number };
+    };
+    if (!res.ok || !data.ok) {
+      return { ok: false, error: data.error ?? "Distillation export failed." };
+    }
+    return {
+      ok: true,
+      pairCount: data.health?.totalActiveUniquePairs ?? 0,
+      outDir: data.outDir
+    };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "Network error." };
   }
 }
 

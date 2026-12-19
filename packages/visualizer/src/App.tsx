@@ -3,15 +3,19 @@ import type { DesignIR, PreferenceTrajectory } from "@palate/ir";
 import {
   branchIdOf,
   createEmptyGraphModel,
+  dissectUrlInLocalStore,
+  exportDistillationBundle,
   loadWithLocalStore,
+  recordCalibrationChoice,
   shortSourceName,
   supersedeLocalTrajectory,
   updateLocalSourceStanding,
   type RealGraphModel
 } from "./graph/realStore.js";
+import type { CalibrationPairSpec } from "./data/calibrationPairs.js";
 import { buildManifoldScene, type ContinuumTopology } from "./graph/manifoldLayout.js";
 import type { DrawerSelection } from "./components/InspectDrawer.js";
-import { CommandCapsule } from "./components/CommandCapsule.js";
+import { CommandCapsule, isDissectableUrlInput } from "./components/CommandCapsule.js";
 
 const ManifoldCanvas = lazy(() =>
   import("./canvas/ManifoldCanvas.js").then((m) => ({ default: m.ManifoldCanvas }))
@@ -34,6 +38,8 @@ export const App: React.FC = () => {
   const [mixSourceIds, setMixSourceIds] = useState<string[]>([]);
   const [mixOpen, setMixOpen] = useState(false);
   const [resetTick, setResetTick] = useState(0);
+  const [dissectingUrl, setDissectingUrl] = useState(false);
+  const [dissectError, setDissectError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -51,7 +57,7 @@ export const App: React.FC = () => {
 
   const searchMatches = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) {
+    if (!q || isDissectableUrlInput(query)) {
       return {
         sourceIds: null as Set<string> | null,
         ontologyIds: null as Set<string> | null,
@@ -114,11 +120,44 @@ export const App: React.FC = () => {
 
   const handleToggleHistory = useCallback(() => {
     setDrawer((prev) =>
-      prev && (prev.kind === "trajectories" || prev.kind === "craft")
+      prev && (prev.kind === "trajectories" || prev.kind === "calibrate" || prev.kind === "craft")
         ? null
         : { kind: "trajectories" }
     );
   }, []);
+
+  const handleDissectUrl = useCallback(async (url: string) => {
+    setDissectingUrl(true);
+    setDissectError(null);
+    const res = await dissectUrlInLocalStore(url);
+    setDissectingUrl(false);
+    if (res.ok && res.model && res.sourceId) {
+      setModel(res.model);
+      setQuery("");
+      setFocusedSourceId(res.sourceId);
+      setExploded(false);
+      setMixOpen(false);
+      setDrawer(null);
+    } else {
+      setDissectError(res.error ?? "Unable to dissect URL.");
+    }
+  }, []);
+
+  const handleCalibrateSelect = useCallback(
+    async (pair: CalibrationPairSpec, keptOption: "A" | "B") => {
+      const res = await recordCalibrationChoice(pair, keptOption);
+      if (res.ok && res.model) {
+        setModel(res.model);
+      }
+      return { ok: res.ok, activatedChecks: res.activatedChecks, error: res.error };
+    },
+    []
+  );
+
+  const handleExportDistill = useCallback(async () => {
+    const res = await exportDistillationBundle(model.trajectories);
+    return { ok: res.ok, pairCount: res.pairCount, error: res.error };
+  }, [model.trajectories]);
 
   const handleToggleSourceStanding = useCallback(async (ir: DesignIR) => {
     const nextStanding = ir.source.standing === "taste" ? "record_only" : "taste";
@@ -243,6 +282,8 @@ export const App: React.FC = () => {
         setTopology("ontology");
       } else if (!isTyping && !focusedSourceId && e.key === "4") {
         handleToggleHistory();
+      } else if (!isTyping && !focusedSourceId && e.key === "5") {
+        setDrawer({ kind: "calibrate" });
       } else if (e.key === "Escape") {
         if (drawer) {
           setDrawer(null);
@@ -265,7 +306,7 @@ export const App: React.FC = () => {
   const selectedOntologyBranch =
     drawer?.kind === "ontology" ? branchIdOf(drawer.nodeId) : null;
   const historyOpen = Boolean(
-    drawer && (drawer.kind === "trajectories" || drawer.kind === "craft")
+    drawer && (drawer.kind === "trajectories" || drawer.kind === "calibrate" || drawer.kind === "craft")
   );
 
   return (
@@ -338,9 +379,12 @@ export const App: React.FC = () => {
             onSelectSource={handleSelectSource}
             onSelectSkill={handleSelectSkill}
             onSelectTrajectories={(trajectoryId) => setDrawer({ kind: "trajectories", trajectoryId })}
+            onSelectCalibrate={() => setDrawer({ kind: "calibrate" })}
             onSelectCraft={(conceptId) => setDrawer({ kind: "craft", conceptId })}
             onToggleSourceStanding={handleToggleSourceStanding}
             onSupersedeTrajectory={handleSupersedeTrajectory}
+            onCalibrateSelect={handleCalibrateSelect}
+            onExportDistill={handleExportDistill}
             onClose={() => {
               setDrawer(null);
               setHoveredSocketOntologyId(null);
@@ -355,6 +399,8 @@ export const App: React.FC = () => {
         focusedSourceId={focusedSourceId}
         historyOpen={historyOpen}
         query={query}
+        dissectingUrl={dissectingUrl}
+        dissectError={dissectError}
         inputRef={inputRef}
         onTopologyChange={(next) => {
           setTopology(next);
@@ -362,8 +408,12 @@ export const App: React.FC = () => {
           setExploded(false);
         }}
         onToggleHistory={handleToggleHistory}
-        onQueryChange={setQuery}
+        onQueryChange={(next) => {
+          setQuery(next);
+          if (dissectError) setDissectError(null);
+        }}
         onSubmitQuery={handleSubmitQuery}
+        onDissectUrl={handleDissectUrl}
         onSelectSource={handleSelectSource}
         onSelectOntology={handleSelectOntology}
         onSelectSkill={handleSelectSkill}

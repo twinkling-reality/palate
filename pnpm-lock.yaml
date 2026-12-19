@@ -105,6 +105,12 @@ importers:
         specifier: ^19.0.0
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@palate/agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@palate/dissect':
+        specifier: workspace:*
+        version: link:../dissect
       '@palate/store':
         specifier: workspace:*
         version: link:../store
