@@ -82,9 +82,11 @@ describe("Track 6: 60+ trajectory longitudinal multi-regime TasteBench", () => {
     expect(report.checks.fprKept).toBeLessThan(0.01);
     expect(report.checks.tprRejected).toBeGreaterThanOrEqual(0.8);
 
-    // Tier 0 self-repair recovery rate measured on defective HTML/CSS/prose cases
-    expect(report.selfRepair.totalCases).toBeGreaterThanOrEqual(6);
+    // Tier 0 self-repair recovery rate measured on defective HTML/CSS/prose cases (10/10 target)
+    expect(report.selfRepair.totalCases).toBeGreaterThanOrEqual(10);
     expect(report.selfRepair.recoveryRate).toBeGreaterThanOrEqual(0.95);
+    expect(report.selfRepair.byCheckKind.motion_zero_layout_shift).toBe(true);
+    expect(report.selfRepair.byCheckKind.apca_contrast_css_var).toBe(true);
 
     const md = formatTasteBenchMarkdown(report);
     expect(md).toContain("Lexical-only");

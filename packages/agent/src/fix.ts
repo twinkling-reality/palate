@@ -64,7 +64,9 @@ const FIX_WEB_CHECKS: readonly RenderCheckSpec[] = [
   { kind: "no_eyebrow_count", params: {} },
   { kind: "no_overlapping_text", params: {} },
   { kind: "typographic_measure_bounds", params: {} },
-  { kind: "reduced_motion_declared", params: {} }
+  { kind: "reduced_motion_declared", params: {} },
+  { kind: "motion_zero_layout_shift", params: {} },
+  { kind: "hover_wash_only", params: {} }
 ];
 
 const BANNED_FILLER_RE = /\b(please|sorry|maybe|delighted|seamless|seamlessly|leverage|unlock)\b/i;

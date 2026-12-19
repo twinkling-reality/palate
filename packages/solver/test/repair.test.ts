@@ -148,4 +148,139 @@ describe("Track 3: Deterministic Tier 0 patch synthesizer", () => {
     expect(mdPatch.patchedContent.toLowerCase()).not.toContain("leverage");
     expect(mdPatch.unifiedDiff).toContain("--- a/notes.md");
   });
+
+  it("repairs CSS custom property contrast, Tailwind utilities, and hover/focus layout shifts deterministically", () => {
+    const cssSource = [
+      ":root {",
+      "  --bg: #ffffff;",
+      "  --muted: #a6b4a8;",
+      "  --fg-note: #b5b5b5;",
+      "}",
+      "body { background: var(--bg); color: #050505; }",
+      "p.note { color: var(--muted); }",
+      ".caption { color: var(--fg-note); }",
+      ".action-btn { border: 1px solid #d4d4d4; background: #ffffff; padding: 6px 12px; height: 34px; }",
+      ".action-btn:hover { border-width: 3px; padding: 8px 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.12); }",
+      ".action-btn:focus-visible { border-width: 2px; margin: 2px; }"
+    ].join("\n");
+
+    const tsxSource = [
+      "export function Toolbar() {",
+      "  return (",
+      "    <div className=\"flex items-center gap-2\">",
+      "      <p className=\"text-sm text-gray-300 text-slate-400 text-neutral-300 text-zinc-400\">Status ready</p>",
+      "      <button type=\"button\" className=\"inline-flex h-4 w-4 hover:border-2 hover:p-3\">Go</button>",
+      "      <button type=\"button\" className=\"inline-flex size-4\">Pin</button>",
+      "      <button type=\"button\" className=\"inline-flex h-9 px-3\">Save</button>",
+      "    </div>",
+      "  );",
+      "}"
+    ].join("\n");
+
+    const obs = parseRenderedObservation({
+      schemaVersion: "palate.observation/v1",
+      id: "obs:modern-defective",
+      capturedAt: "2026-12-18T12:00:00.000Z",
+      context: {
+        productType: "web_app",
+        platform: "web",
+        surface: "toolbar",
+        formFactor: "laptop",
+        occasion: "editing",
+        medium: "web_dom"
+      },
+      viewport: { widthPx: 1440, heightPx: 900, dpr: 1 },
+      scroll: { x: 0, y: 0, docHeightPx: 900 },
+      pageBackgroundHex: "#ffffff",
+      boxes: [
+        makeBox({
+          id: 1,
+          key: "p:note",
+          tag: "p",
+          role: "paragraph",
+          text: "Muted custom property note",
+          colorHex: "#a6b4a8"
+        }),
+        makeBox({
+          id: 2,
+          key: "span:cap",
+          tag: "span",
+          role: null,
+          text: "Caption text",
+          colorHex: "#b5b5b5"
+        }),
+        makeBox({
+          id: 3,
+          key: "btn:go",
+          tag: "button",
+          role: "button",
+          text: "Go",
+          rect: { x: 40, y: 120, w: 16, h: 16 },
+          focusable: true
+        }),
+        makeBox({
+          id: 4,
+          key: "btn:save",
+          tag: "button",
+          role: "button",
+          text: "Save",
+          rect: { x: 80, y: 110, w: 72, h: 36 },
+          focusable: true
+        })
+      ],
+      copyLines: [],
+      reducedMotionDeclared: true
+    });
+
+    const failingChecks = [
+      { kind: "apca_contrast", pass: false, measured: { minRequiredLc: 60 }, failingBoxKeys: ["p:note", "span:cap"], message: "Low contrast" },
+      { kind: "min_hit_target", pass: false, measured: { minDimensionPx: 16 }, failingBoxKeys: ["btn:go"], message: "Tiny hit target" },
+      { kind: "row_same_size", pass: false, measured: { worstHeightSpreadPx: 20 }, failingBoxKeys: ["btn:go", "btn:save"], message: "Unequal button heights" },
+      { kind: "motion_zero_layout_shift", pass: false, measured: { transitionLayoutShiftPx: 4 }, failingBoxKeys: ["btn:go"], message: "Hover layout shift" },
+      { kind: "hover_wash_only", pass: false, measured: { failingControls: 1 }, failingBoxKeys: ["btn:go"], message: "Hover border pop" }
+    ];
+
+    const plan = synthesizeDeterministicPatches({
+      files: [
+        { path: "theme.css", content: cssSource },
+        { path: "Toolbar.tsx", content: tsxSource }
+      ],
+      failingChecks,
+      observation: obs
+    });
+
+    expect(plan.unhandledChecks).toEqual([]);
+    const cssPatch = plan.patches.find((p) => p.path === "theme.css")!;
+    const tsxPatch = plan.patches.find((p) => p.path === "Toolbar.tsx")!;
+    expect(cssPatch).toBeDefined();
+    expect(tsxPatch).toBeDefined();
+
+    // CSS custom properties repaired to >= 60 Lc
+    const mutedHex = cssPatch.patchedContent.match(/--muted\s*:\s*(#[0-9a-fA-F]{6})/)?.[1];
+    const fgNoteHex = cssPatch.patchedContent.match(/--fg-note\s*:\s*(#[0-9a-fA-F]{6})/)?.[1];
+    expect(mutedHex).toBeDefined();
+    expect(fgNoteHex).toBeDefined();
+    expect(Math.abs(computeApcaLc(mutedHex!, "#ffffff"))).toBeGreaterThanOrEqual(60);
+    expect(Math.abs(computeApcaLc(fgNoteHex!, "#ffffff"))).toBeGreaterThanOrEqual(60);
+
+    // Hover & focus layout shifts removed and replaced with wash/outline
+    expect(cssPatch.patchedContent).not.toMatch(/:hover\s*\{[^}]*border-width/i);
+    expect(cssPatch.patchedContent).not.toMatch(/:hover\s*\{[^}]*padding\s*:/i);
+    expect(cssPatch.patchedContent).not.toMatch(/:hover\s*\{[^}]*box-shadow\s*:\s*0\s+4px/i);
+    expect(cssPatch.patchedContent).toMatch(/:hover\s*\{[^}]*background-color\s*:/i);
+    expect(cssPatch.patchedContent).toMatch(/:focus-visible\s*\{[^}]*outline\s*:/i);
+    expect(cssPatch.patchedContent).not.toMatch(/:focus-visible\s*\{[^}]*margin\s*:/i);
+
+    // Tailwind contrast, hit target, row height, and hover shift utilities repaired
+    expect(tsxPatch.patchedContent).not.toContain("text-gray-300");
+    expect(tsxPatch.patchedContent).not.toContain("text-slate-400");
+    expect(tsxPatch.patchedContent).not.toContain("text-neutral-300");
+    expect(tsxPatch.patchedContent).not.toContain("text-zinc-400");
+    expect(tsxPatch.patchedContent).toContain("text-gray-700");
+    expect(tsxPatch.patchedContent).toContain("text-slate-700");
+    expect(tsxPatch.patchedContent).not.toMatch(/\b(h-4|w-4|size-4)\b/);
+    expect(tsxPatch.patchedContent).not.toContain("hover:border-2");
+    expect(tsxPatch.patchedContent).not.toContain("hover:p-3");
+    expect(tsxPatch.patchedContent).toContain("hover:bg-black/5");
+  });
 });

@@ -726,6 +726,90 @@ export function runTier0SelfRepairBenchmark(): Tier0RepairBenchmarkResult {
         message: "Missing prefers-reduced-motion."
       },
       verifyRepaired: (patched) => patched.includes("prefers-reduced-motion: reduce")
+    },
+    {
+      kind: "motion_zero_layout_shift",
+      filePath: "interactive.css",
+      content:
+        ".btn { border: 1px solid #d4d4d4; padding: 6px 12px; }\n.btn:hover { border-width: 3px; padding: 8px 14px; }\n",
+      failingCheck: {
+        kind: "motion_zero_layout_shift",
+        pass: false,
+        measured: { transitionLayoutShiftPx: 4, maxAllowedShiftPx: 0.5 },
+        failingBoxKeys: ["btn"],
+        message: "Hover shifted layout by 4px."
+      },
+      verifyRepaired: (patched) =>
+        !/:hover\s*\{[^}]*(?:border-width|padding)\s*:/i.test(patched) &&
+        /:hover\s*\{[^}]*background-color\s*:/i.test(patched)
+    },
+    {
+      kind: "apca_contrast_css_var",
+      filePath: "tokens.css",
+      content: ":root { --bg: #EAEAEA; --muted: #B8C2BC; }\np { color: var(--muted); }\n",
+      observation: {
+        schemaVersion: "palate.observation/v1",
+        id: "obs:repair-apca-css-var",
+        capturedAt: "2026-12-15T10:05:00.000Z",
+        medium: "web_dom",
+        context: {
+          productType: "editorial_gallery",
+          platform: "web",
+          surface: "body",
+          formFactor: "laptop",
+          occasion: "review",
+          medium: "web_dom"
+        },
+        viewport: { widthPx: 1440, heightPx: 900, dpr: 1 },
+        scroll: { x: 0, y: 0, docHeightPx: 900 },
+        pageBackgroundHex: "#EAEAEA",
+        boxes: [
+          {
+            id: 1,
+            key: "p:var",
+            parentId: null,
+            tag: "p",
+            role: null,
+            headingLevel: null,
+            name: null,
+            text: "Muted CSS custom property copy",
+            textLines: 1,
+            rect: { x: 40, y: 40, w: 300, h: 24 },
+            textExtent: { x: 40, y: 40, w: 200, h: 20 },
+            opacity: 1,
+            visibleShare: 1,
+            position: "static",
+            zIndex: null,
+            bgHex: "#EAEAEA",
+            colorHex: "#B8C2BC",
+            filled: false,
+            bordered: false,
+            isMedia: false,
+            font: { family: "Geist", sizePx: 15, weight: 400 },
+            radiusPx: 0,
+            paddingPx: [0, 0, 0, 0],
+            focusable: false,
+            expanded: null,
+            selected: null,
+            controlsId: null,
+            domId: null,
+            href: null
+          }
+        ],
+        copyLines: []
+      },
+      failingCheck: {
+        kind: "apca_contrast",
+        pass: false,
+        measured: { minObservedLc: 19, minRequiredLc: 60 },
+        failingBoxKeys: ["p:var"],
+        message: "Low CSS variable contrast 19 Lc."
+      },
+      verifyRepaired: (patched) => {
+        const m = patched.match(/--muted\s*:\s*(#[0-9a-fA-F]{6})/);
+        if (!m) return false;
+        return Math.abs(computeApcaLc(m[1]!, "#EAEAEA")) >= 60;
+      }
     }
   ];
 

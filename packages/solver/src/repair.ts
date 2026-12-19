@@ -51,7 +51,9 @@ const SUPPORTED_REPAIR_CHECKS = new Set([
   "no_middle_dots",
   "no_banned_filler",
   "typographic_measure_bounds",
-  "reduced_motion_declared"
+  "reduced_motion_declared",
+  "motion_zero_layout_shift",
+  "hover_wash_only"
 ]);
 
 function normalizeHex6(raw: string): string {
@@ -250,10 +252,26 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const FOREGROUND_CSS_VAR_NAME_RE =
+  /^--[a-z0-9_-]*(?:ink|text|muted|fg|foreground|copy|label|secondary|subtle)[a-z0-9_-]*$/i;
+
+function collectColorReferencedCssVars(files: readonly SourceFileInput[]): Set<string> {
+  const vars = new Set<string>();
+  const re = /(?:^|[;{\s])color\s*:\s*var\(\s*(--[a-z0-9_-]+)/gi;
+  for (const f of files) {
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(f.content)) !== null) {
+      if (m[1]) vars.add(m[1].toLowerCase());
+    }
+  }
+  return vars;
+}
+
 function replaceCssHexColor(
   content: string,
   targetHex: string,
-  repairedHex: string
+  repairedHex: string,
+  referencedColorVars: ReadonlySet<string>
 ): { next: string; count: number } {
   const norm = normalizeHex6(targetHex);
   const shortHex =
@@ -266,12 +284,289 @@ function replaceCssHexColor(
   let count = 0;
 
   for (const hex of variants) {
-    const re = new RegExp(`((?:^|[;{\\s])color\\s*:\\s*)${escapeRegExp(hex)}\\b`, "gi");
-    next = next.replace(re, (_match, prefix: string) => {
+    const colorRe = new RegExp(`((?:^|[;{\\s])color\\s*:\\s*)${escapeRegExp(hex)}\\b`, "gi");
+    next = next.replace(colorRe, (_match, prefix: string) => {
       count++;
       return `${prefix}${repairedHex}`;
     });
+
+    const varRe = new RegExp(
+      `((?:^|[;{\\s])(--[a-z0-9_-]+)\\s*:\\s*)${escapeRegExp(hex)}\\b`,
+      "gi"
+    );
+    next = next.replace(varRe, (match, prefix: string, varName: string) => {
+      const lowerName = varName.toLowerCase();
+      if (FOREGROUND_CSS_VAR_NAME_RE.test(lowerName) || referencedColorVars.has(lowerName)) {
+        count++;
+        return `${prefix}${repairedHex}`;
+      }
+      return match;
+    });
   }
+  return { next, count };
+}
+
+function mapHeightPxToTailwindClass(heightPx: number): string {
+  switch (heightPx) {
+    case 24:
+      return "h-6";
+    case 28:
+      return "h-7";
+    case 32:
+      return "h-8";
+    case 36:
+      return "h-9";
+    case 40:
+      return "h-10";
+    default:
+      return `h-[${heightPx}px]`;
+  }
+}
+
+function repairTailwindContrastUtilities(
+  content: string,
+  isDarkBg: boolean
+): { next: string; count: number } {
+  let count = 0;
+  const re = isDarkBg
+    ? /\btext-(gray|slate|neutral|zinc|stone)-(500|600|700|800)\b/g
+    : /\btext-(gray|slate|neutral|zinc|stone)-(100|200|300|400)\b/g;
+  const targetShade = isDarkBg ? "200" : "700";
+  const next = content.replace(re, (_m, family: string) => {
+    count++;
+    return `text-${family}-${targetShade}`;
+  });
+  return { next, count };
+}
+
+function repairTailwindHitTargets(content: string): { next: string; count: number } {
+  let count = 0;
+  const next = content.replace(
+    /(<(?:button|a)\b[^>]*?\bclass(?:Name)?\s*=\s*["'])([^"']*)(["'])/gi,
+    (_m, open: string, cls: string, close: string) => {
+      let updated = cls;
+      updated = updated.replace(/\bsize-[1-5]\b/g, () => {
+        count++;
+        return "size-6";
+      });
+      updated = updated.replace(/\bh-[1-5]\b/g, () => {
+        count++;
+        return "h-6";
+      });
+      updated = updated.replace(/\bw-[1-5]\b/g, () => {
+        count++;
+        return "w-6";
+      });
+      updated = updated.replace(/\bmin-h-[1-5]\b/g, () => {
+        count++;
+        return "min-h-6";
+      });
+      updated = updated.replace(/\bmin-w-[1-5]\b/g, () => {
+        count++;
+        return "min-w-6";
+      });
+      return `${open}${updated}${close}`;
+    }
+  );
+  return { next, count };
+}
+
+function repairTailwindRowHeights(
+  content: string,
+  targetHeightPx: number
+): { next: string; count: number } {
+  const twHeight = mapHeightPxToTailwindClass(targetHeightPx);
+  const twMinWidth = twHeight.replace(/^h-/, "min-w-");
+  let count = 0;
+  const next = content.replace(
+    /(<button\b[^>]*?\bclass(?:Name)?\s*=\s*["'])([^"']*)(["'])/gi,
+    (_m, open: string, cls: string, close: string) => {
+      let updated = cls;
+      updated = updated.replace(/\bsize-(?:[1-9]|1[0-2])\b/g, (tok) => {
+        if (tok === twHeight) return tok;
+        count++;
+        return `${twHeight} ${twMinWidth}`;
+      });
+      updated = updated.replace(/\bh-(?:[1-9]|1[0-2]|\[\d+px\])\b/g, (tok) => {
+        if (tok === twHeight) return tok;
+        count++;
+        return twHeight;
+      });
+      return `${open}${updated}${close}`;
+    }
+  );
+  return { next, count };
+}
+
+function repairCssHoverAndFocusShifts(
+  content: string,
+  isDarkBg: boolean
+): { next: string; count: number } {
+  let count = 0;
+  const washBg = isDarkBg ? "rgba(255, 255, 255, 0.08)" : "rgba(5, 5, 5, 0.06)";
+
+  // Repair :hover rules that shift layout or pop border/shadow
+  let next = content.replace(
+    /([^{}]*:hover(?![a-z0-9_-])[^{}]*\{)([^}]*)(\})/gi,
+    (fullMatch, head: string, body: string, tail: string) => {
+      const decls = body
+        .split(";")
+        .map((d) => d.trim())
+        .filter(Boolean);
+      const kept: string[] = [];
+      let mutated = false;
+      let hasBg = false;
+
+      for (const decl of decls) {
+        const colonIdx = decl.indexOf(":");
+        if (colonIdx === -1) {
+          kept.push(decl);
+          continue;
+        }
+        const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+        const val = decl.slice(colonIdx + 1).trim().toLowerCase();
+
+        if (
+          prop === "border" ||
+          prop === "border-width" ||
+          prop === "border-color" ||
+          prop.startsWith("border-top") ||
+          prop.startsWith("border-right") ||
+          prop.startsWith("border-bottom") ||
+          prop.startsWith("border-left") ||
+          prop === "padding" ||
+          prop.startsWith("padding-") ||
+          prop === "margin" ||
+          prop.startsWith("margin-") ||
+          prop === "height" ||
+          prop === "min-height" ||
+          prop === "width" ||
+          prop === "min-width" ||
+          prop === "font-size" ||
+          (prop === "box-shadow" && val !== "none") ||
+          (prop === "transform" && val !== "none")
+        ) {
+          mutated = true;
+          continue;
+        }
+        if (prop === "background" || prop === "background-color") {
+          hasBg = true;
+        }
+        kept.push(decl);
+      }
+
+      if (!mutated) return fullMatch;
+      count++;
+      if (!hasBg) {
+        kept.push(`background-color: ${washBg}`);
+      }
+      return `${head} ${kept.join("; ")}; ${tail}`;
+    }
+  );
+
+  // Repair :focus / :focus-visible rules that shift layout into crisp 0px-shift outlines
+  next = next.replace(
+    /([^{}]*:focus(?:-visible)?(?![a-z0-9_-])[^{}]*\{)([^}]*)(\})/gi,
+    (fullMatch, head: string, body: string, tail: string) => {
+      const decls = body
+        .split(";")
+        .map((d) => d.trim())
+        .filter(Boolean);
+      const kept: string[] = [];
+      let mutated = false;
+      let hasOutline = false;
+
+      for (const decl of decls) {
+        const colonIdx = decl.indexOf(":");
+        if (colonIdx === -1) {
+          kept.push(decl);
+          continue;
+        }
+        const prop = decl.slice(0, colonIdx).trim().toLowerCase();
+        if (
+          prop === "border" ||
+          prop === "border-width" ||
+          prop.startsWith("border-top") ||
+          prop.startsWith("border-right") ||
+          prop.startsWith("border-bottom") ||
+          prop.startsWith("border-left") ||
+          prop === "padding" ||
+          prop.startsWith("padding-") ||
+          prop === "margin" ||
+          prop.startsWith("margin-") ||
+          prop === "height" ||
+          prop === "min-height" ||
+          prop === "width" ||
+          prop === "min-width"
+        ) {
+          mutated = true;
+          continue;
+        }
+        if (prop === "outline") {
+          hasOutline = true;
+        }
+        kept.push(decl);
+      }
+
+      if (!mutated) return fullMatch;
+      count++;
+      if (!hasOutline) {
+        kept.push("outline: 1.5px solid currentColor", "outline-offset: 2px");
+      }
+      return `${head} ${kept.join("; ")}; ${tail}`;
+    }
+  );
+
+  return { next, count };
+}
+
+function repairTailwindHoverAndFocusShifts(
+  content: string,
+  isDarkBg: boolean
+): { next: string; count: number } {
+  let count = 0;
+  const washClass = isDarkBg ? "hover:bg-white/10" : "hover:bg-black/5";
+
+  const next = content.replace(
+    /(\bclass(?:Name)?\s*=\s*["'])([^"']*)(["'])/gi,
+    (fullMatch, open: string, cls: string, close: string) => {
+      const tokens = cls.split(/\s+/).filter(Boolean);
+      const kept: string[] = [];
+      let hoverMutated = false;
+      let focusMutated = false;
+
+      for (const tok of tokens) {
+        if (
+          /^hover:(?:border(?:-[a-z0-9[\]./-]+)?|(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|h|w|scale|translate-[xy])-[a-z0-9[\]./-]+|shadow(?:-[a-z0-9[\]./-]+)?)$/.test(
+            tok
+          )
+        ) {
+          hoverMutated = true;
+          continue;
+        }
+        if (
+          /^focus(?:-visible)?:(?:border(?:-(?:2|4|8|\[[^\]]+\]))?|(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml)-[a-z0-9[\]./-]+)$/.test(
+            tok
+          )
+        ) {
+          focusMutated = true;
+          continue;
+        }
+        kept.push(tok);
+      }
+
+      if (!hoverMutated && !focusMutated) return fullMatch;
+      count++;
+      if (hoverMutated && !kept.some((t) => t.startsWith("hover:bg-"))) {
+        kept.push(washClass);
+      }
+      if (focusMutated && !kept.some((t) => t.includes("outline"))) {
+        kept.push("focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-offset-2");
+      }
+      return `${open}${kept.join(" ")}${close}`;
+    }
+  );
+
   return { next, count };
 }
 
@@ -387,6 +682,8 @@ export function synthesizeDeterministicPatches(
   const targetRowHeight = rowCheck ? resolveUniformButtonHeight(obs, rowCheck.failingBoxKeys) : 34;
 
   const hasDedicatedCss = input.files.some((f) => isCssFile(f.path));
+  const referencedColorVars = collectColorReferencedCssVars(input.files);
+  const isDarkBg = hexToOklch(normalizeHex6(pageBg))[0] < 0.5;
 
   const patches: FilePatch[] = [];
   const allRepairs: AppliedRepairNote[] = [];
@@ -394,84 +691,153 @@ export function synthesizeDeterministicPatches(
   for (const file of input.files) {
     let content = file.content;
     const fileRepairs: AppliedRepairNote[] = [];
-    const cssCapable = isCssFile(file.path) || (isHtmlFile(file.path) && !hasDedicatedCss);
+    const markupFile = isHtmlFile(file.path);
+    const cssCapable = isCssFile(file.path) || (markupFile && !hasDedicatedCss);
     const hasInlineStyle = isCssFile(file.path) || /<style[\s>]/i.test(content) || /style\s*=/i.test(content);
 
-    // 1. APCA Contrast repair via solveIR OKLCH binary search
-    if (failingKinds.has("apca_contrast") && (cssCapable || hasInlineStyle)) {
-      for (const [origHex, info] of colorRepairs.entries()) {
-        const res = replaceCssHexColor(content, origHex, info.repairedHex);
-        if (res.count > 0) {
-          content = res.next;
+    // 1. APCA Contrast repair via solveIR OKLCH binary search (CSS color, CSS custom properties, Tailwind utilities)
+    if (failingKinds.has("apca_contrast")) {
+      if (cssCapable || hasInlineStyle) {
+        for (const [origHex, info] of colorRepairs.entries()) {
+          const res = replaceCssHexColor(content, origHex, info.repairedHex, referencedColorVars);
+          if (res.count > 0) {
+            content = res.next;
+            fileRepairs.push({
+              checkKind: "apca_contrast",
+              filePath: file.path,
+              summary: `Reconciled ${origHex} -> ${info.repairedHex} (${info.achievedLc.toFixed(1)} Lc on ${info.bgHex}) preserving OKLCH hue.`,
+              before: origHex,
+              after: info.repairedHex
+            });
+          }
+        }
+      }
+      if (markupFile) {
+        const twRes = repairTailwindContrastUtilities(content, isDarkBg);
+        if (twRes.count > 0) {
+          content = twRes.next;
           fileRepairs.push({
             checkKind: "apca_contrast",
             filePath: file.path,
-            summary: `Reconciled ${origHex} -> ${info.repairedHex} (${info.achievedLc.toFixed(1)} Lc on ${info.bgHex}) preserving OKLCH hue.`,
-            before: origHex,
-            after: info.repairedHex
+            summary: `Upgraded ${twRes.count} low-contrast Tailwind text utility class(es) for APCA compliance.`
           });
         }
       }
     }
 
-    // 2. Minimum hit target (>= 24x24 px)
-    if (failingKinds.has("min_hit_target") && (cssCapable || hasInlineStyle)) {
-      const before = content;
-      content = content.replace(
-        /([^{}]*(?:button|btn|link|action|control|nav\s+a|\ba\b)[^{}]*\{)([^}]*)(\})/gi,
-        (_m, head: string, body: string, tail: string) => {
-          let nextBody = body.replace(
-            /\b(height|min-height|width|min-width)\s*:\s*(\d+(?:\.\d+)?)px/gi,
-            (decl, prop: string, valStr: string) => {
-              const val = parseFloat(valStr);
-              if (val > 0 && val < 24) {
-                return `${prop}: 24px`;
+    // 2. Minimum hit target (>= 24x24 px) across CSS and Tailwind utilities
+    if (failingKinds.has("min_hit_target")) {
+      if (cssCapable || hasInlineStyle) {
+        const before = content;
+        content = content.replace(
+          /([^{}]*(?:button|btn|link|action|control|nav\s+a|\ba\b)[^{}]*\{)([^}]*)(\})/gi,
+          (_m, head: string, body: string, tail: string) => {
+            let nextBody = body.replace(
+              /\b(height|min-height|width|min-width)\s*:\s*(\d+(?:\.\d+)?)px/gi,
+              (decl, prop: string, valStr: string) => {
+                const val = parseFloat(valStr);
+                if (val > 0 && val < 24) {
+                  return `${prop}: 24px`;
+                }
+                return decl;
               }
-              return decl;
+            );
+            if (!/\bmin-height\s*:/i.test(nextBody) && !/\bheight\s*:/i.test(nextBody)) {
+              nextBody = `${nextBody.trimEnd()} min-height: 24px; min-width: 24px; `;
             }
-          );
-          if (!/\bmin-height\s*:/i.test(nextBody) && !/\bheight\s*:/i.test(nextBody)) {
-            nextBody = `${nextBody.trimEnd()} min-height: 24px; min-width: 24px; `;
+            return `${head}${nextBody}${tail}`;
           }
-          return `${head}${nextBody}${tail}`;
-        }
-      );
-      if (content === before && cssCapable) {
-        content = injectCssSnippet(
-          file.path,
-          content,
-          "button, a[href], [role=\"button\"] { min-width: 24px; min-height: 24px; }"
         );
+        if (content === before && cssCapable) {
+          content = injectCssSnippet(
+            file.path,
+            content,
+            "button, a[href], [role=\"button\"] { min-width: 24px; min-height: 24px; }"
+          );
+        }
+        if (content !== before) {
+          fileRepairs.push({
+            checkKind: "min_hit_target",
+            filePath: file.path,
+            summary: "Raised interactive hit target dimensions to >= 24x24 px."
+          });
+        }
       }
-      if (content !== before) {
-        fileRepairs.push({
-          checkKind: "min_hit_target",
-          filePath: file.path,
-          summary: "Raised interactive hit target dimensions to >= 24x24 px."
-        });
+      if (markupFile) {
+        const twHit = repairTailwindHitTargets(content);
+        if (twHit.count > 0) {
+          content = twHit.next;
+          fileRepairs.push({
+            checkKind: "min_hit_target",
+            filePath: file.path,
+            summary: `Upgraded ${twHit.count} tiny Tailwind control size utility class(es) to >= 24px.`
+          });
+        }
       }
     }
 
-    // 3. Row same size (equalize sibling toolbar control heights)
-    if (failingKinds.has("row_same_size") && (cssCapable || hasInlineStyle)) {
-      const before = content;
-      content = content.replace(
-        /([^{}]*(?:button|\.btn[a-z0-9_-]*|\.toolbar\s+\S+|\.dock\s+\S+)[^{}]*\{)([^}]*)(\})/gi,
-        (_m, head: string, body: string, tail: string) => {
-          if (!/\bheight\s*:/i.test(body)) return `${head}${body}${tail}`;
-          const nextBody = body.replace(
-            /\bheight\s*:\s*\d+(?:\.\d+)?px/gi,
-            `height: ${targetRowHeight}px`
-          );
-          return `${head}${nextBody}${tail}`;
+    // 3. Row same size (equalize sibling toolbar control heights across CSS and Tailwind)
+    if (failingKinds.has("row_same_size")) {
+      if (cssCapable || hasInlineStyle) {
+        const before = content;
+        content = content.replace(
+          /([^{}]*(?:button|\.btn[a-z0-9_-]*|\.toolbar\s+\S+|\.dock\s+\S+)[^{}]*\{)([^}]*)(\})/gi,
+          (_m, head: string, body: string, tail: string) => {
+            if (!/\bheight\s*:/i.test(body)) return `${head}${body}${tail}`;
+            const nextBody = body.replace(
+              /\bheight\s*:\s*\d+(?:\.\d+)?px/gi,
+              `height: ${targetRowHeight}px`
+            );
+            return `${head}${nextBody}${tail}`;
+          }
+        );
+        if (content !== before) {
+          fileRepairs.push({
+            checkKind: "row_same_size",
+            filePath: file.path,
+            summary: `Equalized sibling control row height to ${targetRowHeight}px.`
+          });
         }
-      );
-      if (content !== before) {
-        fileRepairs.push({
-          checkKind: "row_same_size",
-          filePath: file.path,
-          summary: `Equalized sibling control row height to ${targetRowHeight}px.`
-        });
+      }
+      if (markupFile) {
+        const twRow = repairTailwindRowHeights(content, targetRowHeight);
+        if (twRow.count > 0) {
+          content = twRow.next;
+          fileRepairs.push({
+            checkKind: "row_same_size",
+            filePath: file.path,
+            summary: `Equalized ${twRow.count} Tailwind button height utility class(es) to ${mapHeightPxToTailwindClass(targetRowHeight)}.`
+          });
+        }
+      }
+    }
+
+    // 3b. Motion zero layout shift and hover wash-only repair (CSS + Tailwind)
+    if (failingKinds.has("motion_zero_layout_shift") || failingKinds.has("hover_wash_only")) {
+      const checkLabel = failingKinds.has("motion_zero_layout_shift")
+        ? "motion_zero_layout_shift"
+        : "hover_wash_only";
+      if (cssCapable || hasInlineStyle) {
+        const cssShift = repairCssHoverAndFocusShifts(content, isDarkBg);
+        if (cssShift.count > 0) {
+          content = cssShift.next;
+          fileRepairs.push({
+            checkKind: checkLabel,
+            filePath: file.path,
+            summary: `Rewrote ${cssShift.count} layout-shifting :hover/:focus rule(s) to layout-stable wash/outline.`
+          });
+        }
+      }
+      if (markupFile) {
+        const twShift = repairTailwindHoverAndFocusShifts(content, isDarkBg);
+        if (twShift.count > 0) {
+          content = twShift.next;
+          fileRepairs.push({
+            checkKind: checkLabel,
+            filePath: file.path,
+            summary: `Rewrote ${twShift.count} layout-shifting Tailwind hover/focus class list(s) to calm wash/outline.`
+          });
+        }
       }
     }
 
