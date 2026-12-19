@@ -6,10 +6,15 @@ import type {
   AcceptanceGatedCheck,
   DesignIR,
   MediumKind,
+  PerceptualFieldMetrics,
+  PerceptualVector,
   PreferenceTrajectory,
   RenderedDiff,
-  RenderedObservation
+  RenderedObservation,
+  TasteAxisId,
+  TastePosteriorState
 } from "@palate/ir";
+import type { ActiveCalibrationPair } from "@palate/solver";
 
 export interface LocalStoreSnapshotPayload {
   isLocalStore: boolean;
@@ -19,6 +24,7 @@ export interface LocalStoreSnapshotPayload {
   trajectories: unknown[];
   checks: unknown[];
   craftProgress: unknown[];
+  tastePosterior?: TastePosteriorState | null;
 }
 
 export interface ApiJsonResponse {
@@ -42,6 +48,8 @@ export interface PalateStoreLike {
     supersededBy: string,
     actor?: "owner" | "agent" | "dissector" | "verifier"
   ): unknown;
+  getTastePosterior?(): TastePosteriorState | null;
+  saveTastePosterior?(posterior: TastePosteriorState): void;
   close(): void;
 }
 
@@ -51,6 +59,14 @@ export interface CalibrateDeps {
   parseRenderedObservation: (input: unknown) => RenderedObservation;
   parsePreferenceTrajectory: (input: unknown) => PreferenceTrajectory;
   computeCrossMediumDiff: (before: RenderedObservation, after: RenderedObservation) => RenderedDiff;
+  computePerceptualField: (obs: RenderedObservation) => PerceptualFieldMetrics;
+  computePerceptualVector: (obs: RenderedObservation, field?: PerceptualFieldMetrics) => PerceptualVector;
+  createInitialTastePosterior: () => TastePosteriorState;
+  selectNextCalibrationPair: (posterior: TastePosteriorState) => ActiveCalibrationPair;
+  updateTastePosterior: (
+    posterior: TastePosteriorState,
+    choice: { axis: TasteAxisId; valueA: number; valueB: number; kept: "A" | "B" }
+  ) => TastePosteriorState;
   synthesizeAndGateCheck: (
     meta: { id: string; trajectoryId: string; kind: string },
     before: RenderedObservation,
@@ -79,6 +95,7 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
   const trajectories: unknown[] = [];
   const checks: unknown[] = [];
   const craftProgress: unknown[] = [];
+  let tastePosterior: TastePosteriorState | null = null;
 
   const dbPath = path.join(storeDir, "palate.db");
   if (fs.existsSync(dbPath)) {
@@ -116,6 +133,39 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
         record_json: string;
       }>) {
         craftProgress.push(JSON.parse(row.record_json));
+      }
+      try {
+        const postRows = db
+          .prepare("SELECT axis, mean, variance, comparisons, updated_at FROM taste_posterior")
+          .all() as Array<{
+          axis: TasteAxisId;
+          mean: number;
+          variance: number;
+          comparisons: number;
+          updated_at: string;
+        }>;
+        if (postRows.length > 0) {
+          const axes = {} as Record<
+            TasteAxisId,
+            { axis: TasteAxisId; mean: number; variance: number; comparisons: number; updatedAt: string }
+          >;
+          let totalComparisons = 0;
+          let latest = "";
+          for (const r of postRows) {
+            axes[r.axis] = {
+              axis: r.axis,
+              mean: r.mean,
+              variance: r.variance,
+              comparisons: r.comparisons,
+              updatedAt: r.updated_at
+            };
+            totalComparisons += r.comparisons;
+            if (r.updated_at > latest) latest = r.updated_at;
+          }
+          tastePosterior = { axes, totalComparisons, updatedAt: latest };
+        }
+      } catch {
+        // Older local DB before taste_posterior migration
       }
     } finally {
       db.close();
@@ -161,7 +211,8 @@ export function readLocalStoreSnapshot(storeDir: string): LocalStoreSnapshotPayl
     skills,
     trajectories,
     checks,
-    craftProgress
+    craftProgress,
+    tastePosterior
   };
 }
 
@@ -340,6 +391,43 @@ export async function handleUrlDissect(
   };
 }
 
+export async function handleGetNextCalibrationPair(
+  storeDir: string,
+  StoreCtor: PalateStoreConstructor,
+  options?: {
+    deps?: Pick<CalibrateDeps, "createInitialTastePosterior" | "selectNextCalibrationPair">;
+  }
+): Promise<ApiJsonResponse> {
+  let createInitial = options?.deps?.createInitialTastePosterior;
+  let selectNext = options?.deps?.selectNextCalibrationPair;
+  if (!createInitial || !selectNext) {
+    const solverMod = await import("@palate/solver");
+    createInitial = solverMod.createInitialTastePosterior;
+    selectNext = solverMod.selectNextCalibrationPair;
+  }
+
+  let posterior: TastePosteriorState | null = null;
+  if (fs.existsSync(path.join(storeDir, "palate.db"))) {
+    const store = new StoreCtor(storeDir);
+    try {
+      posterior = store.getTastePosterior ? store.getTastePosterior() : null;
+    } finally {
+      store.close();
+    }
+  }
+  const resolvedPosterior = posterior ?? createInitial();
+  const pair = selectNext(resolvedPosterior);
+
+  return {
+    status: 200,
+    body: {
+      ok: true,
+      pair,
+      posterior: resolvedPosterior
+    }
+  };
+}
+
 export async function handleCalibrateChoice(
   storeDir: string,
   payload: Record<string, unknown>,
@@ -374,13 +462,33 @@ export async function handleCalibrateChoice(
       parseRenderedObservation: irMod.parseRenderedObservation,
       parsePreferenceTrajectory: irMod.parsePreferenceTrajectory,
       computeCrossMediumDiff: solverMod.computeCrossMediumDiff,
+      computePerceptualField: solverMod.computePerceptualField,
+      computePerceptualVector: solverMod.computePerceptualVector,
+      createInitialTastePosterior: solverMod.createInitialTastePosterior,
+      selectNextCalibrationPair: solverMod.selectNextCalibrationPair,
+      updateTastePosterior: solverMod.updateTastePosterior,
       synthesizeAndGateCheck: solverMod.synthesizeAndGateCheck,
       listCheckKinds: (m: MediumKind) => solverMod.DEFAULT_MEDIUM_REGISTRY.listCheckKinds(m)
     };
   }
 
-  const beforeObs = payload.beforeObservation ? deps.parseRenderedObservation(payload.beforeObservation) : null;
-  const afterObs = payload.afterObservation ? deps.parseRenderedObservation(payload.afterObservation) : null;
+  const attachPerceptual = (rawObs: unknown): RenderedObservation | null => {
+    if (!rawObs) return null;
+    const parsed = deps!.parseRenderedObservation(rawObs);
+    if (parsed.perceptualVector && parsed.perceptualVector.length === 16) {
+      return parsed;
+    }
+    const field = parsed.perceptualField ?? deps!.computePerceptualField(parsed);
+    const vector = deps!.computePerceptualVector(parsed, field);
+    return deps!.parseRenderedObservation({
+      ...parsed,
+      perceptualField: field,
+      perceptualVector: vector
+    });
+  };
+
+  const beforeObs = attachPerceptual(payload.beforeObservation);
+  const afterObs = attachPerceptual(payload.afterObservation);
   const now = new Date().toISOString();
   const pairId = typeof payload.pairId === "string" ? payload.pairId : "pair";
   const hash = createHash("sha256")
@@ -445,9 +553,31 @@ export async function handleCalibrateChoice(
     synthesizedChecks
   });
 
+  let updatedPosterior: TastePosteriorState | null = null;
+  let nextPair: ActiveCalibrationPair | null = null;
+
   const store = new StoreCtor(storeDir);
   try {
     store.recordTrajectory(traj, "owner");
+
+    const axisRaw = typeof payload.axis === "string" ? (payload.axis as TasteAxisId) : null;
+    const valueA = typeof payload.valueA === "number" ? payload.valueA : null;
+    const valueB = typeof payload.valueB === "number" ? payload.valueB : null;
+    const kept = payload.keptOption === "A" || payload.keptOption === "B" ? payload.keptOption : null;
+
+    if (axisRaw && valueA !== null && valueB !== null && kept) {
+      const current = (store.getTastePosterior ? store.getTastePosterior() : null) ?? deps.createInitialTastePosterior();
+      updatedPosterior = deps.updateTastePosterior(current, {
+        axis: axisRaw,
+        valueA,
+        valueB,
+        kept
+      });
+      if (store.saveTastePosterior) {
+        store.saveTastePosterior(updatedPosterior);
+      }
+      nextPair = deps.selectNextCalibrationPair(updatedPosterior);
+    }
   } finally {
     store.close();
   }
@@ -458,6 +588,8 @@ export async function handleCalibrateChoice(
       ok: true,
       trajectoryId: traj.id,
       activatedChecks: synthesizedChecks.map((c) => c.kind),
+      ...(updatedPosterior ? { posterior: updatedPosterior } : {}),
+      ...(nextPair ? { nextPair } : {}),
       snapshot: readLocalStoreSnapshot(storeDir)
     }
   };

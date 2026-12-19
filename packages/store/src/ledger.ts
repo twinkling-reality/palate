@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
+  TASTE_AXIS_IDS,
   advanceCraftStage,
   parseDesignIR,
   parsePreferenceTrajectory,
@@ -15,7 +16,10 @@ import {
   type MediumKind,
   type PreferenceTrajectory,
   type SkillArtifact,
-  type Standing
+  type Standing,
+  type TasteAxisId,
+  type TasteAxisPosterior,
+  type TastePosteriorState
 } from "@palate/ir";
 
 export type LedgerActor = "owner" | "agent" | "dissector" | "verifier";
@@ -202,6 +206,14 @@ export class PalateStore {
         estimated_cost_usd REAL NOT NULL,
         latency_ms INTEGER NOT NULL DEFAULT 0,
         is_local INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS taste_posterior (
+        axis TEXT PRIMARY KEY,
+        mean REAL NOT NULL,
+        variance REAL NOT NULL,
+        comparisons INTEGER NOT NULL DEFAULT 0,
+        updated_at TEXT NOT NULL
       );
     `);
   }
@@ -918,6 +930,71 @@ export class PalateStore {
       remoteSpendUsd: Number(remoteSpendUsd.toFixed(6)),
       byTier
     };
+  }
+
+  getTastePosterior(): TastePosteriorState | null {
+    const rows = this.db
+      .prepare("SELECT axis, mean, variance, comparisons, updated_at FROM taste_posterior")
+      .all() as Array<{
+      axis: TasteAxisId;
+      mean: number;
+      variance: number;
+      comparisons: number;
+      updated_at: string;
+    }>;
+    if (rows.length === 0) return null;
+
+    const now = new Date().toISOString();
+    const axes = {} as Record<TasteAxisId, TasteAxisPosterior>;
+    let totalComparisons = 0;
+    let latestUpdated = "";
+
+    const byAxis = new Map(rows.map((r) => [r.axis, r]));
+    for (const axis of TASTE_AXIS_IDS) {
+      const row = byAxis.get(axis);
+      if (row) {
+        axes[axis] = {
+          axis,
+          mean: row.mean,
+          variance: row.variance,
+          comparisons: row.comparisons,
+          updatedAt: row.updated_at
+        };
+        totalComparisons += row.comparisons;
+        if (row.updated_at > latestUpdated) latestUpdated = row.updated_at;
+      } else {
+        axes[axis] = {
+          axis,
+          mean: 0.5,
+          variance: 0.12,
+          comparisons: 0,
+          updatedAt: now
+        };
+      }
+    }
+
+    return {
+      axes,
+      totalComparisons,
+      updatedAt: latestUpdated || now
+    };
+  }
+
+  saveTastePosterior(posterior: TastePosteriorState): void {
+    const stmt = this.db.prepare(
+      `INSERT INTO taste_posterior (axis, mean, variance, comparisons, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(axis) DO UPDATE SET
+         mean = excluded.mean,
+         variance = excluded.variance,
+         comparisons = excluded.comparisons,
+         updated_at = excluded.updated_at`
+    );
+    for (const axis of TASTE_AXIS_IDS) {
+      const item = posterior.axes[axis];
+      if (!item) continue;
+      stmt.run(axis, item.mean, item.variance, item.comparisons, item.updatedAt);
+    }
   }
 
   close(): void {

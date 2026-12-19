@@ -6,6 +6,7 @@ import type { DesignIR, PreferenceTrajectory } from "@palate/ir";
 import {
   handleCalibrateChoice,
   handleDistillExport,
+  handleGetNextCalibrationPair,
   handleStandingUpdate,
   handleTrajectorySupersede,
   handleUrlDissect,
@@ -137,6 +138,30 @@ function palateLocalStorePlugin(): Plugin {
           });
       });
 
+      server.middlewares.use("/api/palate/calibration/next", (req, res) => {
+        if (req.method !== "GET") {
+          sendJson(res, 405, { ok: false, error: "Method not allowed. Use GET." });
+          return;
+        }
+        Promise.all([
+          server.ssrLoadModule("@palate/store"),
+          server.ssrLoadModule("@palate/solver")
+        ])
+          .then(async ([storeMod, solverMod]) => {
+            const StoreCtor = storeMod.PalateStore as PalateStoreConstructor;
+            const out = await handleGetNextCalibrationPair(storeDir, StoreCtor, {
+              deps: {
+                createInitialTastePosterior: solverMod.createInitialTastePosterior,
+                selectNextCalibrationPair: solverMod.selectNextCalibrationPair
+              }
+            });
+            sendJson(res, out.status, out.body);
+          })
+          .catch((err) => {
+            sendJson(res, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+          });
+      });
+
       server.middlewares.use("/api/palate/calibrate", (req, res) => {
         if (req.method !== "POST") {
           sendJson(res, 405, { ok: false, error: "Method not allowed. Use POST." });
@@ -156,6 +181,11 @@ function palateLocalStorePlugin(): Plugin {
                 parseRenderedObservation: irMod.parseRenderedObservation,
                 parsePreferenceTrajectory: irMod.parsePreferenceTrajectory,
                 computeCrossMediumDiff: solverMod.computeCrossMediumDiff,
+                computePerceptualField: solverMod.computePerceptualField,
+                computePerceptualVector: solverMod.computePerceptualVector,
+                createInitialTastePosterior: solverMod.createInitialTastePosterior,
+                selectNextCalibrationPair: solverMod.selectNextCalibrationPair,
+                updateTastePosterior: solverMod.updateTastePosterior,
                 synthesizeAndGateCheck: solverMod.synthesizeAndGateCheck,
                 listCheckKinds: (m) => solverMod.DEFAULT_MEDIUM_REGISTRY.listCheckKinds(m)
               }
