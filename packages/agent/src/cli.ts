@@ -110,6 +110,7 @@ const HELP_TEXT = [
   "  palate eval [--bench] [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
   "  palate distill train --backend local-mlx|nebius-script --bundle-dir <dir> [--out-dir <dir>] [--dry-run] [--run]",
+  "  palate bookmarklet [--port 4173] [--host localhost]",
   "  palate mcp"
 ].join("\n");
 
@@ -349,6 +350,26 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
     return {
       exitCode: 0,
       stdout: "",
+      stderr: ""
+    };
+  }
+
+  if (cmd === "bookmarklet") {
+    const portRaw = getFlag(argv, "--port");
+    const port = portRaw && /^\d+$/.test(portRaw) ? Number(portRaw) : 4173;
+    const host = getFlag(argv, "--host") ?? "localhost";
+    const baseUrl = `http://${host}:${port}/?dissect=`;
+    const bookmarklet = `javascript:(function(){window.open('${baseUrl}'+encodeURIComponent(location.href),'_blank','noopener');})();`;
+    if (hasFlag(argv, "--json")) {
+      return {
+        exitCode: 0,
+        stdout: `${JSON.stringify({ host, port, baseUrl, bookmarklet }, null, 2)}\n`,
+        stderr: ""
+      };
+    }
+    return {
+      exitCode: 0,
+      stdout: `${bookmarklet}\n`,
       stderr: ""
     };
   }

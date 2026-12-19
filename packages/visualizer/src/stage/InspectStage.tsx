@@ -8,6 +8,7 @@ import {
   shortSourceName,
   type RealGraphModel
 } from "../graph/realStore.js";
+import { derivePerceptualReadout } from "../graph/livingInstrument.js";
 import {
   EMBEDDABLE_SOURCE_IDS,
   getNearestNeighbors,
@@ -266,6 +267,7 @@ export const InspectStage: React.FC<InspectStageProps> = ({
   ];
 
   const isMixed = mixSourceIds.includes(sourceId);
+  const perceptual = derivePerceptualReadout(displayIR);
 
   return (
     <div
@@ -956,6 +958,46 @@ export const InspectStage: React.FC<InspectStageProps> = ({
             <span className="margin-note">
               {displayIR.rules.length} active {displayIR.rules.length === 1 ? "rule" : "rules"}
             </span>
+          </div>
+
+          <div
+            className={`margin-group ${activeSocketOntologyId === "layout" ? "is-active" : ""}`}
+            onMouseEnter={() => onHoverOntology("layout")}
+            onMouseLeave={() => onHoverOntology(null)}
+            onClick={() => onInspectOntology("layout")}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onInspectOntology("layout");
+              }
+            }}
+          >
+            <div className="margin-row-head">
+              <span className="margin-label">Perceptual field</span>
+              <span className="margin-figure">
+                {perceptual.isMeasured ? "measured" : "inferred"}
+              </span>
+            </div>
+            <div className="perceptual-grid">
+              <div className="perceptual-cell">
+                <span className="perceptual-key">Whitespace</span>
+                <span className="perceptual-val">{perceptual.whitespacePct}%</span>
+              </div>
+              <div className="perceptual-cell">
+                <span className="perceptual-key">Rails</span>
+                <span className="perceptual-val">{perceptual.railsLabel}</span>
+              </div>
+              <div className="perceptual-cell">
+                <span className="perceptual-key">Focal</span>
+                <span className="perceptual-val">{perceptual.focalRatioLabel}</span>
+              </div>
+              <div className="perceptual-cell">
+                <span className="perceptual-key">Settle</span>
+                <span className="perceptual-val">{perceptual.settleMsLabel}</span>
+              </div>
+            </div>
           </div>
 
           <div

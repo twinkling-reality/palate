@@ -14,7 +14,8 @@ import {
   type PreferenceTrajectory,
   type RuleNode,
   type SkillArtifact,
-  type Standing
+  type Standing,
+  type TastePosteriorState
 } from "@palate/ir";
 import {
   DesignGraph,
@@ -26,12 +27,23 @@ import {
   type OntologyEvidenceStats,
   type OwnerTasteAxiom
 } from "@palate/graph";
-import { solveIR, type SolveReport } from "@palate/solver";
+import {
+  createInitialTastePosterior,
+  selectNextCalibrationPair,
+  solveIR,
+  updateTastePosterior,
+  type ActiveCalibrationPair,
+  type SolveReport
+} from "@palate/solver";
 import type { PublicFixtureBundle } from "./fixturesData.js";
 import {
   buildCalibrationTrajectoryPayload,
   type CalibrationPairSpec
 } from "../data/calibrationPairs.js";
+import {
+  buildActiveCalibrationTrajectoryPayload,
+  type ParametricSpecimenPair
+} from "../data/parametricSpecimens.js";
 
 export type MediumFilterValue = "all" | "web_dom" | "timeline_cut" | "audio_mix" | "prose_doc";
 
@@ -69,6 +81,7 @@ export interface RealGraphModel {
   ontologyNodes: readonly OntologyNodeSpec[];
   ontologyEvidence: Map<string, EnrichedOntologyEvidence>;
   ontologyLinks: OntologyGraphLink[];
+  tastePosterior: TastePosteriorState;
   isLocalHydrated: boolean;
   isLocalWritable: boolean;
   searchIndex: {
@@ -86,6 +99,7 @@ export interface RemoteStoreSnapshot {
   skills: SkillArtifact[];
   trajectories: PreferenceTrajectory[];
   checks: AcceptanceGatedCheck[];
+  tastePosterior?: TastePosteriorState | null;
 }
 
 let cachedFixturesPromise: Promise<PublicFixtureBundle> | null = null;
@@ -217,7 +231,8 @@ export function buildRealGraphModel(
   trajectories: PreferenceTrajectory[] = [],
   extraChecks: AcceptanceGatedCheck[] = [],
   isLocalHydrated = false,
-  isLocalWritable = false
+  isLocalWritable = false,
+  tastePosterior: TastePosteriorState | null = null
 ): RealGraphModel {
   const uniqueIRs: DesignIR[] = [];
   const seenIRs = new Set<string>();
@@ -440,6 +455,7 @@ export function buildRealGraphModel(
     ontologyNodes: CANONICAL_ONTOLOGY_NODES,
     ontologyEvidence,
     ontologyLinks,
+    tastePosterior: tastePosterior ?? createInitialTastePosterior(),
     isLocalHydrated,
     isLocalWritable,
     searchIndex: {
@@ -492,7 +508,8 @@ export async function buildModelFromSnapshot(
     mergedTrajs,
     snap.checks ?? [],
     true,
-    Boolean(snap.writable ?? true)
+    Boolean(snap.writable ?? true),
+    snap.tastePosterior ?? null
   );
 }
 
@@ -617,6 +634,106 @@ export async function recordCalibrationChoice(
     };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "Network error." };
+  }
+}
+
+export async function fetchNextActiveCalibration(
+  fallbackPosterior?: TastePosteriorState | null,
+  excludeAxis?: string
+): Promise<{
+  posterior: TastePosteriorState;
+  nextPair: ActiveCalibrationPair;
+}> {
+  const basePosterior = fallbackPosterior ?? createInitialTastePosterior();
+  try {
+    const qs = excludeAxis ? `?excludeAxis=${encodeURIComponent(excludeAxis)}` : "";
+    const res = await fetch(`/api/palate/calibration/next${qs}`);
+    if (res.ok) {
+      const data = (await res.json()) as {
+        ok?: boolean;
+        posterior?: TastePosteriorState;
+        nextPair?: ActiveCalibrationPair;
+      };
+      if (data.ok && data.posterior && data.nextPair) {
+        return { posterior: data.posterior, nextPair: data.nextPair };
+      }
+    }
+  } catch {
+    // Fallback to deterministic local Bradley-Terry selection
+  }
+  return {
+    posterior: basePosterior,
+    nextPair: selectNextCalibrationPair(basePosterior, {
+      excludeAxes: excludeAxis ? [excludeAxis as keyof TastePosteriorState["axes"]] : undefined
+    })
+  };
+}
+
+export async function recordActiveCalibrationChoice(
+  pair: ParametricSpecimenPair,
+  keptOption: "A" | "B",
+  currentPosterior: TastePosteriorState
+): Promise<{
+  ok: boolean;
+  trajectoryId?: string;
+  activatedChecks?: string[];
+  posterior: TastePosteriorState;
+  nextPair: ActiveCalibrationPair;
+  persistedLocally: boolean;
+  error?: string;
+  model?: RealGraphModel;
+}> {
+  const localUpdated = updateTastePosterior(currentPosterior, {
+    axis: pair.axis,
+    valueA: pair.valueA,
+    valueB: pair.valueB,
+    kept: keptOption
+  });
+  const localNext = selectNextCalibrationPair(localUpdated);
+
+  try {
+    const payload = buildActiveCalibrationTrajectoryPayload(pair, keptOption);
+    const res = await fetch("/api/palate/calibrate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = (await res.json()) as {
+      ok?: boolean;
+      trajectoryId?: string;
+      activatedChecks?: string[];
+      posterior?: TastePosteriorState;
+      nextPair?: ActiveCalibrationPair;
+      error?: string;
+      snapshot?: RemoteStoreSnapshot;
+    };
+    if (res.ok && data.ok && data.snapshot) {
+      const posterior = data.posterior ?? localUpdated;
+      const nextPair = data.nextPair ?? selectNextCalibrationPair(posterior);
+      return {
+        ok: true,
+        trajectoryId: data.trajectoryId,
+        activatedChecks: data.activatedChecks ?? [],
+        posterior,
+        nextPair,
+        persistedLocally: true,
+        model: await buildModelFromSnapshot({ ...data.snapshot, tastePosterior: posterior })
+      };
+    }
+    return {
+      ok: true,
+      posterior: localUpdated,
+      nextPair: localNext,
+      persistedLocally: false,
+      error: data.error
+    };
+  } catch {
+    return {
+      ok: true,
+      posterior: localUpdated,
+      nextPair: localNext,
+      persistedLocally: false
+    };
   }
 }
 

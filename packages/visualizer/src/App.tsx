@@ -1,18 +1,23 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DesignIR, PreferenceTrajectory } from "@palate/ir";
+import type { DesignIR, PreferenceTrajectory, TasteAxisId, TastePosteriorState } from "@palate/ir";
+import { createInitialTastePosterior, type ActiveCalibrationPair } from "@palate/solver";
 import {
   branchIdOf,
   createEmptyGraphModel,
   dissectUrlInLocalStore,
   exportDistillationBundle,
+  fetchNextActiveCalibration,
   loadWithLocalStore,
+  recordActiveCalibrationChoice,
   recordCalibrationChoice,
   shortSourceName,
   supersedeLocalTrajectory,
   updateLocalSourceStanding,
   type RealGraphModel
 } from "./graph/realStore.js";
+import { extractDissectUrlFromSearch } from "./graph/livingInstrument.js";
 import type { CalibrationPairSpec } from "./data/calibrationPairs.js";
+import type { ParametricSpecimenPair } from "./data/parametricSpecimens.js";
 import { buildManifoldScene, type ContinuumTopology } from "./graph/manifoldLayout.js";
 import type { DrawerSelection } from "./components/InspectDrawer.js";
 import { CommandCapsule, isDissectableUrlInput } from "./components/CommandCapsule.js";
@@ -40,13 +45,20 @@ export const App: React.FC = () => {
   const [resetTick, setResetTick] = useState(0);
   const [dissectingUrl, setDissectingUrl] = useState(false);
   const [dissectError, setDissectError] = useState<string | null>(null);
+  const [activePosterior, setActivePosterior] = useState<TastePosteriorState>(() =>
+    createInitialTastePosterior()
+  );
+  const [activePairOverride, setActivePairOverride] = useState<ActiveCalibrationPair | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const handledBookmarkletRef = useRef(false);
 
   useEffect(() => {
     let active = true;
     loadWithLocalStore().then((loaded) => {
-      if (active) setModel(loaded);
+      if (!active) return;
+      setModel(loaded);
+      setActivePosterior(loaded.tastePosterior);
     });
     return () => {
       active = false;
@@ -133,6 +145,7 @@ export const App: React.FC = () => {
     setDissectingUrl(false);
     if (res.ok && res.model && res.sourceId) {
       setModel(res.model);
+      setActivePosterior(res.model.tastePosterior);
       setQuery("");
       setFocusedSourceId(res.sourceId);
       setExploded(false);
@@ -142,6 +155,31 @@ export const App: React.FC = () => {
       setDissectError(res.error ?? "Unable to dissect URL.");
     }
   }, []);
+
+  // Bookmarklet ?dissect=<url> deep-link handling on mount
+  useEffect(() => {
+    if (handledBookmarkletRef.current || typeof window === "undefined") return;
+    const dissectTarget = extractDissectUrlFromSearch(window.location.search);
+    if (!dissectTarget) return;
+    handledBookmarkletRef.current = true;
+    window.history.replaceState({}, "", `${window.location.pathname}${window.location.hash}`);
+    setQuery(dissectTarget);
+    void handleDissectUrl(dissectTarget);
+  }, [handleDissectUrl]);
+
+  // Refresh next adaptive calibration pair when opening Calibrate drawer
+  useEffect(() => {
+    if (drawer?.kind !== "calibrate") return;
+    let active = true;
+    fetchNextActiveCalibration(activePosterior).then((res) => {
+      if (!active) return;
+      setActivePosterior(res.posterior);
+      setActivePairOverride(res.nextPair);
+    });
+    return () => {
+      active = false;
+    };
+  }, [drawer?.kind]);
 
   const handleCalibrateSelect = useCallback(
     async (pair: CalibrationPairSpec, keptOption: "A" | "B") => {
@@ -153,6 +191,39 @@ export const App: React.FC = () => {
     },
     []
   );
+
+  const handleActiveCalibrateSelect = useCallback(
+    async (pair: ParametricSpecimenPair, keptOption: "A" | "B") => {
+      const res = await recordActiveCalibrationChoice(pair, keptOption, activePosterior);
+      setActivePosterior(res.posterior);
+      setActivePairOverride(res.nextPair);
+      if (res.ok && res.model) {
+        setModel(res.model);
+      }
+      return {
+        ok: res.ok,
+        activatedChecks: res.activatedChecks,
+        persistedLocally: res.persistedLocally,
+        error: res.error
+      };
+    },
+    [activePosterior]
+  );
+
+  const handleSkipActiveCalibration = useCallback(
+    async (excludeAxis: TasteAxisId) => {
+      const res = await fetchNextActiveCalibration(activePosterior, excludeAxis);
+      setActivePosterior(res.posterior);
+      setActivePairOverride(res.nextPair);
+    },
+    [activePosterior]
+  );
+
+  const handleResetActiveCalibration = useCallback(() => {
+    const fresh = createInitialTastePosterior();
+    setActivePosterior(fresh);
+    setActivePairOverride(null);
+  }, []);
 
   const handleExportDistill = useCallback(async () => {
     const res = await exportDistillationBundle(model.trajectories);
@@ -384,6 +455,11 @@ export const App: React.FC = () => {
             onToggleSourceStanding={handleToggleSourceStanding}
             onSupersedeTrajectory={handleSupersedeTrajectory}
             onCalibrateSelect={handleCalibrateSelect}
+            activePosterior={activePosterior}
+            activePairOverride={activePairOverride}
+            onActiveCalibrateSelect={handleActiveCalibrateSelect}
+            onSkipActiveCalibration={handleSkipActiveCalibration}
+            onResetActiveCalibration={handleResetActiveCalibration}
             onExportDistill={handleExportDistill}
             onClose={() => {
               setDrawer(null);

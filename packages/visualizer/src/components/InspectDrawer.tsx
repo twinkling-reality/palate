@@ -4,13 +4,21 @@ import {
   ONTOLOGY_NODE_MAP,
   resolveTrajectoryMedium,
   type DesignIR,
-  type PreferenceTrajectory
+  type PreferenceTrajectory,
+  type TasteAxisId,
+  type TastePosteriorState
 } from "@palate/ir";
+import type { ActiveCalibrationPair } from "@palate/solver";
+import type { CalibrationPairSpec } from "../data/calibrationPairs.js";
+import type {
+  ParametricSpecimenOption,
+  ParametricSpecimenPair
+} from "../data/parametricSpecimens.js";
 import {
-  CALIBRATION_PAIRS,
-  type CalibrationPairSpec,
-  type CalibrationSpecimenId
-} from "../data/calibrationPairs.js";
+  buildActiveCalibrationViewState,
+  formatRegimeDisplayLabel,
+  partitionAxiomsByScope
+} from "../graph/livingInstrument.js";
 import {
   branchIdOf,
   filterTrajectoriesByMedium,
@@ -49,6 +57,14 @@ export interface InspectDrawerProps {
     pair: CalibrationPairSpec,
     keptOption: "A" | "B"
   ) => Promise<{ ok: boolean; activatedChecks?: string[]; error?: string }>;
+  activePosterior?: TastePosteriorState;
+  activePairOverride?: ActiveCalibrationPair | null;
+  onActiveCalibrateSelect?: (
+    pair: ParametricSpecimenPair,
+    keptOption: "A" | "B"
+  ) => Promise<{ ok: boolean; activatedChecks?: string[]; persistedLocally?: boolean; error?: string }>;
+  onSkipActiveCalibration?: (excludeAxis: TasteAxisId) => Promise<void> | void;
+  onResetActiveCalibration?: () => void;
   onExportDistill?: () => Promise<{ ok: boolean; pairCount?: number; error?: string }>;
   onClose: () => void;
 }
@@ -76,138 +92,162 @@ function cleanSentence(raw: string): string {
     .trim();
 }
 
-const InlineSpecimen: React.FC<{ specimen: CalibrationSpecimenId }> = ({ specimen }) => {
-  switch (specimen) {
-    case "surface_hairline":
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * Math.max(0, Math.min(1, t));
+}
+
+const ParametricSpecimenPreview: React.FC<{
+  axis: TasteAxisId;
+  option: ParametricSpecimenOption;
+}> = ({ axis, option }) => {
+  const v = option.value;
+  switch (axis) {
+    case "surfaceSeparation": {
+      const borderAlpha = Number(lerp(0.08, 0.28, v).toFixed(2));
+      const borderWidth = v > 0.65 ? 2 : 1;
+      const bg = v > 0.6 ? "#f7f7f6" : "#ffffff";
       return (
         <div className="cal-preview cal-preview-field">
-          <div className="cal-mini-sheet cal-sheet-hairline">
+          <div
+            className="cal-mini-sheet"
+            style={{
+              backgroundColor: bg,
+              border: `${borderWidth}px solid rgba(5, 5, 5, ${borderAlpha})`
+            }}
+          >
             <span>Inspector</span>
-            <span className="cal-mini-meta">1px hairline</span>
+            <span className="cal-mini-meta">{borderWidth}px rule</span>
           </div>
         </div>
       );
-    case "surface_heavy_frame":
+    }
+
+    case "spatialDensity": {
+      const pad = Math.round(lerp(8, 22, v));
+      const gap = Math.round(lerp(4, 14, v));
       return (
-        <div className="cal-preview cal-preview-field">
-          <div className="cal-mini-sheet cal-sheet-heavy">
-            <span>Inspector</span>
-            <span className="cal-mini-meta">Heavy bezel</span>
+        <div
+          className="cal-preview param-density-box"
+          style={{ padding: `${pad}px`, gap: `${gap}px` }}
+        >
+          <span className="param-specimen-title">Material ledger</span>
+          <span className="param-specimen-sub">
+            Measured contrast and spacing geometry stay local.
+          </span>
+        </div>
+      );
+    }
+
+    case "chromaticRestraint": {
+      const useChromatic = v >= 0.55;
+      return (
+        <div className="cal-preview param-row-between">
+          <span
+            className="param-status-chip"
+            style={{
+              backgroundColor: useChromatic ? "#e6efe5" : "#f2f2f2",
+              color: useChromatic ? "#234a20" : "#050505"
+            }}
+          >
+            Verified
+          </span>
+          <span
+            className="param-action-chip"
+            style={{
+              backgroundColor: useChromatic ? "#386a34" : "#050505",
+              color: "#ffffff"
+            }}
+          >
+            Apply tokens
+          </span>
+        </div>
+      );
+    }
+
+    case "typographicContrast": {
+      const hSize = Math.round(lerp(18, 30, v));
+      const useSerif = v >= 0.5;
+      return (
+        <div className="cal-preview">
+          <div
+            className="param-type-head"
+            style={{
+              fontFamily: useSerif ? "var(--font-display)" : "var(--font-sans)",
+              fontSize: `${hSize}px`
+            }}
+          >
+            Material craft
           </div>
+          <p className="param-specimen-sub">Measured ratios across headings and body text.</p>
         </div>
       );
-    case "row_uniform":
+    }
+
+    case "cornerGeometry": {
+      const radiusPx = v >= 0.8 ? 999 : Math.round(lerp(0, 14, v));
+      return (
+        <div className="cal-preview param-corner-row">
+          <span
+            className="param-corner-btn is-solid"
+            style={{ borderRadius: `${radiusPx}px` }}
+          >
+            Cloud
+          </span>
+          <span
+            className="param-corner-btn"
+            style={{ borderRadius: `${radiusPx}px` }}
+          >
+            Mosaic
+          </span>
+        </div>
+      );
+    }
+
+    case "hierarchySharpness": {
+      const titlePx = Math.round(lerp(16, 28, v));
+      const metaOpacity = Number(lerp(0.85, 0.48, v).toFixed(2));
       return (
         <div className="cal-preview">
-          <div className="cal-mini-bar">
-            <span className="cal-mini-pill is-solid is-32">Cloud</span>
-            <span className="cal-mini-pill is-32">Mosaic</span>
-            <span className="cal-mini-pill is-32">Reset</span>
+          <div
+            className="param-type-head"
+            style={{ fontFamily: "var(--font-display)", fontSize: `${titlePx}px` }}
+          >
+            Linear
           </div>
-        </div>
-      );
-    case "row_mismatched":
-      return (
-        <div className="cal-preview">
-          <div className="cal-mini-bar">
-            <span className="cal-mini-pill is-solid is-38">Cloud</span>
-            <span className="cal-mini-pill is-22">Mosaic</span>
-            <span className="cal-mini-pill is-28">Reset</span>
-          </div>
-        </div>
-      );
-    case "axis_unified":
-      return (
-        <div className="cal-preview cal-axis-box">
-          <div className="cal-axis-spacer" />
-          <div className="cal-axis-bottom">
-            <span className="cal-mini-pill is-26">Clear</span>
-            <span className="cal-mini-pill is-solid is-26">Done</span>
-          </div>
-        </div>
-      );
-    case "axis_scattered":
-      return (
-        <div className="cal-preview cal-axis-box">
-          <div className="cal-axis-top">
-            <span className="cal-mini-pill is-22">Close</span>
-          </div>
-          <div className="cal-axis-bottom">
-            <span />
-            <span className="cal-mini-pill is-solid is-26">Done</span>
-          </div>
-        </div>
-      );
-    case "contrast_crisp":
-      return (
-        <div className="cal-preview">
-          <p className="cal-copy-crisp">Measured surface tokens stay legible.</p>
-        </div>
-      );
-    case "contrast_washed":
-      return (
-        <div className="cal-preview">
-          <p className="cal-copy-washed">Measured surface tokens stay legible.</p>
-        </div>
-      );
-    case "heading_direct":
-      return (
-        <div className="cal-preview">
-          <div className="cal-head-direct">Systems</div>
-        </div>
-      );
-    case "heading_eyebrow":
-      return (
-        <div className="cal-preview">
-          <div className="cal-head-eyebrow-sample">14 SYSTEMS</div>
-          <div className="cal-head-direct">Systems</div>
-        </div>
-      );
-    case "copy_plain":
-      return (
-        <div className="cal-preview">
-          <p className="cal-copy-crisp">Checks run offline before review. Local state stays on disk.</p>
-        </div>
-      );
-    case "copy_filler":
-      return (
-        <div className="cal-preview">
-          <p className="cal-copy-crisp">We are delighted to seamlessly unlock verification and leverage workflows.</p>
-        </div>
-      );
-    case "prose_short":
-      return (
-        <div className="cal-preview">
-          <p className="cal-copy-crisp">Ledger writes stay local. Every event hashes the prior entry cleanly.</p>
-        </div>
-      );
-    case "prose_long":
-      return (
-        <div className="cal-preview">
-          <p className="cal-copy-crisp">
-            Every single ledger mutation that occurs during your workspace session is synchronously written while chaining digests across all entries.
+          <p
+            className="param-specimen-sub"
+            style={{ color: `rgba(5, 5, 5, ${metaOpacity})` }}
+          >
+            Dark ground, 102 Lc contrast, 180 ms settle
           </p>
         </div>
       );
-    case "timeline_tight":
+    }
+
+    case "motionPhysics": {
+      const durationMs = Math.round(lerp(100, 320, v));
       return (
-        <div className="cal-preview">
-          <div className="cal-timeline">
-            <span className="cal-clip is-tight-a">2.4s</span>
-            <span className="cal-clip is-tight-b">1.9s</span>
-            <span className="cal-clip is-tight-c">2.2s</span>
-          </div>
+        <div className="cal-preview param-row-between">
+          <span className="param-specimen-title">{durationMs} ms</span>
+          <span className="cal-mini-meta">
+            {v < 0.5 ? "snappy settle" : "fluid glide"}
+          </span>
         </div>
       );
-    case "timeline_stalled":
+    }
+
+    case "voiceTerseness": {
+      const terse = v < 0.5;
       return (
         <div className="cal-preview">
-          <div className="cal-timeline">
-            <span className="cal-clip is-stalled">6.8s hold</span>
-            <span className="cal-clip is-flash">0.2s</span>
-          </div>
+          <p className="cal-copy-crisp">
+            {terse
+              ? "Checks passed. Local store synced."
+              : "All deterministic checks passed offline and your local store is synced."}
+          </p>
         </div>
       );
+    }
   }
 };
 
@@ -222,15 +262,18 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   onSelectCraft,
   onToggleSourceStanding,
   onSupersedeTrajectory,
-  onCalibrateSelect,
+  activePosterior,
+  activePairOverride,
+  onActiveCalibrateSelect,
+  onSkipActiveCalibration,
+  onResetActiveCalibration,
   onExportDistill,
   onClose
 }) => {
   const [tab, setTab] = useState<DrawerTab>("overview");
   const [mediumFilter, setMediumFilter] = useState<MediumFilterValue>("all");
-  const [calIndex, setCalIndex] = useState(0);
+  const [regimeFilter, setRegimeFilter] = useState<string>("all");
   const [calSaving, setCalSaving] = useState(false);
-  const [calCompletedCount, setCalCompletedCount] = useState(0);
   const [calStatus, setCalStatus] = useState<string | null>(null);
   const [distillSaving, setDistillSaving] = useState(false);
   const [distillStatus, setDistillStatus] = useState<string | null>(null);
@@ -239,6 +282,16 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   const filteredTrajectories = useMemo(
     () => filterTrajectoriesByMedium(model.trajectories, mediumFilter),
     [model.trajectories, mediumFilter]
+  );
+
+  const axiomGroups = useMemo(
+    () => partitionAxiomsByScope(model.axioms, regimeFilter),
+    [model.axioms, regimeFilter]
+  );
+
+  const activeCalState = useMemo(
+    () => buildActiveCalibrationViewState(activePosterior ?? model.tastePosterior, activePairOverride),
+    [activePosterior, model.tastePosterior, activePairOverride]
   );
 
   const activeTrajectoryCount = useMemo(
@@ -321,22 +374,20 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
       ? skillView.skill.license.spdx
       : null;
 
-  const currentPair = CALIBRATION_PAIRS[calIndex] ?? null;
-
-  const handleChooseCalibration = async (keptOption: "A" | "B") => {
-    if (!currentPair || !onCalibrateSelect || calSaving) return;
+  const handleChooseActiveCalibration = async (keptOption: "A" | "B") => {
+    if (!onActiveCalibrateSelect || calSaving) return;
     setCalSaving(true);
     setCalStatus(null);
-    const res = await onCalibrateSelect(currentPair, keptOption);
+    const res = await onActiveCalibrateSelect(activeCalState.pair, keptOption);
     setCalSaving(false);
     if (res.ok) {
       const checksText =
         res.activatedChecks && res.activatedChecks.length > 0
           ? `Active checks: ${res.activatedChecks.join(", ")}`
-          : "Saved trajectory to local ledger";
+          : res.persistedLocally
+            ? "Updated taste posterior and local ledger"
+            : "Updated taste posterior locally";
       setCalStatus(checksText);
-      setCalCompletedCount((c) => Math.min(CALIBRATION_PAIRS.length, c + 1));
-      setCalIndex((idx) => (idx + 1 < CALIBRATION_PAIRS.length ? idx + 1 : CALIBRATION_PAIRS.length));
     } else {
       setCalStatus(res.error ?? "Calibration save failed.");
     }
@@ -439,28 +490,85 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                       <span className="sheet-group-title">Owner taste axioms</span>
                       <div className="cal-nav">
                         <span className="distill-count">inferred</span>
-                        {model.axioms.length > 3 && (
+                        {model.axioms.length > 4 && (
                           <button
                             type="button"
                             className="sheet-inline-action"
                             onClick={() => setShowAllAxioms((v) => !v)}
                           >
-                            {showAllAxioms ? "Fewer" : `All ${model.axioms.length}`}
+                            {showAllAxioms ? "Fewer" : "Show all"}
                           </button>
                         )}
                       </div>
                     </div>
-                    <div className="axiom-list">
-                      {(showAllAxioms ? model.axioms : model.axioms.slice(0, 3)).map((ax) => (
-                        <div key={ax.id} className="axiom-row">
-                          <div className="axiom-row-head">
-                            <span className="axiom-title">{ax.title}</span>
-                            <span className="axiom-meta">{ax.supportCount} edits</span>
-                          </div>
-                          <p className="axiom-stmt">{cleanSentence(ax.statement)}</p>
+
+                    {axiomGroups.regimeOptions.length > 1 && (
+                      <div className="axiom-regime-filter" role="group" aria-label="Filter axioms by regime">
+                        <button
+                          type="button"
+                          className={`sheet-filter-btn ${regimeFilter === "all" ? "is-active" : ""}`}
+                          onClick={() => setRegimeFilter("all")}
+                        >
+                          All regimes
+                        </button>
+                        {axiomGroups.regimeOptions.map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            className={`sheet-filter-btn ${regimeFilter === opt.key ? "is-active" : ""}`}
+                            onClick={() => setRegimeFilter(opt.key)}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {axiomGroups.globalInvariants.length > 0 && (
+                      <div className="axiom-tier-block">
+                        <div className="axiom-tier-head">
+                          <span className="axiom-tier-label">Global invariants</span>
                         </div>
-                      ))}
-                    </div>
+                        <div className="axiom-list">
+                          {(showAllAxioms
+                            ? axiomGroups.globalInvariants
+                            : axiomGroups.globalInvariants.slice(0, 3)
+                          ).map((ax) => (
+                            <div key={ax.id} className="axiom-row">
+                              <div className="axiom-row-head">
+                                <span className="axiom-title">{ax.title}</span>
+                                <span className="axiom-meta">{ax.supportCount} edits</span>
+                              </div>
+                              <p className="axiom-stmt">{cleanSentence(ax.statement)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {axiomGroups.regimeScoped.length > 0 && (
+                      <div className="axiom-tier-block">
+                        <div className="axiom-tier-head">
+                          <span className="axiom-tier-label">Regime-scoped</span>
+                        </div>
+                        <div className="axiom-list">
+                          {(showAllAxioms
+                            ? axiomGroups.regimeScoped
+                            : axiomGroups.regimeScoped.slice(0, 3)
+                          ).map((ax) => (
+                            <div key={ax.id} className="axiom-row">
+                              <div className="axiom-row-head">
+                                <span className="axiom-title">{ax.title}</span>
+                                <span className="axiom-meta is-regime">
+                                  {formatRegimeDisplayLabel(ax.regimeKey ?? "")}
+                                </span>
+                              </div>
+                              <p className="axiom-stmt">{cleanSentence(ax.statement)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </section>
                 )}
 
@@ -571,102 +679,119 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
 
             {selection.kind === "calibrate" && (
               <div className="cal-view">
-                {currentPair ? (
-                  <>
-                    <div className="cal-top">
-                      <span className="distill-count">
-                        Pair {calIndex + 1} of {CALIBRATION_PAIRS.length}
-                      </span>
-                      <div className="cal-nav">
-                        <button
-                          type="button"
-                          className="sheet-inline-action"
-                          disabled={calIndex === 0}
-                          onClick={() => setCalIndex((i) => Math.max(0, i - 1))}
+                <section className="cal-certainty-strip" aria-label="Taste axis certainty">
+                  <div className="distill-head">
+                    <span className="sheet-group-title">Active calibration</span>
+                    <span className="distill-count">
+                      {activeCalState.meanCertaintyPct}% certainty
+                    </span>
+                  </div>
+                  <div className="cal-axis-grid">
+                    {activeCalState.axes.map((ax) => {
+                      const isCurrent = ax.id === activeCalState.pair.axis;
+                      return (
+                        <div
+                          key={ax.id}
+                          className={`cal-axis-item ${isCurrent ? "is-probing" : ""}`}
                         >
-                          Prev
-                        </button>
-                        <button
-                          type="button"
-                          className="sheet-inline-action"
-                          onClick={() =>
-                            setCalIndex((i) =>
-                              i + 1 < CALIBRATION_PAIRS.length ? i + 1 : 0
-                            )
-                          }
-                        >
-                          Skip
-                        </button>
-                      </div>
-                    </div>
+                          <div className="cal-axis-head">
+                            <span className="cal-axis-name">{ax.shortLabel}</span>
+                            <span className="cal-axis-pct">{ax.certaintyPct}%</span>
+                          </div>
+                          <div
+                            className="cal-axis-track"
+                            role="progressbar"
+                            aria-label={ax.label}
+                            aria-valuenow={ax.certaintyPct}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                          >
+                            <div
+                              className="cal-axis-fill"
+                              style={{ width: `${Math.max(4, ax.certaintyPct)}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
 
-                    <div className="cal-question">
-                      <h3 className="cal-pair-title">{currentPair.title}</h3>
-                      <p className="cal-pair-prompt">{currentPair.prompt}</p>
-                    </div>
-
-                    <div className="cal-option">
-                      <div className="cal-option-head">
-                        <span className="cal-option-name">{currentPair.optionA.label}</span>
-                        <button
-                          type="button"
-                          className="cal-keep-btn"
-                          disabled={calSaving}
-                          onClick={() => handleChooseCalibration("A")}
-                        >
-                          Keep A
-                        </button>
-                      </div>
-                      <InlineSpecimen specimen={currentPair.optionA.specimen} />
-                      <span className="sheet-row-meta">{currentPair.optionA.caption}</span>
-                    </div>
-
-                    <div className="cal-option">
-                      <div className="cal-option-head">
-                        <span className="cal-option-name">{currentPair.optionB.label}</span>
-                        <button
-                          type="button"
-                          className="cal-keep-btn"
-                          disabled={calSaving}
-                          onClick={() => handleChooseCalibration("B")}
-                        >
-                          Keep B
-                        </button>
-                      </div>
-                      <InlineSpecimen specimen={currentPair.optionB.specimen} />
-                      <span className="sheet-row-meta">{currentPair.optionB.caption}</span>
-                    </div>
-
-                    {calStatus && <p className="cal-status is-taste">{calStatus}</p>}
-                  </>
-                ) : (
-                  <div className="cal-done">
-                    <h3 className="cal-pair-title">Calibration complete</h3>
-                    <p className="cal-pair-prompt">
-                      Saved {calCompletedCount} preference trajectories into your local store and activated matching deterministic checks.
-                    </p>
-                    {calStatus && <p className="cal-status is-taste">{calStatus}</p>}
-                    <div className="cal-nav">
+                <div className="cal-top">
+                  <span className="distill-count">
+                    Info gain {activeCalState.pair.expectedInformationGain.toFixed(2)}
+                  </span>
+                  <div className="cal-nav">
+                    {onSkipActiveCalibration && (
                       <button
                         type="button"
                         className="sheet-inline-action"
-                        onClick={() => {
-                          setCalIndex(0);
-                          setCalStatus(null);
-                        }}
+                        disabled={calSaving}
+                        onClick={() => onSkipActiveCalibration(activeCalState.pair.axis)}
                       >
-                        Restart
+                        Skip axis
                       </button>
+                    )}
+                    {onResetActiveCalibration && activeCalState.totalObservations > 0 && (
                       <button
                         type="button"
-                        className="cal-keep-btn"
-                        onClick={() => onSelectTrajectories()}
+                        className="sheet-inline-action"
+                        disabled={calSaving}
+                        onClick={() => {
+                          setCalStatus(null);
+                          onResetActiveCalibration();
+                        }}
                       >
-                        View trajectories
+                        Reset
                       </button>
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
+
+                <div className="cal-question">
+                  <h3 className="cal-pair-title">{activeCalState.pair.title}</h3>
+                  <p className="cal-pair-prompt">{activeCalState.pair.prompt}</p>
+                </div>
+
+                <div className="cal-option">
+                  <div className="cal-option-head">
+                    <span className="cal-option-name">{activeCalState.pair.optionA.label}</span>
+                    <button
+                      type="button"
+                      className="cal-keep-btn"
+                      disabled={calSaving}
+                      onClick={() => handleChooseActiveCalibration("A")}
+                    >
+                      Keep A
+                    </button>
+                  </div>
+                  <ParametricSpecimenPreview
+                    axis={activeCalState.pair.axis}
+                    option={activeCalState.pair.optionA}
+                  />
+                  <span className="sheet-row-meta">{activeCalState.pair.optionA.caption}</span>
+                </div>
+
+                <div className="cal-option">
+                  <div className="cal-option-head">
+                    <span className="cal-option-name">{activeCalState.pair.optionB.label}</span>
+                    <button
+                      type="button"
+                      className="cal-keep-btn"
+                      disabled={calSaving}
+                      onClick={() => handleChooseActiveCalibration("B")}
+                    >
+                      Keep B
+                    </button>
+                  </div>
+                  <ParametricSpecimenPreview
+                    axis={activeCalState.pair.axis}
+                    option={activeCalState.pair.optionB}
+                  />
+                  <span className="sheet-row-meta">{activeCalState.pair.optionB.caption}</span>
+                </div>
+
+                {calStatus && <p className="cal-status is-taste">{calStatus}</p>}
               </div>
             )}
 

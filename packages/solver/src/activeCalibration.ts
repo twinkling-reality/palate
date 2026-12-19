@@ -210,15 +210,21 @@ export function computeExpectedInformationGain(
  * across all 8 taste axes, bracketing candidate coordinates symmetrically around the
  * current axis posterior mean so Bradley-Terry win probability stays near 0.50.
  */
-export function selectNextCalibrationPair(posterior: TastePosteriorState): ActiveCalibrationPair {
-  let bestAxis: TasteAxisId = TASTE_AXIS_IDS[0];
+export function selectNextCalibrationPair(
+  posterior: TastePosteriorState,
+  options?: { excludeAxes?: readonly TasteAxisId[] }
+): ActiveCalibrationPair {
+  const excluded = new Set(options?.excludeAxes ?? []);
+  const candidateAxes = TASTE_AXIS_IDS.filter((ax) => !excluded.has(ax));
+  const axesToScore = candidateAxes.length > 0 ? candidateAxes : [...TASTE_AXIS_IDS];
+  let bestAxis: TasteAxisId = axesToScore[0]!;
   let bestA = 0.25;
   let bestB = 0.75;
   let bestEig = -1;
   let bestWinProb = 0.5;
   let bestPriority = -Infinity;
 
-  for (const axis of TASTE_AXIS_IDS) {
+  for (const axis of axesToScore) {
     const state = posterior.axes[axis];
     const sigma = Math.sqrt(Math.max(MIN_POSTERIOR_VARIANCE, state.variance));
     // Bracket shrinks naturally as posterior sharpens while staying distinguishable (>= 0.14 apart)
