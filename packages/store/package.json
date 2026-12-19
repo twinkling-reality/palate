@@ -1,6 +1,6 @@
 {
   "name": "@palate/store",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Local-first append-only SQLite taste ledger with SHA-256 hash-chain integrity for Palate.",
   "license": "MIT",
   "repository": {

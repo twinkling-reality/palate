@@ -1,6 +1,6 @@
 {
   "name": "@palate/graph",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Regime-scoped taste graph, axiom synthesis, and whole-module retrieval engine for Palate.",
   "license": "MIT",
   "repository": {

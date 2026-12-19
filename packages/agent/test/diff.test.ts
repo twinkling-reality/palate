@@ -192,7 +192,7 @@ describe("Live perceptual diff, check regression telemetry, and $0 posterior ali
     expect(registeredTools).toContain("palate_diff_renders");
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "palate-diff-test-client", version: "0.5.0" });
+    const client = new Client({ name: "palate-diff-test-client", version: "0.6.0" });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
     try {
       const mcpRes = await client.callTool({

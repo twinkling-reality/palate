@@ -24,15 +24,20 @@ Palate verifies and deterministically repairs outputs before they reach the huma
 | `prose_doc` | `.md`, `.txt`, `.diff`, `.patch`, READMEs | `no_em_dash`, `max_avg_sentence_words`, `no_banned_filler`. |
 | `custom` | Open typed JSON key-value metrics | `metric_bounds` plus any caller-registered custom `MediumAdapter`. |
 
-## Closed-Loop Tier 0 Deterministic Self-Repair (`palate fix` & `palate_fix_render`)
+## Closed-Loop AST Tier 0 Deterministic Self-Repair (`palate fix` & `palate_fix_render`)
 
-`synthesizeDeterministicPatches` (`packages/solver/src/repair.ts`) and `runPalateFix` (`packages/agent/src/fix.ts`) move verification from reporting violations to provably fixing Tier 0 defects at `$0`:
+`synthesizeDeterministicPatches` (`packages/solver/src/repair.ts`, backed by lossless `cssAst.ts`, `jsxAst.ts`, and `tailwindPalette.ts`) and `runPalateFix` (`packages/agent/src/fix.ts`) move verification from reporting violations to provably fixing Tier 0 defects at `$0`:
 
+- **Lossless AST parsing and algorithmic Tailwind math**:
+  - `cssAst.ts` parses CSS stylesheets and embedded `<style>` blocks into exact character-offset spans, handling comments, strings, `@media`/`@layer`/`@supports`, CSS Nesting (`&:hover`), and transitive `var(--*)` custom property chains without touching comments or strings.
+  - `jsxAst.ts` extracts class literals strictly inside JSX/HTML/Vue/Svelte `className`/`class` attributes and dynamic helpers (`cn`, `clsx`, `twMerge`, `cx`, `cva`, `tv`, template literals, ternaries, and object maps) while ignoring imports, comments, and unrelated strings.
+  - `tailwindPalette.ts` resolves all 22 Tailwind color families (`50..950`) plus arbitrary `text-[#hex]` utilities with exact OKLCH/APCA contrast reconciliation and exact numeric Tailwind spacing utility math.
+- **Dynamic workspace check merging (`resolveFixWebChecks`)**: Merges scoped `active` and `narrowed` workspace checks into the baseline physical check set (strictest `minLc` and `minHitTargetPx` thresholds win) so custom workspace rules participate directly in self-repair.
 - **Supported deterministic repairs**:
-  - `apca_contrast`: hue-preserving OKLCH lightness binary search via `solveIR` across direct CSS `color:` declarations, foreground CSS custom properties (`--ink`, `--text`, `--muted`, `--fg`, or any variable referenced in `color: var(--*)`), and low-contrast Tailwind text utilities (`text-gray-300`, `text-slate-400`, `text-neutral-300`, `text-zinc-400`, and dark-polarity equivalents) inside `.tsx`/`.jsx`/`.html`/`.vue`/`.svelte`.
-  - `min_hit_target`: raises interactive targets to `>= 24x24` px across CSS rules and Tailwind size utilities (`h-4`, `h-5`, `size-4`, `w-4`).
+  - `apca_contrast`: hue-preserving OKLCH lightness binary search via `solveIR` across direct CSS `color:` declarations, transitive foreground CSS custom property chains (`color: var(--*)`), and any low-contrast Tailwind text utility or arbitrary `text-[#hex]` across all 22 color families.
+  - `min_hit_target`: raises interactive targets to the active `minRequiredPx` floor (default `24x24` px, or higher when tightened by workspace checks) across CSS rules and Tailwind spacing utilities (`h-*`, `w-*`, `size-*`, `min-h-*`).
   - `row_same_size`: equalizes sibling toolbar control heights across CSS and Tailwind height utilities.
-  - `motion_zero_layout_shift` and `hover_wash_only`: rewrites `:hover` and `:focus-visible` rules mutating `border-width`, `padding`, `margin`, `height`, or `box-shadow` into layout-stable `background-color` wash and `outline` rules, and rewrites Tailwind `hover:border-*` / `hover:p-*` shifts safely.
+  - `motion_zero_layout_shift` and `hover_wash_only`: rewrites `:hover`, `&:hover`, and `:focus-visible` rules mutating `border-width`, `padding`, `margin`, `height`, or `box-shadow` into layout-stable `background-color` wash and `outline` rules, and rewrites Tailwind `hover:border-*` / `hover:p-*` shifts safely.
   - `no_em_dash`, `no_middle_dots`, `no_banned_filler`: deterministic copy cleanup.
   - `typographic_measure_bounds`: constrains wide body copy to `max-width: 68ch` and readable line-height.
   - `reduced_motion_declared`: injects `@media (prefers-reduced-motion: reduce)` fallback rules.
@@ -81,11 +86,13 @@ Every model call records tokens, latency, and estimated USD cost in SQLite `mode
 
 Measured metrics reported directly from deterministic execution: `Hit@5`, `MRR`, **Cross-Regime Anti-Bleed Rate**, **Check TPR (Rejected)**, **Check FPR (Kept)**, and **Tier 0 Self-Repair Recovery Rate** (10 cases including `motion_zero_layout_shift` and CSS custom property `apca_contrast`).
 
-## Continuous Integration & Release Verification Gates (`.github/workflows/ci.yml`)
+## Continuous Integration & Release Verification Gates (`.github/workflows/ci.yml`, `.github/workflows/release.yml`)
 
 Every push to `main` and every pull request runs automated regression gates on Ubuntu with Node 22, pnpm, and Chromium:
 
 - `pnpm typecheck`, `pnpm build`, `pnpm test`, and `pnpm hygiene`.
 - **Bundle Size Guard (`pnpm check:bundle` / `scripts/check-bundle-size.ts`)**: Fails fast if any JS or CSS asset in `packages/visualizer/dist/assets` exceeds `500 kB`.
+- **Publishable npm Tarball Verification (`pnpm verify:pack` / `scripts/verify-pack.ts`)**: Packs all 6 runtime packages (`@palate/ir`, `@palate/store`, `@palate/graph`, `@palate/solver`, `@palate/dissect`, `@palate/agent`) via `pnpm pack`, verifies zero `src/`/`test/` leaks and zero unresolved `workspace:*` dependencies, installs all 6 `.tgz` tarballs into an isolated temp consumer directory with zero symlinks to the monorepo, checks ESM imports across all 7 entrypoints and NodeNext `.d.ts` compilation, and executes 6 commands from the installed `./node_modules/.bin/palate` binary.
 - **Automated `TasteBench` Regression Gates (`palate eval --bench --markdown --assert-gates`)**: Exits non-zero if `leakageViolations > 0`, `full_foundation.crossRegimeAntiBleedRate < 0.95`, `full_foundation.meanReciprocalRank <= lexical_only.meanReciprocalRank`, `checks.fprKept >= 0.01`, or `selfRepair.recoveryRate < 0.95`.
 - **Out-of-Repo Standalone CLI Smoke Verification (`pnpm verify:standalone` / `packages/agent/test/standalone-cli.test.ts`)**: Spawns built `packages/agent/dist/cli.js` directly from an isolated temp directory outside the repository to verify 10 commands (`palate --help`, `init --global`, `init --skip-agents`, `record --global`, `doctor --json`, `export-rules`, `bundle export`, `tokens --format css`, `diff`, and `bookmarklet`).
+- **Tag-Driven Release Pipeline (`.github/workflows/release.yml`)**: Runs all verification gates on `v*` tags (and manual `workflow_dispatch`) before publishing the 6 runtime packages with provenance when `NPM_TOKEN` is configured (falling back safely to `--dry-run` otherwise).

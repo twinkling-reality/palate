@@ -1,6 +1,6 @@
 {
   "name": "@palate/agent",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Palate CLI and MCP server for living taste briefs, deterministic render self-repair, perceptual diffs, token synthesis, and distillation.",
   "license": "MIT",
   "repository": {

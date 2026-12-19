@@ -167,7 +167,7 @@ describe("Track 3: Closed-loop deterministic self-repair (palate fix & palate_fi
     expect(registeredTools).toContain("palate_diff_renders");
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "palate-fix-test-client", version: "0.5.0" });
+    const client = new Client({ name: "palate-fix-test-client", version: "0.6.0" });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
     try {

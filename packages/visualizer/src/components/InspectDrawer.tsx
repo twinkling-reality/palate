@@ -1079,10 +1079,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                         className="theme-preview-btn"
                         style={{
                           background: themePreview.ir.visual.palette.accent.hex,
-                          color:
-                            themePolarity === "light"
-                              ? "#ffffff"
-                              : themePreview.ir.visual.palette.ground.hex,
+                          color: themePreview.accentButtonInkHex,
                           borderRadius: `${themePreview.ir.visual.surfaceTreatment.radiiByRole.control ?? 6}px`
                         }}
                       >

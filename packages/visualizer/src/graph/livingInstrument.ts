@@ -337,6 +337,7 @@ export interface ThemeStudioPreview {
   bodyLc: number;
   secondaryLc: number;
   accentLc: number;
+  accentButtonInkHex: string;
   swatches: Array<{ role: string; hex: string }>;
   cssText: string;
   tailwindText: string;
@@ -411,6 +412,11 @@ export function buildThemeStudioPreview(
   const bodyLc = Math.round(Math.abs(computeApcaLc(p.ink.hex, p.surface.hex)));
   const secondaryLc = Math.round(Math.abs(computeApcaLc(p.inkSecondary.hex, p.surface.hex)));
   const accentLc = Math.round(Math.abs(computeApcaLc(p.accent.hex, p.surface.hex)));
+  const accentButtonInkHex =
+    Math.abs(computeApcaLc("#ffffff", p.accent.hex)) >=
+    Math.abs(computeApcaLc("#050505", p.accent.hex))
+      ? "#ffffff"
+      : "#050505";
 
   return {
     ir,
@@ -418,6 +424,7 @@ export function buildThemeStudioPreview(
     bodyLc,
     secondaryLc,
     accentLc,
+    accentButtonInkHex,
     swatches: [
       { role: "Ground", hex: p.ground.hex },
       { role: "Surface", hex: p.surface.hex },

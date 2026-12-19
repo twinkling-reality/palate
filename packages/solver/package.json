@@ -1,6 +1,6 @@
 {
   "name": "@palate/solver",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Deterministic physical verification checks, AST self-repair, Bradley-Terry posterior calibration, and theme synthesis for Palate.",
   "license": "MIT",
   "repository": {

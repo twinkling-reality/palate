@@ -1,6 +1,6 @@
 {
   "name": "@palate/ir",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Typed design IR, perceptual color and typography math, and taste regime schemas for Palate.",
   "license": "MIT",
   "repository": {

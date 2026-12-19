@@ -1,6 +1,6 @@
 {
   "name": "@palate/dissect",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Live Chromium CDP, motion, and prose observation and sanitization extractors for Palate.",
   "license": "MIT",
   "repository": {
