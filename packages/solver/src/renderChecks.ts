@@ -162,7 +162,8 @@ export function evaluateWebDomRenderCheck(
         pass,
         measured: {
           checked: interactive.length,
-          minDimensionPx: Number.isFinite(minFound) ? r1(minFound) : minPx
+          minDimensionPx: Number.isFinite(minFound) ? r1(minFound) : minPx,
+          minRequiredPx: minPx
         },
         failingBoxKeys: failing.map((b) => b.key),
         message: pass

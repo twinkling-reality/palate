@@ -55,7 +55,7 @@ export interface PalateFixReport {
   summary: string;
 }
 
-const FIX_WEB_CHECKS: readonly RenderCheckSpec[] = [
+const BASELINE_FIX_WEB_CHECKS: readonly RenderCheckSpec[] = [
   { kind: "min_hit_target", params: { minPx: 24 } },
   { kind: "row_same_size", params: { maxSpreadPx: 1 } },
   { kind: "apca_contrast", params: { minLc: 60 } },
@@ -68,6 +68,57 @@ const FIX_WEB_CHECKS: readonly RenderCheckSpec[] = [
   { kind: "motion_zero_layout_shift", params: {} },
   { kind: "hover_wash_only", params: {} }
 ];
+
+/**
+ * Dynamically merges scoped active/narrowed owner checks from the layered workspace
+ * with baseline web physical invariants, allowing stricter owner thresholds (`minLc`, `minPx`)
+ * to override baseline defaults without hardcoding a closed check list.
+ */
+export function resolveFixWebChecks(
+  workspace: PalateWorkspaceData,
+  options: Pick<PalateFixOptions, "platform" | "surface"> = {}
+): RenderCheckSpec[] {
+  const platform = (options.platform ?? "web").toLowerCase();
+  const surface = options.surface?.toLowerCase();
+  const merged = new Map<string, RenderCheckSpec>();
+
+  for (const base of BASELINE_FIX_WEB_CHECKS) {
+    merged.set(base.kind, { kind: base.kind, params: { ...base.params } });
+  }
+
+  for (const chk of workspace.checks) {
+    if (chk.gateState !== "active" && chk.gateState !== "narrowed") continue;
+    if ((chk.medium ?? "web_dom") !== "web_dom") continue;
+    const cp = chk.scopePlatform.toLowerCase();
+    if (cp !== "all" && cp !== platform) continue;
+    if (chk.scopeLevel === "surface" && chk.scopeSurface && surface) {
+      if (chk.scopeSurface.toLowerCase() !== surface) continue;
+    }
+
+    const existing = merged.get(chk.kind);
+    if (!existing) {
+      merged.set(chk.kind, { kind: chk.kind, params: { ...chk.params } });
+    } else {
+      const nextParams: RenderCheckSpec["params"] = { ...existing.params, ...chk.params };
+      // Preserve strictest numeric floors (`minLc`, `minPx`) and tightest spread (`maxSpreadPx`)
+      if (typeof existing.params.minLc === "number" && typeof chk.params.minLc === "number") {
+        nextParams.minLc = Math.max(existing.params.minLc, chk.params.minLc);
+      }
+      if (typeof existing.params.minPx === "number" && typeof chk.params.minPx === "number") {
+        nextParams.minPx = Math.max(existing.params.minPx, chk.params.minPx);
+      }
+      if (
+        typeof existing.params.maxSpreadPx === "number" &&
+        typeof chk.params.maxSpreadPx === "number"
+      ) {
+        nextParams.maxSpreadPx = Math.min(existing.params.maxSpreadPx, chk.params.maxSpreadPx);
+      }
+      merged.set(chk.kind, { kind: chk.kind, params: nextParams });
+    }
+  }
+
+  return [...merged.values()];
+}
 
 const BANNED_FILLER_RE = /\b(please|sorry|maybe|delighted|seamless|seamlessly|leverage|unlock)\b/i;
 
@@ -103,7 +154,8 @@ function evaluateProseFilesOffline(filePaths: readonly string[]): {
 async function evaluateLiveFixTarget(
   url: string,
   options: PalateFixOptions,
-  fileContents: readonly { path: string; content: string }[]
+  fileContents: readonly { path: string; content: string }[],
+  workspace: PalateWorkspaceData
 ): Promise<{ observation: RenderedObservation; results: RenderCheckResult[] }> {
   const observation = await captureRenderedObservation(
     { url },
@@ -119,7 +171,11 @@ async function evaluateLiveFixTarget(
       }
     }
   );
-  const results = FIX_WEB_CHECKS.map((spec) => evaluateRenderCheck(spec, observation));
+  const checkSpecs = resolveFixWebChecks(workspace, {
+    platform: options.platform,
+    surface: options.surface
+  });
+  const results = checkSpecs.map((spec) => evaluateRenderCheck(spec, observation));
 
   // Detect banned filler copy across rendered copyLines so HTML copy defects self-repair too
   const fillerHit =
@@ -161,7 +217,7 @@ export async function runPalateFix(
   const evaluateCurrent = async () => {
     const filesNow = readCurrentFiles();
     if (options.url) {
-      return evaluateLiveFixTarget(options.url, options, filesNow);
+      return evaluateLiveFixTarget(options.url, options, filesNow, workspace);
     }
     return evaluateProseFilesOffline(resolvedFiles);
   };

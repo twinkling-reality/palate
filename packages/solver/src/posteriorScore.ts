@@ -1,6 +1,7 @@
 import {
   TASTE_AXIS_IDS,
   getObservationPayload,
+  type DesignIR,
   type RenderedObservation,
   type TasteAxisId,
   type TastePosteriorState
@@ -241,4 +242,85 @@ export function scorePairWithPosterior(
     perAxis,
     summary
   };
+}
+
+/**
+ * Projects a whole DesignIR's measured/reconciled physical tokens onto the 8 continuous
+ * `[0, 1]` Palate taste axes so candidate reference systems can be ranked against the
+ * owner's calibrated Bayesian taste posterior without averaging parts across systems.
+ */
+export function projectDesignIRToTasteAxes(ir: DesignIR): Record<TasteAxisId, number> {
+  const groundL = ir.visual.palette.ground.oklch[0];
+  const surfaceL = ir.visual.palette.surface.oklch[0];
+  const surfaceSeparation = r4(clamp01(Math.abs(surfaceL - groundL) / 0.14));
+
+  const padNorm = clamp01((ir.layout.grid.containerPaddingPx - 14) / 28);
+  const gapNorm = clamp01((ir.layout.grid.columnGapPx - 10) / 24);
+  const spatialDensity = r4(clamp01(0.55 * padNorm + 0.45 * gapNorm));
+
+  const groundC = ir.visual.palette.ground.oklch[1];
+  const accentC = ir.visual.palette.accent.oklch[1];
+  const chromaticRestraint = r4(clamp01((groundC / 0.012) * 0.5 + ((accentC - 0.055) / 0.12) * 0.5));
+
+  const bodySize = Math.max(1, ir.typography.roles.body.sizePx);
+  const displayRatio = ir.typography.roles.display.sizePx / bodySize;
+  const typographicContrast = r4(clamp01((displayRatio - 1.5) / 2.0));
+
+  const radii = Object.values(ir.visual.surfaceTreatment.radiiByRole);
+  const ctrlR =
+    ir.visual.surfaceTreatment.radiiByRole.control ??
+    ir.visual.surfaceTreatment.radiiByRole.button ??
+    radii[0] ??
+    6;
+  const panelR = ir.visual.surfaceTreatment.radiiByRole.panel ?? ctrlR;
+  const ctrlNorm = ctrlR >= 999 ? 1 : clamp01(ctrlR / 18);
+  const panelNorm = panelR >= 999 ? 1 : clamp01(panelR / 18);
+  const cornerGeometry = r4(clamp01(0.65 * ctrlNorm + 0.35 * panelNorm));
+
+  const h1Ratio = ir.typography.roles.h1.sizePx / bodySize;
+  const hierarchySharpness = r4(clamp01((h1Ratio - 1.25) / 1.4));
+
+  const controlMs = ir.motion.durationsMs.control;
+  const motionPhysics = r4(clamp01((controlMs - 100) / 160));
+
+  const maxControlWords = ir.voice.lexicalBounds.maxControlWords;
+  const voiceTerseness = r4(clamp01((maxControlWords - 2) / 3));
+
+  return {
+    surfaceSeparation,
+    spatialDensity,
+    chromaticRestraint,
+    typographicContrast,
+    cornerGeometry,
+    hierarchySharpness,
+    motionPhysics,
+    voiceTerseness
+  };
+}
+
+/**
+ * Computes certainty-weighted ideal-point alignment in `[0, 1]` between a whole DesignIR
+ * and a calibrated TastePosteriorState (`1.0` = exact match on every calibrated axis).
+ */
+export function scoreDesignIRAgainstPosterior(
+  ir: DesignIR,
+  posterior: TastePosteriorState
+): number {
+  if (posterior.totalComparisons === 0) return 0.5;
+  const proj = projectDesignIRToTasteAxes(ir);
+  let weightedSim = 0;
+  let totalWeight = 0;
+
+  for (const axis of TASTE_AXIS_IDS) {
+    const state = posterior.axes[axis];
+    if (!state) continue;
+    const certainty = computeAxisCertainty(state);
+    const weight = state.comparisons > 0 ? 0.2 + certainty : 0.02;
+    const dist = Math.abs(proj[axis] - state.mean);
+    const sim = Math.exp(-3.2 * dist * dist);
+    weightedSim += weight * sim;
+    totalWeight += weight;
+  }
+
+  return totalWeight > 0 ? r4(clamp01(weightedSim / totalWeight)) : 0.5;
 }

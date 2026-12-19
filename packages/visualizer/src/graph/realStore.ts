@@ -117,39 +117,20 @@ export function loadPublicFixtures(): Promise<PublicFixtureBundle> {
   return cachedFixturesPromise;
 }
 
-const SECTOR_BY_SOURCE: Record<string, string> = {
-  "src:genesis-ai": "Robotics",
-  "src:chai-discovery": "Bio Science",
-  "src:supermemory": "AI Memory",
-  "src:exa": "Neural Search",
-  "src:physical-intelligence": "Embodied AI",
-  "src:thinking-machines": "AI Research",
-  "src:linear": "Product Craft",
-  "src:cursor": "AI Editor",
-  "src:mercury": "Fintech",
-  "src:granola": "Consumer AI",
-  "src:teenage-engineering": "Hardware",
-  "src:vercel": "Cloud Infra",
-  "src:aevion": "Aerospace 3D",
-  "src:anatomy": "Editorial"
-};
-
 export function sectorTag(ir: DesignIR): string {
-  const mapped = SECTOR_BY_SOURCE[ir.source.id];
-  if (mapped) return mapped;
-  if (ir.source.kind === "repo") return "Local Repo";
   if (ir.facets?.occasion.productType) return formatEnum(ir.facets.occasion.productType);
+  if (ir.source.kind === "repo") return "Local Repo";
+  if (ir.layout.topology) return formatEnum(ir.layout.topology);
   return "Reference";
 }
 
 export function shortSourceName(ir: DesignIR): string {
-  const n = ir.name;
-  if (n.startsWith("Aevion")) return "Aevion";
-  if (n.startsWith("Anatomy")) return "Anatomy";
-  if (n.startsWith("Thinking Machines")) return "Thinking Machines";
-  if (n.startsWith("Physical Intelligence")) return "Physical Intelligence";
-  if (n.startsWith("Teenage Engineering")) return "teenage engineering";
-  return n;
+  const cleaned = ir.name
+    .replace(/\s+[\u2014\u2013|:]\s+.*$/, "")
+    .replace(/\s+-\s+.*$/, "")
+    .replace(/\s*\([^)]*\)\s*$/, "")
+    .trim();
+  return cleaned.length > 0 ? cleaned : ir.name;
 }
 
 export function cleanOrigin(ir: DesignIR): string {

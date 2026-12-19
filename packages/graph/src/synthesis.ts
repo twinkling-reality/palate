@@ -352,13 +352,22 @@ export function synthesizeOwnerTasteAxioms(
     for (const chk of traj.synthesizedChecks) {
       if (chk.gateState !== "active" && chk.gateState !== "narrowed") continue;
       const base = CHECK_KIND_SPECS[chk.kind];
+      const formattedTitle = (() => {
+        const words = chk.kind.replace(/[_-]+/g, " ").trim();
+        return words ? `${words[0]!.toUpperCase()}${words.slice(1)}` : chk.kind;
+      })();
+      const paramSummary = Object.entries(chk.params ?? {})
+        .map(([k, v]) => `${k}=${String(v)}`)
+        .join(", ");
       const spec: AxiomClusterSpec = base
         ? { key: `check:${chk.kind}`, clusterKind: "check_kind", ...base }
         : {
             key: `check:${chk.kind}`,
             clusterKind: "check_kind",
-            title: chk.kind.replace(/_/g, " "),
-            statement: `Enforce recurring check '${chk.kind}' across matching work.`,
+            title: formattedTitle,
+            statement: paramSummary
+              ? `Enforce ${formattedTitle.toLowerCase()} (${paramSummary}) across matching work.`
+              : `Enforce recurring check '${chk.kind}' across matching work.`,
             ontologyNodeId: traj.ontologyTags[0] ?? "layout.grouping",
             polarity: chk.kind.startsWith("no_") ? "dont" : "do"
           };

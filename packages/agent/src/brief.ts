@@ -11,6 +11,7 @@ import type { AxiomSkillContradiction, OwnerTasteAxiom } from "@palate/graph";
 import {
   TASTE_AXIS_DESCRIPTORS,
   computeAxisCertainty,
+  scoreDesignIRAgainstPosterior,
   type SynthesizedAxisSummary
 } from "@palate/solver";
 import { retrieveRelevantTrajectories, type RetrievedTrajectory } from "@palate/store";
@@ -74,7 +75,8 @@ function tokenize(input: string): Set<string> {
 
 function selectNearestReference(
   request: BriefRequest,
-  sources: readonly DesignIR[]
+  sources: readonly DesignIR[],
+  tastePosterior: PalateWorkspaceData["tastePosterior"]
 ): { reference: DesignIR | null; rationale: string } {
   const active = sources.filter((s) => s.source.standing === "taste");
   if (active.length === 0) {
@@ -136,6 +138,12 @@ function selectNearestReference(
       reasons.push(`lexical:${overlap}`);
     }
 
+    if (tastePosterior && tastePosterior.totalComparisons > 0) {
+      const affinity = scoreDesignIRAgainstPosterior(ir, tastePosterior);
+      score += affinity * 3.0;
+      reasons.push(`posterior:${affinity.toFixed(2)}`);
+    }
+
     if (score > bestScore || (score === bestScore && ir.id < best.id)) {
       bestScore = score;
       best = ir;
@@ -186,7 +194,11 @@ export function compileDesignBrief(
   request: BriefRequest,
   workspace: PalateWorkspaceData
 ): CompiledDesignBrief {
-  const { reference, rationale } = selectNearestReference(request, workspace.sources);
+  const { reference, rationale } = selectNearestReference(
+    request,
+    workspace.sources,
+    workspace.tastePosterior
+  );
   const originLayers = new Map<string, OriginLayer>();
   for (const [id, prov] of workspace.trajectoryOrigins.entries()) {
     originLayers.set(id, prov.originLayer);

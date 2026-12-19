@@ -343,6 +343,7 @@ interface CssRepairContext {
   colorRepairs: ReadonlyMap<string, { bgHex: string; repairedHex: string; achievedLc: number }>;
   referencedColorVars: ReadonlySet<string>;
   targetRowHeight: number;
+  minHitTargetPx: number;
   isDarkBg: boolean;
   minApcaLc: number;
   pageBgHex: string;
@@ -506,8 +507,8 @@ function repairCssStylesheetAst(
           const pxMatch = /^(\d+(?:\.\d+)?)px$/i.exec(decl.value.trim());
           if (pxMatch) {
             const px = parseFloat(pxMatch[1]!);
-            if (px > 0 && px < 24) {
-              // If row_same_size is also active on a height declaration, let row_same_size pick targetRowHeight >= 24
+            if (px > 0 && px < ctx.minHitTargetPx) {
+              // If row_same_size is also active on a height declaration, let row_same_size pick targetRowHeight >= minHitTargetPx
               if (
                 decl.prop === "height" &&
                 ctx.failingKinds.has("row_same_size") &&
@@ -518,7 +519,11 @@ function repairCssStylesheetAst(
               edits.push({
                 start: decl.valueStart,
                 end: decl.valueEnd,
-                replacement: formatDeclReplacement(decl.prop, "24px", decl.important)
+                replacement: formatDeclReplacement(
+                  decl.prop,
+                  `${ctx.minHitTargetPx}px`,
+                  decl.important
+                )
               });
               hitTargetFixed = true;
             }
@@ -530,8 +535,8 @@ function repairCssStylesheetAst(
         const indent = detectRuleIndent(cssSource, rule);
         const isMultiline = cssSource.slice(rule.blockStart, rule.blockEnd).includes("\n");
         const insertion = isMultiline
-          ? `${indent}min-height: 24px;\n${indent}min-width: 24px;\n`
-          : " min-height: 24px; min-width: 24px; ";
+          ? `${indent}min-height: ${ctx.minHitTargetPx}px;\n${indent}min-width: ${ctx.minHitTargetPx}px;\n`
+          : ` min-height: ${ctx.minHitTargetPx}px; min-width: ${ctx.minHitTargetPx}px; `;
         edits.push({ start: insertAt, end: insertAt, replacement: insertion });
         hitTargetFixed = true;
       }
@@ -615,7 +620,7 @@ function repairCssStylesheetAst(
     repairs.push({
       checkKind: "min_hit_target",
       filePath: ctx.filePath,
-      summary: "Raised interactive hit target dimensions to >= 24x24 px."
+      summary: `Raised interactive hit target dimensions to >= ${ctx.minHitTargetPx}x${ctx.minHitTargetPx} px.`
     });
   }
   if (rowHeightFixed) {
@@ -746,8 +751,8 @@ function repairMarkupTailwindAst(
               spanChanged = true;
             }
           }
-          if (wantHit && dim.px > 0 && dim.px < 24) {
-            const raised = formatTailwindDimensionUtility("", dim.propPrefix, 24);
+          if (wantHit && dim.px > 0 && dim.px < ctx.minHitTargetPx) {
+            const raised = formatTailwindDimensionUtility("", dim.propPrefix, ctx.minHitTargetPx);
             if (raised !== current) {
               current = raised;
               hitTargetFixCount++;
@@ -797,7 +802,7 @@ function repairMarkupTailwindAst(
     repairs.push({
       checkKind: "min_hit_target",
       filePath: ctx.filePath,
-      summary: `Upgraded ${hitTargetFixCount} tiny Tailwind interactive target utility class(es) to >= 24px.`
+      summary: `Upgraded ${hitTargetFixCount} tiny Tailwind interactive target utility class(es) to >= ${ctx.minHitTargetPx}px.`
     });
   }
   if (rowHeightFixCount > 0) {
@@ -938,8 +943,14 @@ export function synthesizeDeterministicPatches(
     }
   }
 
+  const hitCheck = failing.find((c) => c.kind === "min_hit_target");
+  const minHitTargetPx = Math.max(24, Number(hitCheck?.measured?.minRequiredPx ?? 24));
+
   const rowCheck = failing.find((c) => c.kind === "row_same_size");
-  const targetRowHeight = rowCheck ? resolveUniformButtonHeight(obs, rowCheck.failingBoxKeys) : 34;
+  const targetRowHeight = Math.max(
+    minHitTargetPx,
+    rowCheck ? resolveUniformButtonHeight(obs, rowCheck.failingBoxKeys) : 34
+  );
 
   // Parse all stylesheets + embedded <style> blocks upfront to trace transitive var(--*) chains across files
   const allStylesheets: CssStylesheet[] = [];
@@ -972,6 +983,7 @@ export function synthesizeDeterministicPatches(
       colorRepairs,
       referencedColorVars,
       targetRowHeight,
+      minHitTargetPx,
       isDarkBg,
       minApcaLc,
       pageBgHex: pageBg
@@ -1026,14 +1038,14 @@ export function synthesizeDeterministicPatches(
       const next = injectCssSnippet(
         file.path,
         content,
-        'button, a[href], [role="button"] { min-width: 24px; min-height: 24px; }'
+        `button, a[href], [role="button"] { min-width: ${minHitTargetPx}px; min-height: ${minHitTargetPx}px; }`
       );
       if (next !== content) {
         content = next;
         fileRepairs.push({
           checkKind: "min_hit_target",
           filePath: file.path,
-          summary: "Raised interactive hit target dimensions to >= 24x24 px."
+          summary: `Raised interactive hit target dimensions to >= ${minHitTargetPx}x${minHitTargetPx} px.`
         });
       }
     }
