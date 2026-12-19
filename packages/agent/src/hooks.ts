@@ -191,11 +191,12 @@ export async function discoverLocalDevServer(options?: {
   probePorts?: readonly number[];
   probeTimeoutMs?: number;
 }): Promise<string | null> {
-  const timeoutMs = Math.max(40, Math.min(800, options?.probeTimeoutMs ?? 180));
   const explicit = options?.explicitUrl ?? process.env.PALATE_DEV_URL;
   if (explicit) {
-    return probeUrlReachable(explicit, timeoutMs);
+    const explicitTimeoutMs = Math.max(100, Math.min(2000, options?.probeTimeoutMs ?? 600));
+    return probeUrlReachable(explicit, explicitTimeoutMs);
   }
+  const timeoutMs = Math.max(40, Math.min(800, options?.probeTimeoutMs ?? 180));
 
   const ports = options?.probePorts ?? DEFAULT_DEV_PORTS;
   const candidates: string[] = [];
@@ -237,6 +238,8 @@ function listSnapshotFiles(snapDir: string): string[] {
     .sort();
 }
 
+let snapshotSeq = 0;
+
 function writeRollingSnapshot(
   storeDir: string,
   entry: PendingSnapshotEntry,
@@ -245,8 +248,9 @@ function writeRollingSnapshot(
   const snapDir = snapshotsDirFor(storeDir);
   mkdirSync(snapDir, { recursive: true });
   const stamp = entry.capturedAt.replace(/[:.]/g, "-");
+  const seq = String(++snapshotSeq).padStart(4, "0");
   const shortId = entry.id.slice(-8);
-  const filePath = join(snapDir, `snap-${stamp}-${shortId}.json`);
+  const filePath = join(snapDir, `snap-${stamp}-${seq}-${shortId}.json`);
   writeFileSync(filePath, `${JSON.stringify(entry)}\n`, "utf8");
 
   const files = listSnapshotFiles(snapDir);

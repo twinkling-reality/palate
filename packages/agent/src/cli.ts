@@ -4,9 +4,10 @@ import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { MediumKindSchema, exportToDTCG, type DesignIR } from "@palate/ir";
 import { PalateStore, exportDpoPairsJsonl } from "@palate/store";
-import { composeIR } from "@palate/solver";
+import { DEFAULT_MEDIUM_REGISTRY, composeIR, evaluateRenderCheck } from "@palate/solver";
 import {
   dissectLiveUrl,
+  dissectLocalFile,
   dissectRepo,
   sanitizeIRForPublicExport,
   scanSessionDirectory,
@@ -74,6 +75,7 @@ const HELP_TEXT = [
   "  palate review --url <http://...> [--brief <text>] [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
   "  palate dissect repo <dir> [--name <name>] [--save]",
+  "  palate dissect file <path> [--medium prose_doc|timeline_cut|audio_mix]",
   "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
@@ -331,10 +333,39 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       }
       return { exitCode: 0, stdout: `${JSON.stringify(ir, null, 2)}\n`, stderr: "" };
     }
+    if (sub === "file" && target) {
+      const mediumFlag = getFlag(argv, "--medium");
+      const explicitMedium =
+        mediumFlag === "prose_doc" || mediumFlag === "timeline_cut" || mediumFlag === "audio_mix"
+          ? mediumFlag
+          : undefined;
+      const res = await dissectLocalFile(target, {
+        medium: explicitMedium,
+        surface: getFlag(argv, "--surface")
+      });
+      const checkResults = DEFAULT_MEDIUM_REGISTRY.listCheckKinds(res.medium).map((kind) =>
+        evaluateRenderCheck({ kind, params: {} }, res.observation)
+      );
+      return {
+        exitCode: 0,
+        stdout: `${JSON.stringify(
+          {
+            medium: res.medium,
+            observation: res.observation,
+            payload: res.payload,
+            checkResults,
+            passed: checkResults.every((c) => c.pass)
+          },
+          null,
+          2
+        )}\n`,
+        stderr: ""
+      };
+    }
     return {
       exitCode: 1,
       stdout: "",
-      stderr: "Usage: palate dissect url <https://...> | palate dissect repo <dir>\n"
+      stderr: "Usage: palate dissect url <https://...> | palate dissect repo <dir> | palate dissect file <path>\n"
     };
   }
 

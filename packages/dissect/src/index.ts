@@ -6,3 +6,7 @@ export * from "./repo.js";
 export * from "./skill.js";
 export * from "./session.js";
 export * from "./watcher.js";
+export * from "./prose.js";
+export * from "./timeline.js";
+export * from "./audio.js";
+export * from "./fileDissect.js";

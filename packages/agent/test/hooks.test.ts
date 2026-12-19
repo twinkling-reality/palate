@@ -128,14 +128,30 @@ describe("Track B: Invisible agent hooks and automatic visual flywheel", () => {
     const discovered = await discoverLocalDevServer({ explicitUrl: url, probeTimeoutMs: 500 });
     expect(discovered).toBe(url);
 
-    // Capture 4 snapshots with ring buffer cap of 2 to verify auto-pruning
-    for (let i = 0; i < 3; i++) {
+    // Capture 1 live Chrome snapshot + 2 rapid snapshots with ring buffer cap of 2 to verify auto-pruning
+    const liveSnap = await handlePreEditHook(
+      { filePath: "src/Toolbar.tsx", surface: "header_toolbar" },
+      { storeDir, devUrl: url, maxSnapshots: 2 }
+    );
+    expect(liveSnap.ok).toBe(true);
+    expect(liveSnap.snapshotCaptured, liveSnap.reason).toBe(true);
+
+    // Seed 2 additional rapid snapshots reusing the captured DOM observation to test ring-buffer cap cleanly
+    const cachedObs = JSON.parse(
+      (await import("node:fs")).readFileSync(liveSnap.snapshotPath!, "utf8")
+    ).observation;
+    for (let i = 0; i < 2; i++) {
       const snapRes = await handlePreEditHook(
         { filePath: "src/Toolbar.tsx", surface: "header_toolbar" },
-        { storeDir, devUrl: url, maxSnapshots: 2 }
+        {
+          storeDir,
+          devUrl: url,
+          maxSnapshots: 2,
+          captureObservationFn: async () => cachedObs
+        }
       );
       expect(snapRes.ok).toBe(true);
-      expect(snapRes.snapshotCaptured).toBe(true);
+      expect(snapRes.snapshotCaptured, snapRes.reason).toBe(true);
     }
 
     const snapDir = join(storeDir, "pending-snapshots");

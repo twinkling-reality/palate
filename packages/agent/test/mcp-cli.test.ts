@@ -25,6 +25,7 @@ describe("@palate/agent MCP server and CLI", () => {
         "palate_verify_render",
         "palate_record_trajectory",
         "palate_dissect_url",
+        "palate_dissect_file",
         "palate_compose",
         "palate_list_graph"
       ]);

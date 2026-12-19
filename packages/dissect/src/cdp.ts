@@ -454,7 +454,11 @@ export interface CaptureOptions {
   probeInteractiveStates?: boolean;
 }
 
-async function waitForDevToolsPort(profileDir: string, tries = 80): Promise<number> {
+async function waitForDevToolsPort(
+  profileDir: string,
+  proc: ReturnType<typeof spawn>,
+  tries = 90
+): Promise<number> {
   const portFile = join(profileDir, "DevToolsActivePort");
   for (let i = 0; i < tries; i++) {
     if (existsSync(portFile)) {
@@ -462,12 +466,16 @@ async function waitForDevToolsPort(profileDir: string, tries = 80): Promise<numb
       const parsed = Number(firstLine);
       if (Number.isInteger(parsed) && parsed > 0) return parsed;
     }
+    if (proc.exitCode !== null) {
+      throw new Error(`Headless Chrome exited early with code ${proc.exitCode}`);
+    }
     await sleep(75);
   }
   throw new Error(`Timed out waiting for Chrome DevToolsActivePort in ${profileDir}`);
 }
 
-async function runChromeProbe(
+async function runChromeProbeOnce(
+  chrome: string,
   target: { url?: string; html?: string },
   options: CaptureOptions = {}
 ): Promise<{
@@ -476,13 +484,6 @@ async function runChromeProbe(
   mobileSnapshot?: MobileViewportSnapshot;
   frameHash?: string;
 }> {
-  const chrome = findChromeBinary();
-  if (!chrome) {
-    throw new Error(
-      "Chrome/Chromium binary not found. Set PALATE_CHROME or install Google Chrome to run live browser probes."
-    );
-  }
-
   const profileDir = mkdtempSync(join(tmpdir(), "palate-cdp-"));
   const width = options.width ?? 1440;
   const height = options.height ?? 900;
@@ -501,6 +502,9 @@ async function runChromeProbe(
       "--disable-extensions",
       "--disable-background-networking",
       "--disable-sync",
+      "--disable-gpu",
+      "--use-mock-keychain",
+      "--password-store=basic",
       "--hide-scrollbars",
       "--force-device-scale-factor=1",
       "about:blank"
@@ -510,7 +514,7 @@ async function runChromeProbe(
 
   let session: CdpSession | null = null;
   try {
-    const port = await waitForDevToolsPort(profileDir);
+    const port = await waitForDevToolsPort(profileDir, proc);
     await fetchJson(`http://127.0.0.1:${port}/json/version`);
     const targets = await fetchJson<Array<{ type: string; webSocketDebuggerUrl: string }>>(
       `http://127.0.0.1:${port}/json/list`
@@ -718,7 +722,43 @@ async function runChromeProbe(
     }
     proc.kill("SIGKILL");
     await sleep(120);
-    rmSync(profileDir, { recursive: true, force: true });
+    try {
+      rmSync(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+    } catch {
+      // Ignore macOS Chrome helper flush race when cleaning temp profile dir
+    }
+  }
+}
+
+async function runChromeProbe(
+  target: { url?: string; html?: string },
+  options: CaptureOptions = {}
+): Promise<{
+  probe: RawProbeResult;
+  interactiveStates: InteractiveStateProbe[];
+  mobileSnapshot?: MobileViewportSnapshot;
+  frameHash?: string;
+}> {
+  const chrome = findChromeBinary();
+  if (!chrome) {
+    throw new Error(
+      "Chrome/Chromium binary not found. Set PALATE_CHROME or install Google Chrome to run live browser probes."
+    );
+  }
+
+  try {
+    return await runChromeProbeOnce(chrome, target, options);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (
+      msg.includes("DevToolsActivePort") ||
+      msg.includes("exited early") ||
+      msg.includes("WebSocket failed")
+    ) {
+      await sleep(150);
+      return runChromeProbeOnce(chrome, target, options);
+    }
+    throw err;
   }
 }
 

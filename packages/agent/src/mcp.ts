@@ -20,11 +20,13 @@ import {
   DEFAULT_MEDIUM_REGISTRY,
   composeIR,
   computeCrossMediumDiff,
+  evaluateRenderCheck,
   synthesizeAndGateCheck
 } from "@palate/solver";
 import {
   captureRenderedObservation,
   dissectLiveUrl,
+  dissectLocalFile,
   redactText,
   sanitizeIRForPublicExport
 } from "@palate/dissect";
@@ -391,6 +393,52 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
     }
   );
   registeredTools.push("palate_dissect_url");
+
+  server.tool(
+    "palate_dissect_file",
+    "Extract a cross-medium RenderedObservation from a local prose (.md, .txt, .diff), timeline (.fcpxml, .edl), or audio (.wav, .mp3, .flac) file and evaluate medium checks offline.",
+    {
+      filePath: z.string().min(1),
+      medium: z.enum(["prose_doc", "timeline_cut", "audio_mix"]).optional(),
+      surface: z.string().optional()
+    },
+    async (args) => {
+      try {
+        const res = await dissectLocalFile(args.filePath, {
+          medium: args.medium,
+          surface: args.surface
+        });
+        const checkKinds = DEFAULT_MEDIUM_REGISTRY.listCheckKinds(res.medium);
+        const checkResults = checkKinds.map((kind) =>
+          evaluateRenderCheck({ kind, params: {} }, res.observation)
+        );
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(
+                {
+                  medium: res.medium,
+                  observation: res.observation,
+                  payload: res.payload,
+                  checkResults,
+                  passed: checkResults.every((c) => c.pass)
+                },
+                null,
+                2
+              )
+            }
+          ]
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }]
+        };
+      }
+    }
+  );
+  registeredTools.push("palate_dissect_file");
 
   server.tool(
     "palate_compose",
