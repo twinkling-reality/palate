@@ -147,7 +147,8 @@ function inspectAgentsReadOnly(homeDir: string, repoRoot: string): DoctorAgentSt
       let hooksWired = false;
       const settingsDoc = readJsonSafe(settingsPath);
       if (settingsDoc?.hooks) {
-        hooksWired = JSON.stringify(settingsDoc.hooks).includes("hook");
+        const serializedHooks = JSON.stringify(settingsDoc.hooks).toLowerCase();
+        hooksWired = serializedHooks.includes("palate") && serializedHooks.includes("hook");
       }
       const wired = mcpWired || hooksWired;
       results.push({

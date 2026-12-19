@@ -1,6 +1,6 @@
 {
   "name": "palate",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.11.0",
@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
     "check:bundle": "tsx scripts/check-bundle-size.ts",
+    "verify:standalone": "tsx scripts/verify-standalone.ts",
     "hygiene": "tsx scripts/hygiene-check.ts",
     "dev:visualizer": "pnpm --filter @palate/visualizer dev"
   },

@@ -175,5 +175,23 @@ describe("Track 1: palate doctor diagnostics and ledger integrity verification",
     expect(parsed.workspaceStore.integrity.brokenAtIndex).toBe(0);
     expect(parsed.remediations.some((r) => r.toLowerCase().includes("hash chain"))).toBe(true);
     expect(cliRes.stdout.includes("\u2014")).toBe(false);
+
+    // Non-Palate hooks in Claude settings.json must not falsely report claude_code as wired
+    mkdirSync(join(homeDir, ".claude"), { recursive: true });
+    writeFileSync(
+      join(homeDir, ".claude", "settings.json"),
+      JSON.stringify({ hooks: { PreToolUse: [{ command: "echo other-hook" }] } }),
+      "utf8"
+    );
+    const nonPalateReport = await runPalateDoctor({
+      repoRoot,
+      storeDir: workspaceStoreDir,
+      globalStoreDir,
+      homeDir,
+      skipLocalProbe: true
+    });
+    const claudeUnwired = nonPalateReport.agents.find((a) => a.agent === "claude_code")!;
+    expect(claudeUnwired.detected).toBe(true);
+    expect(claudeUnwired.wired).toBe(false);
   });
 });

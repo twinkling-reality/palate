@@ -33,7 +33,7 @@ describe("@palate/agent MCP server and CLI", () => {
       ]);
 
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-      const client = new Client({ name: "palate-test-client", version: "0.3.0" });
+      const client = new Client({ name: "palate-test-client", version: "0.4.0" });
 
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
@@ -188,7 +188,7 @@ describe("@palate/agent MCP server and CLI", () => {
         storeDir: tempStoreDir
       });
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-      const client = new Client({ name: "palate-cross-client", version: "0.3.0" });
+      const client = new Client({ name: "palate-cross-client", version: "0.4.0" });
       await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
       const briefRes = await client.callTool({

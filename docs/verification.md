@@ -29,13 +29,14 @@ Palate verifies and deterministically repairs outputs before they reach the huma
 `synthesizeDeterministicPatches` (`packages/solver/src/repair.ts`) and `runPalateFix` (`packages/agent/src/fix.ts`) move verification from reporting violations to provably fixing Tier 0 defects at `$0`:
 
 - **Supported deterministic repairs**:
-  - `apca_contrast`: hue-preserving OKLCH lightness binary search via `solveIR`.
-  - `min_hit_target`: raises interactive targets to `>= 24x24` px.
-  - `row_same_size`: equalizes sibling toolbar control heights.
+  - `apca_contrast`: hue-preserving OKLCH lightness binary search via `solveIR` across direct CSS `color:` declarations, foreground CSS custom properties (`--ink`, `--text`, `--muted`, `--fg`, or any variable referenced in `color: var(--*)`), and low-contrast Tailwind text utilities (`text-gray-300`, `text-slate-400`, `text-neutral-300`, `text-zinc-400`, and dark-polarity equivalents) inside `.tsx`/`.jsx`/`.html`/`.vue`/`.svelte`.
+  - `min_hit_target`: raises interactive targets to `>= 24x24` px across CSS rules and Tailwind size utilities (`h-4`, `h-5`, `size-4`, `w-4`).
+  - `row_same_size`: equalizes sibling toolbar control heights across CSS and Tailwind height utilities.
+  - `motion_zero_layout_shift` and `hover_wash_only`: rewrites `:hover` and `:focus-visible` rules mutating `border-width`, `padding`, `margin`, `height`, or `box-shadow` into layout-stable `background-color` wash and `outline` rules, and rewrites Tailwind `hover:border-*` / `hover:p-*` shifts safely.
   - `no_em_dash`, `no_middle_dots`, `no_banned_filler`: deterministic copy cleanup.
   - `typographic_measure_bounds`: constrains wide body copy to `max-width: 68ch` and readable line-height.
   - `reduced_motion_declared`: injects `@media (prefers-reduced-motion: reduce)` fallback rules.
-- **Safe default loop**: `palate fix` and `palate_fix_render` default to `--dry-run` (`apply: false`), outputting exact unified diffs without mutating disk files. Passing `--apply` creates atomic backups before patching and re-verifies in live Chromium for up to 2 iterations; passing `--record` appends the verified `(before_rejected, after_kept)` trajectory to `.palate/store/palate.db`.
+- **Safe default loop**: `palate fix` and `palate_fix_render` default to `--dry-run` (`apply: false`), outputting exact unified diffs without mutating disk files. Passing `--apply` creates atomic backups before patching and re-verifies in live Chromium for up to 2 iterations; passing `--record` appends the verified `(before_rejected, after_kept)` trajectory to `.palate/store/palate.db`. Exposed as CLI `palate fix` and MCP tool `palate_fix_render`.
 
 ## Tier 3: Acceptance-Gated Trajectory Checks
 
@@ -68,4 +69,13 @@ Every model call records tokens, latency, and estimated USD cost in SQLite `mode
 - `Hybrid (v0.3)` (BM25 + ontology/facets + recency + check health)
 - `Full Foundation (Hybrid + Perceptual Vector + Regime Anti-Bleed)`
 
-Measured metrics reported directly from deterministic execution: `Hit@5`, `MRR`, **Cross-Regime Anti-Bleed Rate**, **Check TPR (Rejected)**, **Check FPR (Kept)**, and **Tier 0 Self-Repair Recovery Rate**.
+Measured metrics reported directly from deterministic execution: `Hit@5`, `MRR`, **Cross-Regime Anti-Bleed Rate**, **Check TPR (Rejected)**, **Check FPR (Kept)**, and **Tier 0 Self-Repair Recovery Rate** (10 cases including `motion_zero_layout_shift` and CSS custom property `apca_contrast`).
+
+## Continuous Integration & Release Verification Gates (`.github/workflows/ci.yml`)
+
+Every push to `main` and every pull request runs automated regression gates on Ubuntu with Node 22, pnpm, and Chromium:
+
+- `pnpm typecheck`, `pnpm build`, `pnpm test`, and `pnpm hygiene`.
+- **Bundle Size Guard (`pnpm check:bundle` / `scripts/check-bundle-size.ts`)**: Fails fast if any JS or CSS asset in `packages/visualizer/dist/assets` exceeds `500 kB`.
+- **Automated `TasteBench` Regression Gates (`palate eval --bench --markdown --assert-gates`)**: Exits non-zero if `leakageViolations > 0`, `full_foundation.crossRegimeAntiBleedRate < 0.95`, `full_foundation.meanReciprocalRank <= lexical_only.meanReciprocalRank`, `checks.fprKept >= 0.01`, or `selfRepair.recoveryRate < 0.95`.
+- **Out-of-Repo Standalone CLI Smoke Verification (`pnpm verify:standalone` / `packages/agent/test/standalone-cli.test.ts`)**: Spawns built `packages/agent/dist/cli.js` directly from an isolated temp directory outside the repository to verify `palate --help`, `init --global`, `init --skip-agents`, `record --global`, `doctor --json`, `export-rules`, `bundle export`, and `bookmarklet`.
