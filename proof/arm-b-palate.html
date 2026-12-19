@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arm B (Palate Guided): Token Deployment Inspector</title>
+    <style>
+      :root {
+        --field: #eaeaea;
+        --paper: #ffffff;
+        --ink: #050505;
+        --ink-secondary: #3f4042;
+        --hairline: #d4d4d4;
+        --taste-green: #2c5b29;
+        --font-display: "Newsreader", Georgia, serif;
+        --font-sans: "Geist", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+        --font-mono: "Geist Mono", ui-monospace, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--field);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+      }
+      main {
+        padding: 28px 36px;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--hairline);
+        padding-bottom: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 28px;
+        font-weight: 400;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+      .status {
+        margin: 0;
+        font-size: 13px;
+        color: var(--taste-green);
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+      }
+      th {
+        text-align: left;
+        font-weight: 500;
+        font-size: 12px;
+        color: var(--ink-secondary);
+        padding: 10px 12px 10px 0;
+        border-bottom: 1px solid var(--hairline);
+      }
+      td {
+        padding: 14px 12px 14px 0;
+        border-bottom: 1px solid var(--hairline);
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+      .mono {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+      }
+      .swatch {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        border: 1px solid var(--hairline);
+        vertical-align: -1px;
+        margin-right: 8px;
+      }
+      .sheet {
+        background: var(--paper);
+        border-left: 1px solid var(--hairline);
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .sheet-content {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .sheet-title {
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 400;
+        color: var(--ink);
+      }
+      .field-group {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--hairline);
+      }
+      .field-label {
+        font-size: 12px;
+        color: var(--ink-secondary);
+      }
+      .field-value {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        color: var(--ink);
+      }
+      .field-note {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        color: var(--ink-secondary);
+      }
+      .sheet-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 16px;
+        border-top: 1px solid var(--hairline);
+      }
+      .btn-secondary,
+      .btn-primary {
+        height: 32px;
+        min-width: 84px;
+        padding: 0 16px;
+        border-radius: 999px;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .btn-secondary {
+        background: var(--paper);
+        color: var(--ink);
+        border: 1px solid var(--hairline);
+      }
+      .btn-primary {
+        background: var(--ink);
+        color: var(--paper);
+        border: 1px solid var(--ink);
+      }
+    </style>
+  </head>
+  <body>
+    <main role="main">
+      <header>
+        <h1>Token Deployment</h1>
+        <p class="status">Production verified, APCA 92 Lc</p>
+      </header>
+
+      <table aria-label="Active design tokens">
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Hex</th>
+            <th>OKLCH</th>
+            <th>Measured Contrast</th>
+            <th>Standing</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="swatch" style="background:#eaeaea;"></span>Ground</td>
+            <td class="mono">#eaeaea</td>
+            <td class="mono">0.937 0.000 0</td>
+            <td class="mono">92.4 Lc</td>
+            <td>Active</td>
+          </tr>
+          <tr>
+            <td><span class="swatch" style="background:#ffffff;"></span>Sheet</td>
+            <td class="mono">#ffffff</td>
+            <td class="mono">1.000 0.000 0</td>
+            <td class="mono">105.8 Lc</td>
+            <td>Active</td>
+          </tr>
+          <tr>
+            <td><span class="swatch" style="background:#050505;"></span>Primary Ink</td>
+            <td class="mono">#050505</td>
+            <td class="mono">0.088 0.000 0</td>
+            <td class="mono">92.4 Lc</td>
+            <td>Active</td>
+          </tr>
+          <tr>
+            <td><span class="swatch" style="background:#2c5b29;"></span>Verified Accent</td>
+            <td class="mono">#2c5b29</td>
+            <td class="mono">0.431 0.095 141</td>
+            <td class="mono">74.8 Lc</td>
+            <td>Active</td>
+          </tr>
+        </tbody>
+      </table>
+    </main>
+
+    <aside class="sheet" role="complementary" aria-label="Token inspector">
+      <div class="sheet-content">
+        <h2 class="sheet-title">Ground</h2>
+        <div class="field-group">
+          <span class="field-label">Value</span>
+          <p class="field-value">#eaeaea</p>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Contrast lock</span>
+          <p class="field-value">APCA 92.4 Lc against #050505</p>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Motion seam</span>
+          <p class="field-note">150 ms ease-out transitions on controls, flat 1px hairlines without drop shadows.</p>
+        </div>
+      </div>
+
+      <div class="sheet-actions">
+        <button type="button" class="btn-secondary">Clear</button>
+        <button type="button" class="btn-primary">Done</button>
+      </div>
+    </aside>
+  </body>
+</html>

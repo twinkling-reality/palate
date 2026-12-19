@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arm A (Unguided Baseline): Token Deployment Inspector</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0f111a;
+        color: #f4f6fb;
+        font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+        display: flex;
+      }
+      .workspace {
+        flex: 1;
+        padding: 28px 32px;
+      }
+      .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 20px;
+      }
+      .tabs {
+        display: inline-flex;
+        gap: 8px;
+        background: #181c2b;
+        padding: 4px;
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      }
+      .tab {
+        height: 30px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: #7c849c;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .tab[aria-selected="true"] {
+        background: #6366f1;
+        color: #ffffff;
+      }
+      .toolbar-actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .btn-tiny {
+        width: 20px;
+        height: 18px;
+        border: 1px solid #2b3148;
+        border-radius: 4px;
+        background: #1c2030;
+        color: #c2c8da;
+        font-size: 10px;
+        cursor: pointer;
+      }
+      .btn-tall {
+        height: 42px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #6366f1, #a855f7);
+        color: #ffffff;
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 10px 24px rgba(99, 102, 241, 0.35);
+        cursor: pointer;
+      }
+      .eyebrow {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: #555c72;
+        margin: 0 0 6px 0;
+      }
+      h1 {
+        margin: 0 0 6px 0;
+        font-size: 24px;
+      }
+      .meta-strip {
+        margin: 0 0 22px 0;
+        font-size: 13px;
+        color: #525970;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+      .card {
+        background: #141724;
+        border: 1px solid #23283d;
+        border-left: 4px solid #6366f1;
+        border-radius: 14px;
+        padding: 16px;
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+      }
+      .subcard {
+        margin-top: 10px;
+        padding: 10px 12px;
+        background: #1a1f30;
+        border: 1px solid #2a314a;
+        border-radius: 10px;
+      }
+      .muted {
+        color: #4b5268;
+        font-size: 12px;
+        margin: 4px 0 0 0;
+      }
+      .sheet {
+        width: 360px;
+        background: #141724;
+        border-left: 1px solid #252b42;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .sheet-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .close-btn {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        border: 1px solid #2c334d;
+        background: #1b2032;
+        color: #a4adc4;
+        cursor: pointer;
+      }
+      .sheet-footer {
+        display: flex;
+        justify-content: flex-start;
+      }
+      .btn-apply {
+        height: 36px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 8px;
+        background: #6366f1;
+        color: #ffffff;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="workspace">
+      <div class="top-bar">
+        <div class="tabs" role="tablist" aria-label="Workspace views">
+          <button class="tab" role="tab" aria-selected="true">Overview</button>
+          <button class="tab" role="tab" aria-selected="false">Settings</button>
+          <button class="tab" role="tab" aria-selected="false">Logs</button>
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn-tiny" aria-label="Refresh">?</button>
+          <button class="btn-tall">Deploy Changes</button>
+        </div>
+      </div>
+
+      <p class="eyebrow">14 items</p>
+      <h1>Token Deployment Console</h1>
+      <p class="meta-strip">14 tokens &#183; Production &#183; Active</p>
+
+      <div class="grid">
+        <section class="card">
+          <strong>Surface Ground</strong>
+          <div class="subcard">
+            <span>#0f111a</span>
+            <p class="muted">Updated 4 minutes ago on edge cluster</p>
+          </div>
+        </section>
+        <section class="card">
+          <strong>Primary Accent</strong>
+          <div class="subcard">
+            <span>#6366f1</span>
+            <p class="muted">Contrast check skipped for preview</p>
+          </div>
+        </section>
+        <section class="card">
+          <strong>Motion Curve</strong>
+          <div class="subcard">
+            <span>linear 300ms</span>
+            <p class="muted">Default transition across cards</p>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <aside class="sheet" role="complementary" aria-label="Inspector">
+      <div>
+        <div class="sheet-head">
+          <strong>Selected Token</strong>
+          <button class="close-btn" aria-label="Close">x</button>
+        </div>
+        <p class="muted">Review token values before publishing to production.</p>
+      </div>
+      <div class="sheet-footer">
+        <button class="btn-apply">Save</button>
+      </div>
+    </aside>
+  </body>
+</html>
