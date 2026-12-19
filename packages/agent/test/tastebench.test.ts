@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { classifyTrajectoryRegime, resolveTrajectoryMedium } from "@palate/ir";
 import { synthesizeOwnerTasteAxioms } from "@palate/graph";
 import {
+  evaluateTasteBenchGates,
   formatTasteBenchMarkdown,
   loadBenchmarkTrajectories,
   runTasteBenchAblation
@@ -97,12 +98,32 @@ describe("Track 6: 60+ trajectory longitudinal multi-regime TasteBench", () => {
     expect(md.includes("\u2014")).toBe(false);
   });
 
-  it("executes palate eval --bench --markdown via CLI cleanly", async () => {
-    const res = await runCli(["eval", "--bench", "--markdown"], { repoRoot: REPO_ROOT });
+  it("executes palate eval --bench --markdown --assert-gates via CLI cleanly and catches gate regressions", async () => {
+    const res = await runCli(["eval", "--bench", "--markdown", "--assert-gates"], {
+      repoRoot: REPO_ROOT
+    });
     expect(res.exitCode).toBe(0);
     expect(res.stdout).toContain("Lexical-only");
     expect(res.stdout).toContain("Hybrid (v0.3)");
     expect(res.stdout).toContain("Full Foundation");
     expect(res.stdout.includes("\u2014")).toBe(false);
+
+    // Verify gate evaluator catches every regression condition cleanly
+    const trajs = loadBenchmarkTrajectories(TASTEBENCH_PATH);
+    const baseline = await runTasteBenchAblation(trajs, { topK: 5 });
+    expect(evaluateTasteBenchGates(baseline).passed).toBe(true);
+
+    const regressed = structuredClone(baseline);
+    regressed.leakageViolations = 1;
+    regressed.checks.fprKept = 0.02;
+    regressed.selfRepair.recoveryRate = 0.8;
+    const fullArm = regressed.arms.find((a) => a.id === "full_foundation")!;
+    const lexArm = regressed.arms.find((a) => a.id === "lexical_only")!;
+    fullArm.crossRegimeAntiBleedRate = 0.88;
+    fullArm.meanReciprocalRank = lexArm.meanReciprocalRank;
+
+    const gateRes = evaluateTasteBenchGates(regressed);
+    expect(gateRes.passed).toBe(false);
+    expect(gateRes.failures).toHaveLength(5);
   });
 });

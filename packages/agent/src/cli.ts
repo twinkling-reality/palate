@@ -28,6 +28,7 @@ import { resolveTier3TeacherWorker, runSmartTasteReview } from "./router.js";
 import { prepareDistillationBundle } from "./distill.js";
 import { runDistillTrain, type DistillTrainBackend } from "./train.js";
 import {
+  evaluateTasteBenchGates,
   formatCausalReplayMarkdown,
   formatTasteBenchMarkdown,
   loadBenchmarkTrajectories,
@@ -114,7 +115,7 @@ const HELP_TEXT = [
   "  palate bundle export --out <file.json> [--regime <key>] [--include-posterior] [--json]",
   "  palate bundle import <file.json> [--global] [--dry-run] [--json]",
   "  palate watch [--dir <sessionDir>] [--once] [--interval <sec>] [--interval-ms <ms>] [--git-dir <repoDir>]",
-  "  palate eval [--bench] [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
+  "  palate eval [--bench] [--assert-gates] [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
   "  palate distill train --backend local-mlx|nebius-script --bundle-dir <dir> [--out-dir <dir>] [--dry-run] [--run]",
   "  palate bookmarklet [--port 4173] [--host localhost]",
@@ -876,10 +877,21 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       if (outPath) {
         writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
       }
-      if (hasFlag(argv, "--markdown")) {
-        return { exitCode: 0, stdout: `${formatTasteBenchMarkdown(report)}\n`, stderr: "" };
+      const stdout = hasFlag(argv, "--markdown")
+        ? `${formatTasteBenchMarkdown(report)}\n`
+        : `${JSON.stringify(report, null, 2)}\n`;
+
+      if (hasFlag(argv, "--assert-gates")) {
+        const gates = evaluateTasteBenchGates(report);
+        if (!gates.passed) {
+          return {
+            exitCode: 1,
+            stdout,
+            stderr: `TasteBench regression gate failure:\n${gates.failures.map((f) => `- ${f}`).join("\n")}\n`
+          };
+        }
       }
-      return { exitCode: 0, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr: "" };
+      return { exitCode: 0, stdout, stderr: "" };
     }
 
     const trajectories = inputPath ? loadBenchmarkTrajectories(inputPath) : ws.trajectories;

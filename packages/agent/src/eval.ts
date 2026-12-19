@@ -1109,3 +1109,52 @@ export function formatTasteBenchMarkdown(report: TasteBenchAblationReport): stri
 
   return lines.join("\n").replace(/\u2014/g, ", ");
 }
+
+export interface TasteBenchGateResult {
+  passed: boolean;
+  failures: string[];
+}
+
+/**
+ * Enforces automated TasteBench regression thresholds for CI (`--assert-gates`).
+ */
+export function evaluateTasteBenchGates(report: TasteBenchAblationReport): TasteBenchGateResult {
+  const failures: string[] = [];
+  const full = report.arms.find((a) => a.id === "full_foundation");
+  const lexical = report.arms.find((a) => a.id === "lexical_only");
+
+  if (report.leakageViolations > 0) {
+    failures.push(`Temporal leakage detected: leakageViolations=${report.leakageViolations} (must be 0).`);
+  }
+  if (!full) {
+    failures.push("Missing full_foundation ablation arm.");
+  } else {
+    if (full.crossRegimeAntiBleedRate < 0.95) {
+      failures.push(
+        `Cross-regime anti-bleed regressed: ${(full.crossRegimeAntiBleedRate * 100).toFixed(1)}% < 95.0%.`
+      );
+    }
+    if (!lexical) {
+      failures.push("Missing lexical_only ablation arm.");
+    } else if (full.meanReciprocalRank <= lexical.meanReciprocalRank) {
+      failures.push(
+        `Full Foundation MRR (${full.meanReciprocalRank.toFixed(4)}) did not exceed Lexical-only (${lexical.meanReciprocalRank.toFixed(4)}).`
+      );
+    }
+  }
+  if (report.checks.fprKept >= 0.01) {
+    failures.push(
+      `Check false positive rate on kept renders regressed: ${(report.checks.fprKept * 100).toFixed(2)}% >= 1.00%.`
+    );
+  }
+  if (report.selfRepair.recoveryRate < 0.95) {
+    failures.push(
+      `Tier 0 self-repair recovery rate regressed: ${(report.selfRepair.recoveryRate * 100).toFixed(1)}% < 95.0%.`
+    );
+  }
+
+  return {
+    passed: failures.length === 0,
+    failures
+  };
+}

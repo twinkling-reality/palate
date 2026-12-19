@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, Build, Tests, Hygiene, TasteBench
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Verify Chromium availability
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "PALATE_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          elif command -v chromium >/dev/null 2>&1; then
+            echo "PALATE_CHROME=$(command -v chromium)" >> "$GITHUB_ENV"
+          elif command -v chromium-browser >/dev/null 2>&1; then
+            echo "PALATE_CHROME=$(command -v chromium-browser)" >> "$GITHUB_ENV"
+          else
+            sudo apt-get update
+            sudo apt-get install -y chromium-browser
+            echo "PALATE_CHROME=$(command -v chromium-browser)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck workspace
+        run: pnpm typecheck
+
+      - name: Build workspace
+        run: pnpm build
+
+      - name: Check visualizer bundle sizes
+        run: pnpm check:bundle
+
+      - name: Run full test suite
+        run: pnpm test
+
+      - name: Run public repository hygiene checks
+        run: pnpm hygiene
+
+      - name: Run TasteBench regression gates
+        run: pnpm --filter @palate/agent exec tsx src/cli.ts eval --bench --markdown --assert-gates

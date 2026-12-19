@@ -9,6 +9,7 @@
     "test:watch": "vitest",
     "typecheck": "pnpm -r --if-present typecheck",
     "build": "pnpm -r --if-present build",
+    "check:bundle": "tsx scripts/check-bundle-size.ts",
     "hygiene": "tsx scripts/hygiene-check.ts",
     "dev:visualizer": "pnpm --filter @palate/visualizer dev"
   },
