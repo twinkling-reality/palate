@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   MediumKindSchema,
@@ -28,8 +29,10 @@ import { prepareDistillationBundle } from "./distill.js";
 import { runDistillTrain, type DistillTrainBackend } from "./train.js";
 import {
   formatCausalReplayMarkdown,
+  formatTasteBenchMarkdown,
   loadBenchmarkTrajectories,
-  runCausalReplayEval
+  runCausalReplayEval,
+  runTasteBenchAblation
 } from "./eval.js";
 import { verifyTarget } from "./verify.js";
 import { runPalateFix } from "./fix.js";
@@ -104,7 +107,7 @@ const HELP_TEXT = [
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
   "  palate watch [--dir <sessionDir>] [--once] [--interval <sec>] [--interval-ms <ms>] [--git-dir <repoDir>]",
-  "  palate eval [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
+  "  palate eval [--bench] [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
   "  palate distill train --backend local-mlx|nebius-script --bundle-dir <dir> [--out-dir <dir>] [--dry-run] [--run]",
   "  palate mcp"
@@ -690,11 +693,28 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
     const inputPath = getFlag(argv, "--input");
     const topKRaw = getFlag(argv, "--top-k");
     const topK = topKRaw ? Math.max(1, Number(topKRaw)) : 5;
+    const outPath = getFlag(argv, "--out");
+    const isBench = hasFlag(argv, "--bench");
+
+    if (isBench) {
+      const benchPath = inputPath ?? path.join(repoRoot, "fixtures/bench/tastebench.json");
+      const trajectories = loadBenchmarkTrajectories(benchPath);
+      const report = await runTasteBenchAblation(trajectories, {
+        topK: Number.isFinite(topK) ? topK : 5
+      });
+      if (outPath) {
+        writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+      }
+      if (hasFlag(argv, "--markdown")) {
+        return { exitCode: 0, stdout: `${formatTasteBenchMarkdown(report)}\n`, stderr: "" };
+      }
+      return { exitCode: 0, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr: "" };
+    }
+
     const trajectories = inputPath ? loadBenchmarkTrajectories(inputPath) : ws.trajectories;
     const report = await runCausalReplayEval(trajectories, {
       topK: Number.isFinite(topK) ? topK : 5
     });
-    const outPath = getFlag(argv, "--out");
     if (outPath) {
       writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
     }

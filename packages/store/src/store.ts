@@ -12,6 +12,8 @@ import {
   type PreferenceTrajectory
 } from "@palate/ir";
 
+export type RetrievalAblationMode = "lexical_only" | "hybrid_v03" | "full_foundation";
+
 export interface TrajectoryRetrievalQuery {
   query?: string;
   productType?: string;
@@ -23,6 +25,7 @@ export interface TrajectoryRetrievalQuery {
   occasion?: string;
   densityBand?: string;
   includeCrossRegime?: boolean;
+  retrievalMode?: RetrievalAblationMode;
   layer?: OntologyLayerId;
   topology?: string;
   register?: string;
@@ -283,6 +286,11 @@ export function retrieveBrief(
     targetRegime.polarity || targetRegime.productType || targetRegime.densityBand
   );
 
+  const retrievalMode: RetrievalAblationMode = query.retrievalMode ?? "full_foundation";
+  const enableRegimeAntiBleed = retrievalMode === "full_foundation";
+  const enablePerceptualVector = retrievalMode === "full_foundation";
+  const isLexicalOnly = retrievalMode === "lexical_only";
+
   const scored: RetrievedTrajectory[] = [];
   for (let idx = 0; idx < active.length; idx++) {
     const traj = active[idx]!;
@@ -293,10 +301,38 @@ export function retrieveBrief(
     const docLen = Math.max(1, docTokens.length);
     const docTextLower = extractTrajectoryDocumentText(traj).toLowerCase();
 
+    if (isLexicalOnly) {
+      if (uniqueQueryTerms.length > 0) {
+        const tfMap = new Map<string, number>();
+        for (const tok of docTokens) {
+          tfMap.set(tok, (tfMap.get(tok) ?? 0) + 1);
+        }
+        let bm25 = 0;
+        for (const term of uniqueQueryTerms) {
+          const tf = tfMap.get(term) ?? 0;
+          if (tf === 0) continue;
+          const termDf = df.get(term) ?? 0;
+          const idf = Math.log(1 + (docCount - termDf + 0.5) / (termDf + 0.5));
+          const denom = tf + k1 * (1 - b + b * (docLen / avgDocLen));
+          bm25 += idf * ((tf * (k1 + 1)) / denom);
+        }
+        if (bm25 > 0) {
+          score += bm25 * 1.15;
+          matchedSignals.push(`bm25:${bm25.toFixed(2)}`);
+        }
+      }
+      scored.push({
+        trajectory: traj,
+        score: Number(score.toFixed(4)),
+        matchedSignals
+      });
+      continue;
+    }
+
     // 0. Context-conditioned taste regime anti-bleed
     const candidateRegime = classifyTrajectoryRegime(traj);
     const isUniversal = isTrajectoryUniversalInvariant(traj);
-    if (hasExplicitRegimeTarget) {
+    if (enableRegimeAntiBleed && hasExplicitRegimeTarget) {
       const compat = compareTasteRegimes(targetRegime, candidateRegime, { isUniversal });
       if (isUniversal) {
         score += 1.1;
@@ -316,18 +352,20 @@ export function retrieveBrief(
     }
 
     // Layered precedence signal: workspace surface > workspace project > global > seed
-    const origin = query.originLayers?.get(traj.id) ?? traj.originLayer;
-    if (origin === "workspace") {
-      if (traj.scope.level === "surface") {
-        score += 0.9;
-        matchedSignals.push("layer:workspace_surface");
-      } else {
-        score += 0.55;
-        matchedSignals.push("layer:workspace_project");
+    if (enableRegimeAntiBleed) {
+      const origin = query.originLayers?.get(traj.id) ?? traj.originLayer;
+      if (origin === "workspace") {
+        if (traj.scope.level === "surface") {
+          score += 0.9;
+          matchedSignals.push("layer:workspace_surface");
+        } else {
+          score += 0.55;
+          matchedSignals.push("layer:workspace_project");
+        }
+      } else if (origin === "global") {
+        score += 0.3;
+        matchedSignals.push("layer:global_invariant");
       }
-    } else if (origin === "global") {
-      score += 0.3;
-      matchedSignals.push("layer:global_invariant");
     }
 
     // 1. Medium and structured context facets
@@ -461,7 +499,7 @@ export function retrieveBrief(
     }
 
     // 6. Structural PerceptualVector cosine similarity (5th retrieval signal)
-    if (query.perceptualVector && query.perceptualVector.length > 0) {
+    if (enablePerceptualVector && query.perceptualVector && query.perceptualVector.length > 0) {
       const beforeVec =
         traj.beforeRejected?.perceptualVector ??
         (traj.beforeRejected?.payload?.medium === "web_dom"
