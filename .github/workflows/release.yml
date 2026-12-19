@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run release gates and publish dry-run without uploading to npm"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: Verify Gates and Publish Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Verify Chromium availability
+        run: |
+          if command -v google-chrome >/dev/null 2>&1; then
+            echo "PALATE_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          elif command -v chromium >/dev/null 2>&1; then
+            echo "PALATE_CHROME=$(command -v chromium)" >> "$GITHUB_ENV"
+          elif command -v chromium-browser >/dev/null 2>&1; then
+            echo "PALATE_CHROME=$(command -v chromium-browser)" >> "$GITHUB_ENV"
+          else
+            sudo apt-get update
+            sudo apt-get install -y chromium-browser
+            echo "PALATE_CHROME=$(command -v chromium-browser)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify typecheck, build, bundle size, tests, hygiene, and TasteBench
+        run: |
+          pnpm typecheck
+          pnpm build
+          pnpm check:bundle
+          pnpm test
+          pnpm verify:standalone
+          pnpm verify:pack
+          pnpm hygiene
+          pnpm --filter @palate/agent exec tsx src/cli.ts eval --bench --markdown --assert-gates
+
+      - name: Publish packages (dry-run when workflow_dispatch dry_run or NPM_TOKEN unset)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          IS_DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run != false }}
+        run: |
+          if [ "${IS_DRY_RUN}" = "true" ] || [ -z "${NODE_AUTH_TOKEN}" ]; then
+            echo "Running pnpm publish --dry-run (dry-run requested or NPM_TOKEN not configured)."
+            pnpm -r --filter '!@palate/visualizer' publish --access public --no-git-checks --dry-run
+          else
+            pnpm -r --filter '!@palate/visualizer' publish --access public --no-git-checks --provenance
+          fi

@@ -12,6 +12,7 @@ import {
   evaluateAndGateAdapterPromotion,
   generateNebiusTrainScript,
   prepareDistillationBundle,
+  probeMlxEnvironment,
   runDistillTrain,
   type ModelWorker
 } from "../src/index.js";
@@ -519,7 +520,9 @@ describe("Track 5: Subjective-only hard-pair distillation and gated trainer", ()
     const parsedCli = JSON.parse(cliDry.stdout) as { dryRun: boolean; executed: boolean; command: string[] };
     expect(parsedCli.dryRun).toBe(true);
     expect(parsedCli.executed).toBe(false);
-    expect(parsedCli.command).toContain("mlx_lm.lora");
+    expect(
+      parsedCli.command.some((arg) => arg === "mlx_lm.lora" || arg === "mlx_lm")
+    ).toBe(true);
   });
 
   it("gates adapter promotion using both-orders palate eval accuracy AND zero cross-regime bleed regression", async () => {
@@ -677,5 +680,182 @@ describe("Track 5: Subjective-only hard-pair distillation and gated trainer", ()
     expect(tieGate.promoted).toBe(false);
     expect(tieGate.accuracyDelta).toBe(0);
     expect(tieGate.reasons.some((r) => /accuracy/i.test(r))).toBe(true);
+  });
+
+  it("dynamically probes modern vs legacy mlx_lm CLI flags and validates preflight before --run", async () => {
+    const bundleDir = makeTempDir("palate-mlx-probe-bundle-");
+    const emptyBundleDir = makeTempDir("palate-mlx-empty-bundle-");
+    const outDir = makeTempDir("palate-mlx-probe-out-");
+
+    const t1 = makeTraj({
+      id: "traj:probe-1",
+      recordedAt: "2026-12-01T10:00:00.000Z",
+      productType: "editorial_gallery",
+      polarity: "light",
+      densityBand: "airy",
+      beforeSummary: "Boxed card layout.",
+      afterSummary: "Open editorial sheet.",
+      ownerWords: "Keep editorial sheet open."
+    });
+    const t2 = makeTraj({
+      id: "traj:probe-2",
+      recordedAt: "2026-12-02T10:00:00.000Z",
+      productType: "pro_workbench",
+      polarity: "dark",
+      densityBand: "dense",
+      beforeSummary: "Loose dark inspector.",
+      afterSummary: "Compact hairline dark inspector.",
+      ownerWords: "Keep dark inspector compact."
+    });
+    await prepareDistillationBundle([t1, t2], { outDir: bundleDir, valRatio: 0.5 });
+
+    // 1. Modern mlx-lm >= 0.22 subcommand (`python3 -m mlx_lm lora --help`)
+    const modernProbe = await probeMlxEnvironment({
+      pythonBin: "python3",
+      execRunner: async (_bin, args) => {
+        if (args[1] === "mlx_lm" && args[2] === "lora" && args[3] === "--help") {
+          return {
+            stdout:
+              "usage: mlx_lm lora [-h] --model MODEL --train --data DATA --adapter-path ADAPTER_PATH --num-layers NUM_LAYERS --fine-tune-type {lora,dora,full}\n",
+            stderr: ""
+          };
+        }
+        if (args[1] === "mlx_lm" && args[2] === "--version") {
+          return { stdout: "mlx-lm 0.24.1\n", stderr: "" };
+        }
+        throw new Error("Unexpected command");
+      }
+    });
+    expect(modernProbe.available).toBe(true);
+    expect(modernProbe.cliStyle).toBe("subcommand");
+    expect(modernProbe.layersFlag).toBe("--num-layers");
+    expect(modernProbe.supportsFineTuneType).toBe(true);
+    expect(modernProbe.mlxVersion).toBe("0.24.1");
+    expect(modernProbe.remediation).toBeNull();
+
+    const modernArgs = buildMlxLoraArgs({
+      baseModel: "mlx-community/Qwen2.5-7B-Instruct-4bit",
+      dataDir: join(outDir, "data"),
+      adapterPath: join(outDir, "adapter"),
+      cliStyle: modernProbe.cliStyle,
+      layersFlag: modernProbe.layersFlag,
+      supportsFineTuneType: modernProbe.supportsFineTuneType
+    });
+    expect(modernArgs.slice(0, 3)).toEqual(["-m", "mlx_lm", "lora"]);
+    expect(modernArgs).toContain("--num-layers");
+    expect(modernArgs).toContain("--fine-tune-type");
+
+    // 2. Legacy mlx-lm <= 0.21 module (`python3 -m mlx_lm.lora --help`)
+    const legacyProbe = await probeMlxEnvironment({
+      pythonBin: "python3",
+      execRunner: async (_bin, args) => {
+        if (args[1] === "mlx_lm" && args[2] === "lora") {
+          throw new Error("No module named mlx_lm.__main__");
+        }
+        if (args[1] === "mlx_lm.lora" && args[2] === "--help") {
+          return {
+            stdout:
+              "usage: lora.py [-h] --model MODEL --train --data DATA --adapter-path ADAPTER_PATH --lora-layers LORA_LAYERS\n",
+            stderr: ""
+          };
+        }
+        throw new Error("No version flag");
+      }
+    });
+    expect(legacyProbe.available).toBe(true);
+    expect(legacyProbe.cliStyle).toBe("legacy_module");
+    expect(legacyProbe.layersFlag).toBe("--lora-layers");
+    expect(legacyProbe.supportsFineTuneType).toBe(false);
+
+    const legacyArgs = buildMlxLoraArgs({
+      baseModel: "mlx-community/Qwen2.5-7B-Instruct-4bit",
+      dataDir: join(outDir, "data"),
+      adapterPath: join(outDir, "adapter"),
+      cliStyle: legacyProbe.cliStyle,
+      layersFlag: legacyProbe.layersFlag,
+      supportsFineTuneType: legacyProbe.supportsFineTuneType
+    });
+    expect(legacyArgs.slice(0, 2)).toEqual(["-m", "mlx_lm.lora"]);
+    expect(legacyArgs).toContain("--lora-layers");
+    expect(legacyArgs).not.toContain("--fine-tune-type");
+
+    // 3. Missing mlx_lm returns clean unavailable probe without throwing
+    const missingProbe = await probeMlxEnvironment({
+      pythonBin: "python3",
+      execRunner: async () => {
+        throw new Error("ModuleNotFoundError: No module named 'mlx_lm'");
+      }
+    });
+    expect(missingProbe.available).toBe(false);
+    expect(missingProbe.remediation).toMatch(/pip install mlx-lm/i);
+
+    // 4. Dry-run adapts command to probed modern CLI and reports preflight warnings cleanly
+    const modernDry = await runDistillTrain({
+      backend: "local-mlx",
+      bundleDir,
+      outputDir: join(outDir, "modern-dry"),
+      dryRun: true,
+      mlxProbe: modernProbe
+    });
+    expect(modernDry.command.slice(0, 4)).toEqual(["python3", "-m", "mlx_lm", "lora"]);
+    expect(modernDry.mlxEnvironment?.cliStyle).toBe("subcommand");
+    expect(modernDry.preflightWarnings ?? []).toHaveLength(0);
+
+    const missingDry = await runDistillTrain({
+      backend: "local-mlx",
+      bundleDir,
+      outputDir: join(outDir, "missing-dry"),
+      dryRun: true,
+      mlxProbe: missingProbe
+    });
+    expect(missingDry.dryRun).toBe(true);
+    expect(missingDry.preflightWarnings?.some((w) => /mlx-lm/i.test(w))).toBe(true);
+
+    // 5. Execution mode (--run) fails fast on missing mlx_lm or 0 training pairs before touching disk
+    let runnerInvoked = 0;
+    await expect(
+      runDistillTrain({
+        backend: "local-mlx",
+        bundleDir,
+        outputDir: join(outDir, "should-not-exist-missing"),
+        dryRun: false,
+        mlxProbe: missingProbe,
+        execRunner: async () => {
+          runnerInvoked++;
+          return { stdout: "", stderr: "" };
+        }
+      })
+    ).rejects.toThrow(/pip install mlx-lm/i);
+    expect(runnerInvoked).toBe(0);
+    expect(existsSync(join(outDir, "should-not-exist-missing"))).toBe(false);
+
+    await expect(
+      runDistillTrain({
+        backend: "local-mlx",
+        bundleDir: emptyBundleDir,
+        outputDir: join(outDir, "should-not-exist-empty"),
+        dryRun: false,
+        mlxProbe: modernProbe,
+        execRunner: async () => {
+          runnerInvoked++;
+          return { stdout: "", stderr: "" };
+        }
+      })
+    ).rejects.toThrow(/0 training pairs/i);
+    expect(runnerInvoked).toBe(0);
+    expect(existsSync(join(outDir, "should-not-exist-empty"))).toBe(false);
+
+    // 6. CLI handles preflight errors cleanly with non-zero exit code and plain stderr
+    const cliFail = await runCli([
+      "distill",
+      "train",
+      "--backend",
+      "local-mlx",
+      "--bundle-dir",
+      emptyBundleDir,
+      "--run"
+    ]);
+    expect(cliFail.exitCode).toBe(1);
+    expect(cliFail.stderr).toMatch(/0 training pairs|mlx-lm/i);
   });
 });

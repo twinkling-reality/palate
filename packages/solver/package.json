@@ -1,12 +1,40 @@
 {
   "name": "@palate/solver",
   "version": "0.5.0",
+  "description": "Deterministic physical verification checks, AST self-repair, Bradley-Terry posterior calibration, and theme synthesis for Palate.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/twinkling-reality/palate.git",
+    "directory": "packages/solver"
+  },
+  "homepage": "https://github.com/twinkling-reality/palate#readme",
+  "bugs": {
+    "url": "https://github.com/twinkling-reality/palate/issues"
+  },
+  "engines": {
+    "node": ">=22.15.0"
+  },
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": {
       "types": "./src/index.ts",
       "palate-source": "./src/index.ts",
       "default": "./dist/index.js"
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
     }
   },
   "scripts": {

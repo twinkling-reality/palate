@@ -1012,24 +1012,32 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       const batchSizeRaw = getFlag(argv, "--batch-size");
       const lrRaw = getFlag(argv, "--learning-rate");
       const layersRaw = getFlag(argv, "--lora-layers");
-      const trainResult = await runDistillTrain({
-        backend,
-        bundleDir,
-        outputDir: getFlag(argv, "--out-dir"),
-        baseModel: getFlag(argv, "--base-model"),
-        dryRun,
-        iters: itersRaw && Number.isFinite(Number(itersRaw)) ? Number(itersRaw) : undefined,
-        batchSize:
-          batchSizeRaw && Number.isFinite(Number(batchSizeRaw)) ? Number(batchSizeRaw) : undefined,
-        learningRate: lrRaw && Number.isFinite(Number(lrRaw)) ? Number(lrRaw) : undefined,
-        loraLayers: layersRaw && Number.isFinite(Number(layersRaw)) ? Number(layersRaw) : undefined,
-        pythonBin: getFlag(argv, "--python-bin")
-      });
-      return {
-        exitCode: 0,
-        stdout: `${JSON.stringify(trainResult, null, 2)}\n`,
-        stderr: ""
-      };
+      try {
+        const trainResult = await runDistillTrain({
+          backend,
+          bundleDir,
+          outputDir: getFlag(argv, "--out-dir"),
+          baseModel: getFlag(argv, "--base-model"),
+          dryRun,
+          iters: itersRaw && Number.isFinite(Number(itersRaw)) ? Number(itersRaw) : undefined,
+          batchSize:
+            batchSizeRaw && Number.isFinite(Number(batchSizeRaw)) ? Number(batchSizeRaw) : undefined,
+          learningRate: lrRaw && Number.isFinite(Number(lrRaw)) ? Number(lrRaw) : undefined,
+          loraLayers: layersRaw && Number.isFinite(Number(layersRaw)) ? Number(layersRaw) : undefined,
+          pythonBin: getFlag(argv, "--python-bin")
+        });
+        return {
+          exitCode: 0,
+          stdout: `${JSON.stringify(trainResult, null, 2)}\n`,
+          stderr: ""
+        };
+      } catch (err) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr: `${err instanceof Error ? err.message : String(err)}\n`
+        };
+      }
     }
 
     if (sub !== "prepare") {

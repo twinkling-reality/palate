@@ -20,10 +20,22 @@ const execFileAsync = promisify(execFile);
 
 export type DistillTrainBackend = "local-mlx" | "nebius-script";
 
+export type MlxCliStyle = "subcommand" | "legacy_module";
+
+export interface MlxEnvironmentProbe {
+  available: boolean;
+  pythonBin: string;
+  mlxVersion: string | null;
+  cliStyle: MlxCliStyle;
+  layersFlag: "--num-layers" | "--lora-layers";
+  supportsFineTuneType: boolean;
+  remediation: string | null;
+}
+
 export type ExecFileRunner = (
   binary: string,
   args: readonly string[],
-  options?: { cwd?: string }
+  options?: { cwd?: string; timeoutMs?: number }
 ) => Promise<{ stdout: string; stderr: string }>;
 
 export interface MlxLoraArgOptions {
@@ -34,6 +46,9 @@ export interface MlxLoraArgOptions {
   batchSize?: number;
   learningRate?: number;
   loraLayers?: number;
+  cliStyle?: MlxCliStyle;
+  layersFlag?: "--num-layers" | "--lora-layers";
+  supportsFineTuneType?: boolean;
 }
 
 export interface NebiusTrainScriptOptions {
@@ -58,6 +73,8 @@ export interface DistillTrainOptions {
   loraLayers?: number;
   pythonBin?: string;
   execRunner?: ExecFileRunner;
+  mlxProbe?: MlxEnvironmentProbe | null;
+  probeMlx?: boolean;
   baseWorker?: ModelWorker | null;
   candidateWorker?: ModelWorker | null;
   promotionTargetPath?: string;
@@ -81,6 +98,8 @@ export interface DistillTrainResult {
   scriptPreview?: string;
   stdout?: string;
   stderr?: string;
+  mlxEnvironment?: MlxEnvironmentProbe | null;
+  preflightWarnings?: string[];
   promotionGate?: AdapterPromotionGateResult | null;
   summary: string;
 }
@@ -194,18 +213,110 @@ function toJsonl(items: readonly unknown[]): string {
   return `${items.map((x) => JSON.stringify(x)).join("\n")}\n`;
 }
 
+function parseMlxVersion(raw: string): string | null {
+  const m = raw.match(/\b(\d+\.\d+(?:\.\d+)?(?:[a-z0-9.+-]*)?)\b/i);
+  return m ? m[1]! : null;
+}
+
+function looksLikeMlxLoraHelp(text: string): boolean {
+  return /--model\b/i.test(text) && (/--data\b/i.test(text) || /--adapter-path\b/i.test(text));
+}
+
 /**
- * Builds an exact argument array for `python3 -m mlx_lm.lora` without invoking any shell string.
+ * Probes the local Python runtime via bounded `execFile` calls (zero shell strings)
+ * to discover whether `mlx_lm` is installed and which LoRA CLI syntax and flags it supports
+ * (`python3 -m mlx_lm lora` on mlx-lm >= 0.22 vs legacy `python3 -m mlx_lm.lora`).
+ */
+export async function probeMlxEnvironment(options?: {
+  pythonBin?: string;
+  execRunner?: ExecFileRunner;
+  timeoutMs?: number;
+}): Promise<MlxEnvironmentProbe> {
+  const pythonBin = options?.pythonBin ?? "python3";
+  const runner = options?.execRunner ?? defaultExecRunner;
+  const timeoutMs = options?.timeoutMs ?? 5000;
+
+  let mlxVersion: string | null = null;
+  const detectVersion = async (): Promise<string | null> => {
+    try {
+      const ver = await runner(pythonBin, ["-m", "mlx_lm", "--version"], { timeoutMs });
+      return parseMlxVersion(`${ver.stdout}\n${ver.stderr}`);
+    } catch {
+      return null;
+    }
+  };
+
+  // 1. Modern mlx-lm >= 0.22 subcommand style: `python3 -m mlx_lm lora --help`
+  try {
+    const res = await runner(pythonBin, ["-m", "mlx_lm", "lora", "--help"], { timeoutMs });
+    const help = `${res.stdout}\n${res.stderr}`;
+    if (looksLikeMlxLoraHelp(help)) {
+      mlxVersion = await detectVersion();
+      return {
+        available: true,
+        pythonBin,
+        mlxVersion,
+        cliStyle: "subcommand",
+        layersFlag: /--num-layers\b/.test(help)
+          ? "--num-layers"
+          : /--lora-layers\b/.test(help)
+            ? "--lora-layers"
+            : "--num-layers",
+        supportsFineTuneType: /--fine-tune-type\b/.test(help),
+        remediation: null
+      };
+    }
+  } catch {
+    // Fall through to legacy module probe.
+  }
+
+  // 2. Legacy mlx-lm <= 0.21 module style: `python3 -m mlx_lm.lora --help`
+  try {
+    const res = await runner(pythonBin, ["-m", "mlx_lm.lora", "--help"], { timeoutMs });
+    const help = `${res.stdout}\n${res.stderr}`;
+    if (looksLikeMlxLoraHelp(help)) {
+      mlxVersion = await detectVersion();
+      return {
+        available: true,
+        pythonBin,
+        mlxVersion,
+        cliStyle: "legacy_module",
+        layersFlag: /--num-layers\b/.test(help) ? "--num-layers" : "--lora-layers",
+        supportsFineTuneType: /--fine-tune-type\b/.test(help),
+        remediation: null
+      };
+    }
+  } catch {
+    // Fall through to unavailable result.
+  }
+
+  return {
+    available: false,
+    pythonBin,
+    mlxVersion: null,
+    cliStyle: "legacy_module",
+    layersFlag: "--num-layers",
+    supportsFineTuneType: true,
+    remediation: `mlx_lm is not available via '${pythonBin}'. Install it on Apple Silicon with: pip install mlx-lm`
+  };
+}
+
+/**
+ * Builds an exact argument array for `mlx_lm` LoRA training without invoking any shell string.
+ * Adapts to both modern (`-m mlx_lm lora`) and legacy (`-m mlx_lm.lora`) CLI conventions.
  */
 export function buildMlxLoraArgs(options: MlxLoraArgOptions): string[] {
   const iters = Math.max(1, Math.round(options.iters ?? 200));
   const batchSize = Math.max(1, Math.round(options.batchSize ?? 2));
   const learningRate = options.learningRate ?? 1e-5;
   const loraLayers = Math.max(1, Math.round(options.loraLayers ?? 16));
+  const cliStyle = options.cliStyle ?? "legacy_module";
+  const layersFlag = options.layersFlag ?? "--num-layers";
+  const supportsFineTuneType = options.supportsFineTuneType ?? true;
 
-  return [
-    "-m",
-    "mlx_lm.lora",
+  const entryArgs = cliStyle === "subcommand" ? ["-m", "mlx_lm", "lora"] : ["-m", "mlx_lm.lora"];
+  const args = [
+    ...entryArgs,
     "--model",
     options.baseModel,
     "--train",
@@ -219,11 +330,13 @@ export function buildMlxLoraArgs(options: MlxLoraArgOptions): string[] {
     String(batchSize),
     "--learning-rate",
     String(learningRate),
-    "--num-layers",
-    String(loraLayers),
-    "--fine-tune-type",
-    "lora"
+    layersFlag,
+    String(loraLayers)
   ];
+  if (supportsFineTuneType) {
+    args.push("--fine-tune-type", "lora");
+  }
+  return args;
 }
 
 /**
@@ -269,10 +382,11 @@ export function generateNebiusTrainScript(options: NebiusTrainScriptOptions): st
 function defaultExecRunner(
   binary: string,
   args: readonly string[],
-  options?: { cwd?: string }
+  options?: { cwd?: string; timeoutMs?: number }
 ): Promise<{ stdout: string; stderr: string }> {
   return execFileAsync(binary, [...args], {
     cwd: options?.cwd,
+    timeout: options?.timeoutMs,
     maxBuffer: 10 * 1024 * 1024
   }).then((res) => ({
     stdout: String(res.stdout ?? ""),
@@ -477,13 +591,33 @@ export async function runDistillTrain(
   const baseModel = options.baseModel ?? defaultBaseModel;
 
   const generatedFiles: string[] = [];
+  const preflightWarnings: string[] = [];
+  let mlxEnvironment: MlxEnvironmentProbe | null = null;
   let command: string[] = [];
   let scriptPreview: string | undefined;
   let stdout: string | undefined;
   let stderr: string | undefined;
   let executed = false;
 
+  if (trainPairs.length === 0) {
+    preflightWarnings.push(
+      "Dataset split has 0 training pairs. Record more trajectories and run palate distill prepare first."
+    );
+  }
+
   if (options.backend === "local-mlx") {
+    if (options.mlxProbe !== undefined) {
+      mlxEnvironment = options.mlxProbe;
+    } else if (options.probeMlx === false || options.execRunner) {
+      mlxEnvironment = null;
+    } else {
+      mlxEnvironment = await probeMlxEnvironment({ pythonBin });
+    }
+
+    if (mlxEnvironment && !mlxEnvironment.available && mlxEnvironment.remediation) {
+      preflightWarnings.push(mlxEnvironment.remediation);
+    }
+
     const mlxDataDir = join(outputDir, "mlx_data");
     const adapterPath = join(outputDir, "adapter");
     const args = buildMlxLoraArgs({
@@ -493,11 +627,25 @@ export async function runDistillTrain(
       iters: options.iters,
       batchSize: options.batchSize,
       learningRate: options.learningRate,
-      loraLayers: options.loraLayers
+      loraLayers: options.loraLayers,
+      cliStyle: mlxEnvironment?.cliStyle,
+      layersFlag: mlxEnvironment?.layersFlag,
+      supportsFineTuneType: mlxEnvironment?.supportsFineTuneType
     });
     command = [pythonBin, ...args];
 
     if (!dryRun) {
+      if (trainPairs.length === 0) {
+        throw new Error(
+          `Cannot run local-mlx training: dataset in '${options.bundleDir}' has 0 training pairs. Run palate distill prepare with recorded trajectories first.`
+        );
+      }
+      if (mlxEnvironment && !mlxEnvironment.available) {
+        throw new Error(
+          mlxEnvironment.remediation ??
+            `Cannot run local-mlx training: mlx_lm is not available via '${pythonBin}'.`
+        );
+      }
       mkdirSync(mlxDataDir, { recursive: true });
       mkdirSync(adapterPath, { recursive: true });
       const mlxTrainFile = join(mlxDataDir, "train.jsonl");
@@ -536,6 +684,11 @@ export async function runDistillTrain(
     command = ["bash", scriptPath];
 
     if (!dryRun) {
+      if (trainPairs.length === 0) {
+        throw new Error(
+          `Cannot generate Nebius training job: dataset in '${options.bundleDir}' has 0 training pairs. Run palate distill prepare with recorded trajectories first.`
+        );
+      }
       mkdirSync(outputDir, { recursive: true });
       writeFileSync(scriptPath, scriptPreview, "utf8");
       chmodSync(scriptPath, 0o755);
@@ -599,6 +752,8 @@ export async function runDistillTrain(
     scriptPreview,
     stdout,
     stderr,
+    mlxEnvironment,
+    preflightWarnings,
     promotionGate,
     summary
   };

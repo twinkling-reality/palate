@@ -57,6 +57,9 @@ jobs:
       - name: Run full test suite
         run: pnpm test
 
+      - name: Verify publishable npm tarballs
+        run: pnpm verify:pack
+
       - name: Run public repository hygiene checks
         run: pnpm hygiene
 

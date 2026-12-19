@@ -11,6 +11,7 @@
     "build": "pnpm -r --if-present build",
     "check:bundle": "tsx scripts/check-bundle-size.ts",
     "verify:standalone": "tsx scripts/verify-standalone.ts",
+    "verify:pack": "tsx scripts/verify-pack.ts",
     "hygiene": "tsx scripts/hygiene-check.ts",
     "dev:visualizer": "pnpm --filter @palate/visualizer dev"
   },
