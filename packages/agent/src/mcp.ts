@@ -31,6 +31,7 @@ import {
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
 import { verifyTarget } from "./verify.js";
+import { dissectUrlWithVlm } from "./vlmDissect.js";
 
 export interface PalateMcpOptions {
   repoRoot?: string;
@@ -320,20 +321,35 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
 
   server.tool(
     "palate_dissect_url",
-    "Measure a live public URL via headless Chromium CDP and extract a sanitized DesignIR (tokens, geometry, motion timing, aggregate copy stats; zero downloaded media).",
+    "Measure a live public URL via headless Chromium CDP and extract a sanitized DesignIR (tokens, geometry, motion timing, aggregate copy stats; zero downloaded media). Optionally enrich inferred semantic hierarchy with a configured VLM.",
     {
       url: z.string().url(),
       name: z.string().optional(),
       standing: z.enum(["taste", "record_only"]).default("taste"),
-      saveToLocalStore: z.boolean().default(false)
+      saveToLocalStore: z.boolean().default(false),
+      useVlm: z.boolean().default(false)
     },
     async (args) => {
       const ws = loadPalateWorkspace({ repoRoot, storeDir });
-      const rawIr = await dissectLiveUrl(args.url, {
-        name: args.name,
-        standing: args.standing
-      });
-      const sanitized = sanitizeIRForPublicExport(rawIr);
+      let sanitized: DesignIR;
+      let vlmApplied = false;
+      let vlmTelemetry: Record<string, unknown> | null = null;
+
+      if (args.useVlm) {
+        const res = await dissectUrlWithVlm(args.url, {
+          name: args.name,
+          standing: args.standing
+        });
+        sanitized = res.ir;
+        vlmApplied = res.vlmApplied;
+        vlmTelemetry = { ...res.telemetry };
+      } else {
+        const rawIr = await dissectLiveUrl(args.url, {
+          name: args.name,
+          standing: args.standing
+        });
+        sanitized = sanitizeIRForPublicExport(rawIr);
+      }
 
       if (args.saveToLocalStore) {
         const store = new PalateStore(ws.storeDir);
@@ -351,6 +367,8 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
             text: JSON.stringify(
               {
                 saved: args.saveToLocalStore,
+                vlmApplied,
+                vlmTelemetry,
                 id: sanitized.id,
                 sourceId: sanitized.source.id,
                 name: sanitized.name,

@@ -13,7 +13,9 @@ import {
 } from "@palate/dissect";
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
+import { isModelProviderPresetId } from "./critic.js";
 import { verifyTarget } from "./verify.js";
+import { dissectUrlWithVlm } from "./vlmDissect.js";
 import { startPalateMcpStdio } from "./mcp.js";
 
 export interface CliResult {
@@ -43,7 +45,7 @@ const HELP_TEXT = [
   "Commands:",
   "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
-  "  palate dissect url <https://...> [--name <name>] [--save]",
+  "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
   "  palate dissect repo <dir> [--name <name>] [--save]",
   "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
   "  palate export-dtcg <sourceId>",
@@ -124,9 +126,14 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
   if (cmd === "dissect") {
     const target = rest[0];
     if (sub === "url" && target) {
-      const ir = sanitizeIRForPublicExport(
-        await dissectLiveUrl(target, { name: getFlag(argv, "--name") })
-      );
+      const withVlm = hasFlag(argv, "--with-vlm");
+      const presetRaw = getFlag(argv, "--preset");
+      const preset = presetRaw && isModelProviderPresetId(presetRaw) ? presetRaw : undefined;
+      const ir = withVlm
+        ? (await dissectUrlWithVlm(target, { name: getFlag(argv, "--name"), preset })).ir
+        : sanitizeIRForPublicExport(
+            await dissectLiveUrl(target, { name: getFlag(argv, "--name") })
+          );
       if (hasFlag(argv, "--save")) {
         const store = new PalateStore(ws.storeDir);
         try {
