@@ -276,8 +276,8 @@ describe("Track 3: Deterministic Tier 0 patch synthesizer", () => {
     expect(tsxPatch.patchedContent).not.toContain("text-slate-400");
     expect(tsxPatch.patchedContent).not.toContain("text-neutral-300");
     expect(tsxPatch.patchedContent).not.toContain("text-zinc-400");
-    expect(tsxPatch.patchedContent).toContain("text-gray-700");
-    expect(tsxPatch.patchedContent).toContain("text-slate-700");
+    expect(tsxPatch.patchedContent).toMatch(/text-gray-(500|600|700)/);
+    expect(tsxPatch.patchedContent).toMatch(/text-slate-(500|600|700)/);
     expect(tsxPatch.patchedContent).not.toMatch(/\b(h-4|w-4|size-4)\b/);
     expect(tsxPatch.patchedContent).not.toContain("hover:border-2");
     expect(tsxPatch.patchedContent).not.toContain("hover:p-3");

@@ -6,8 +6,25 @@ import {
   type RenderedObservation
 } from "@palate/ir";
 import { computeApcaLc, hexToOklch } from "./color.js";
+import {
+  applySpanEdits,
+  collectTransitiveColorCustomProperties,
+  extractEmbeddedStyleBlocks,
+  hasReducedMotionAtRule,
+  parseCssAst,
+  walkCssRules,
+  type CssRuleNode,
+  type CssStylesheet,
+  type TextSpanEdit
+} from "./cssAst.js";
+import { extractJsxClassLiterals } from "./jsxAst.js";
 import type { RenderCheckResult } from "./renderChecks.js";
 import { solveIR } from "./solver.js";
+import {
+  formatTailwindDimensionUtility,
+  parseTailwindDimensionUtility,
+  reconcileTailwindTextUtility
+} from "./tailwindPalette.js";
 
 export interface SourceFileInput {
   path: string;
@@ -56,12 +73,52 @@ const SUPPORTED_REPAIR_CHECKS = new Set([
   "hover_wash_only"
 ]);
 
+const FOREGROUND_CSS_VAR_NAME_RE =
+  /^--[a-z0-9_-]*(?:ink|text|muted|fg|foreground|copy|label|secondary|subtle)[a-z0-9_-]*$/i;
+
+const INTERACTIVE_SELECTOR_RE =
+  /(?:^|[\s>+~,(])(?:button|a\b|input\b|select\b|\[role=["']?button["']?\]|\.(?:btn|button|link|action|control|tab|dock|toolbar)[a-z0-9_-]*)/i;
+
+const ROW_CONTROL_SELECTOR_RE =
+  /(?:^|[\s>+~,(])(?:button\b|\.(?:btn|button|toolbar|dock)[a-z0-9_-]*)/i;
+
+const PARAGRAPH_SELECTOR_RE =
+  /(?:^|[\s>+~,(])(?:p(?:\.[a-z0-9_-]+)?(?=$|[\s>+~,:.])|\.(?:lead|article|prose|body|copy)[a-z0-9_-]*)/i;
+
+const HOVER_LAYOUT_SHIFT_PROPS = new Set([
+  "border",
+  "border-width",
+  "border-color",
+  "padding",
+  "margin",
+  "height",
+  "min-height",
+  "width",
+  "min-width",
+  "font-size"
+]);
+
+const FOCUS_LAYOUT_SHIFT_PROPS = new Set([
+  "border",
+  "border-width",
+  "padding",
+  "margin",
+  "height",
+  "min-height",
+  "width",
+  "min-width"
+]);
+
 function normalizeHex6(raw: string): string {
   const clean = raw.trim().toLowerCase();
   if (/^#[0-9a-f]{3}$/.test(clean)) {
     return `#${clean[1]}${clean[1]}${clean[2]}${clean[2]}${clean[3]}${clean[3]}`;
   }
   return clean.slice(0, 7);
+}
+
+function isHexColorLiteral(value: string): boolean {
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(value.trim());
 }
 
 /**
@@ -171,7 +228,6 @@ export function reconcileHexViaSolveIR(
     rules: []
   });
 
-  // Preserve original OKLCH tuple accurately before reconciliation
   minimalIR.visual.palette.ink.oklch = fgOklch;
   const solved = solveIR(minimalIR, { mode: "reconcile" });
   const repairedHex = solved.resolvedIR.visual.palette.ink.hex;
@@ -226,8 +282,8 @@ function isCssFile(filePath: string): boolean {
   return /\.(css|scss|less)$/i.test(filePath);
 }
 
-function isHtmlFile(filePath: string): boolean {
-  return /\.(html?|htm|tsx|jsx|vue|svelte)$/i.test(filePath);
+function isMarkupFile(filePath: string): boolean {
+  return /\.(html?|htm|tsx|jsx|ts|js|vue|svelte)$/i.test(filePath);
 }
 
 function isProseFile(filePath: string): boolean {
@@ -248,331 +304,529 @@ function injectCssSnippet(filePath: string, content: string, snippet: string): s
   return content;
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
-const FOREGROUND_CSS_VAR_NAME_RE =
-  /^--[a-z0-9_-]*(?:ink|text|muted|fg|foreground|copy|label|secondary|subtle)[a-z0-9_-]*$/i;
-
-function collectColorReferencedCssVars(files: readonly SourceFileInput[]): Set<string> {
-  const vars = new Set<string>();
-  const re = /(?:^|[;{\s])color\s*:\s*var\(\s*(--[a-z0-9_-]+)/gi;
-  for (const f of files) {
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(f.content)) !== null) {
-      if (m[1]) vars.add(m[1].toLowerCase());
-    }
+function isBorderOrBoxShiftProp(prop: string, valLower: string, isHover: boolean): boolean {
+  const table = isHover ? HOVER_LAYOUT_SHIFT_PROPS : FOCUS_LAYOUT_SHIFT_PROPS;
+  if (table.has(prop)) return true;
+  if (
+    prop.startsWith("border-top") ||
+    prop.startsWith("border-right") ||
+    prop.startsWith("border-bottom") ||
+    prop.startsWith("border-left") ||
+    prop.startsWith("padding-") ||
+    prop.startsWith("margin-")
+  ) {
+    return true;
   }
-  return vars;
+  if (isHover && prop === "box-shadow" && valLower !== "none") return true;
+  if (isHover && prop === "transform" && valLower !== "none") return true;
+  return false;
 }
 
-function replaceCssHexColor(
-  content: string,
-  targetHex: string,
-  repairedHex: string,
-  referencedColorVars: ReadonlySet<string>
-): { next: string; count: number } {
-  const norm = normalizeHex6(targetHex);
-  const shortHex =
-    norm[1] === norm[2] && norm[3] === norm[4] && norm[5] === norm[6]
-      ? `#${norm[1]}${norm[3]}${norm[5]}`
-      : null;
-
-  const variants = shortHex ? [norm, shortHex] : [norm];
-  let next = content;
-  let count = 0;
-
-  for (const hex of variants) {
-    const colorRe = new RegExp(`((?:^|[;{\\s])color\\s*:\\s*)${escapeRegExp(hex)}\\b`, "gi");
-    next = next.replace(colorRe, (_match, prefix: string) => {
-      count++;
-      return `${prefix}${repairedHex}`;
-    });
-
-    const varRe = new RegExp(
-      `((?:^|[;{\\s])(--[a-z0-9_-]+)\\s*:\\s*)${escapeRegExp(hex)}\\b`,
-      "gi"
-    );
-    next = next.replace(varRe, (match, prefix: string, varName: string) => {
-      const lowerName = varName.toLowerCase();
-      if (FOREGROUND_CSS_VAR_NAME_RE.test(lowerName) || referencedColorVars.has(lowerName)) {
-        count++;
-        return `${prefix}${repairedHex}`;
-      }
-      return match;
-    });
-  }
-  return { next, count };
+function ruleHasPseudo(rule: CssRuleNode, re: RegExp): boolean {
+  return rule.resolvedSelectors.some((sel) => re.test(sel));
 }
 
-function mapHeightPxToTailwindClass(heightPx: number): string {
-  switch (heightPx) {
-    case 24:
-      return "h-6";
-    case 28:
-      return "h-7";
-    case 32:
-      return "h-8";
-    case 36:
-      return "h-9";
-    case 40:
-      return "h-10";
-    default:
-      return `h-[${heightPx}px]`;
-  }
+function detectRuleIndent(source: string, rule: CssRuleNode): string {
+  const lineStart = source.lastIndexOf("\n", rule.start) + 1;
+  const prefix = source.slice(lineStart, rule.start);
+  const ws = /^([ \t]*)/.exec(prefix)?.[1] ?? "";
+  return `${ws}  `;
 }
 
-function repairTailwindContrastUtilities(
-  content: string,
-  isDarkBg: boolean
-): { next: string; count: number } {
-  let count = 0;
-  const re = isDarkBg
-    ? /\btext-(gray|slate|neutral|zinc|stone)-(500|600|700|800)\b/g
-    : /\btext-(gray|slate|neutral|zinc|stone)-(100|200|300|400)\b/g;
-  const targetShade = isDarkBg ? "200" : "700";
-  const next = content.replace(re, (_m, family: string) => {
-    count++;
-    return `text-${family}-${targetShade}`;
-  });
-  return { next, count };
+function formatDeclReplacement(prop: string, value: string, important: boolean): string {
+  return `${value}${important ? " !important" : ""}`;
 }
 
-function repairTailwindHitTargets(content: string): { next: string; count: number } {
-  let count = 0;
-  const next = content.replace(
-    /(<(?:button|a)\b[^>]*?\bclass(?:Name)?\s*=\s*["'])([^"']*)(["'])/gi,
-    (_m, open: string, cls: string, close: string) => {
-      let updated = cls;
-      updated = updated.replace(/\bsize-[1-5]\b/g, () => {
-        count++;
-        return "size-6";
-      });
-      updated = updated.replace(/\bh-[1-5]\b/g, () => {
-        count++;
-        return "h-6";
-      });
-      updated = updated.replace(/\bw-[1-5]\b/g, () => {
-        count++;
-        return "w-6";
-      });
-      updated = updated.replace(/\bmin-h-[1-5]\b/g, () => {
-        count++;
-        return "min-h-6";
-      });
-      updated = updated.replace(/\bmin-w-[1-5]\b/g, () => {
-        count++;
-        return "min-w-6";
-      });
-      return `${open}${updated}${close}`;
-    }
-  );
-  return { next, count };
+interface CssRepairContext {
+  filePath: string;
+  failingKinds: ReadonlySet<string>;
+  colorRepairs: ReadonlyMap<string, { bgHex: string; repairedHex: string; achievedLc: number }>;
+  referencedColorVars: ReadonlySet<string>;
+  targetRowHeight: number;
+  isDarkBg: boolean;
+  minApcaLc: number;
+  pageBgHex: string;
 }
 
-function repairTailwindRowHeights(
-  content: string,
-  targetHeightPx: number
-): { next: string; count: number } {
-  const twHeight = mapHeightPxToTailwindClass(targetHeightPx);
-  const twMinWidth = twHeight.replace(/^h-/, "min-w-");
-  let count = 0;
-  const next = content.replace(
-    /(<button\b[^>]*?\bclass(?:Name)?\s*=\s*["'])([^"']*)(["'])/gi,
-    (_m, open: string, cls: string, close: string) => {
-      let updated = cls;
-      updated = updated.replace(/\bsize-(?:[1-9]|1[0-2])\b/g, (tok) => {
-        if (tok === twHeight) return tok;
-        count++;
-        return `${twHeight} ${twMinWidth}`;
-      });
-      updated = updated.replace(/\bh-(?:[1-9]|1[0-2]|\[\d+px\])\b/g, (tok) => {
-        if (tok === twHeight) return tok;
-        count++;
-        return twHeight;
-      });
-      return `${open}${updated}${close}`;
-    }
-  );
-  return { next, count };
-}
+/**
+ * Lossless AST-based CSS repair pass operating on a single CSS source (either a full `.css`
+ * file or an embedded `<style>` block). Preserves comments, `@media`/`@layer` structure, and
+ * CSS nesting while emitting exact non-overlapping reverse-offset span edits.
+ */
+function repairCssStylesheetAst(
+  cssSource: string,
+  ctx: CssRepairContext
+): {
+  next: string;
+  repairs: AppliedRepairNote[];
+  matchedHitTargetRule: boolean;
+  matchedParagraphRule: boolean;
+  hasReducedMotion: boolean;
+} {
+  const ast = parseCssAst(cssSource);
+  const rules = walkCssRules(ast.nodes);
+  const edits: TextSpanEdit[] = [];
+  const repairs: AppliedRepairNote[] = [];
 
-function repairCssHoverAndFocusShifts(
-  content: string,
-  isDarkBg: boolean
-): { next: string; count: number } {
-  let count = 0;
-  const washBg = isDarkBg ? "rgba(255, 255, 255, 0.08)" : "rgba(5, 5, 5, 0.06)";
+  let matchedHitTargetRule = false;
+  let matchedParagraphRule = false;
+  let hitTargetFixed = false;
+  let rowHeightFixed = false;
+  let hoverFocusShiftCount = 0;
+  let measureFixed = false;
 
-  // Repair :hover rules that shift layout or pop border/shadow
-  let next = content.replace(
-    /([^{}]*:hover(?![a-z0-9_-])[^{}]*\{)([^}]*)(\})/gi,
-    (fullMatch, head: string, body: string, tail: string) => {
-      const decls = body
-        .split(";")
-        .map((d) => d.trim())
-        .filter(Boolean);
-      const kept: string[] = [];
-      let mutated = false;
-      let hasBg = false;
+  const washBg = ctx.isDarkBg ? "rgba(255, 255, 255, 0.08)" : "rgba(5, 5, 5, 0.06)";
 
-      for (const decl of decls) {
-        const colonIdx = decl.indexOf(":");
-        if (colonIdx === -1) {
-          kept.push(decl);
-          continue;
+  for (const rule of rules) {
+    const isHoverRule = ruleHasPseudo(rule, /:hover(?![a-z0-9_-])/i);
+    const isFocusRule = ruleHasPseudo(rule, /:focus(?:-visible)?(?![a-z0-9_-])/i);
+    const isInteractiveRule =
+      !isHoverRule &&
+      !isFocusRule &&
+      rule.resolvedSelectors.some((sel) => INTERACTIVE_SELECTOR_RE.test(sel));
+    const isRowControlRule =
+      !isHoverRule &&
+      !isFocusRule &&
+      rule.resolvedSelectors.some((sel) => ROW_CONTROL_SELECTOR_RE.test(sel));
+    const isParagraphRule =
+      !isHoverRule &&
+      !isFocusRule &&
+      rule.resolvedSelectors.some((sel) => PARAGRAPH_SELECTOR_RE.test(sel));
+
+    const ruleHandledByShiftRewrite =
+      (ctx.failingKinds.has("motion_zero_layout_shift") || ctx.failingKinds.has("hover_wash_only")) &&
+      (isHoverRule || isFocusRule);
+
+    // 1. APCA contrast on `color:` declarations and transitively traced / foreground `--*` custom properties
+    if (ctx.failingKinds.has("apca_contrast")) {
+      for (const decl of rule.declarations) {
+        if (!isHexColorLiteral(decl.value)) continue;
+        const isForegroundDecl =
+          decl.prop === "color" ||
+          (decl.prop.startsWith("--") &&
+            (ctx.referencedColorVars.has(decl.prop.toLowerCase()) ||
+              FOREGROUND_CSS_VAR_NAME_RE.test(decl.prop)));
+        if (!isForegroundDecl) continue;
+
+        const normHex = normalizeHex6(decl.value);
+        let repairInfo = ctx.colorRepairs.get(normHex);
+        if (!repairInfo) {
+          const currentLc = Math.abs(computeApcaLc(normHex, ctx.pageBgHex));
+          if (currentLc < ctx.minApcaLc) {
+            const solved = reconcileHexViaSolveIR(normHex, ctx.pageBgHex, ctx.minApcaLc);
+            repairInfo = {
+              bgHex: ctx.pageBgHex,
+              repairedHex: solved.hex,
+              achievedLc: solved.achievedLc
+            };
+          }
         }
-        const prop = decl.slice(0, colonIdx).trim().toLowerCase();
-        const val = decl.slice(colonIdx + 1).trim().toLowerCase();
+        if (repairInfo) {
+          edits.push({
+            start: decl.valueStart,
+            end: decl.valueEnd,
+            replacement: formatDeclReplacement(decl.prop, repairInfo.repairedHex, decl.important)
+          });
+          repairs.push({
+            checkKind: "apca_contrast",
+            filePath: ctx.filePath,
+            summary: `Reconciled ${decl.prop} (${normHex} -> ${repairInfo.repairedHex}, ${repairInfo.achievedLc.toFixed(1)} Lc on ${repairInfo.bgHex}) preserving OKLCH hue.`,
+            before: normHex,
+            after: repairInfo.repairedHex
+          });
+        }
+      }
+    }
 
+    // 2. Hover & focus layout shift rewrite (`motion_zero_layout_shift` / `hover_wash_only`)
+    if (ruleHandledByShiftRewrite) {
+      const shiftDecls = rule.declarations.filter((d) =>
+        isBorderOrBoxShiftProp(d.prop, d.value.toLowerCase(), isHoverRule)
+      );
+      if (shiftDecls.length > 0) {
+        hoverFocusShiftCount++;
+        const hasBg = rule.declarations.some(
+          (d) => d.prop === "background" || d.prop === "background-color"
+        );
+        const hasOutline = rule.declarations.some((d) => d.prop === "outline");
+        const indent = detectRuleIndent(cssSource, rule);
+        const isMultiline = cssSource.slice(rule.blockStart, rule.blockEnd).includes("\n");
+
+        // Replace first shifting declaration with stable wash/outline, remove the rest
+        shiftDecls.forEach((decl, idx) => {
+          if (idx === 0) {
+            if (isHoverRule && !hasBg) {
+              edits.push({
+                start: decl.start,
+                end: decl.end,
+                replacement: `background-color: ${washBg};`
+              });
+            } else if (isFocusRule && !hasOutline) {
+              const sep = isMultiline ? `\n${indent}` : " ";
+              edits.push({
+                start: decl.start,
+                end: decl.end,
+                replacement: `outline: 1.5px solid currentColor;${sep}outline-offset: 2px;`
+              });
+            } else {
+              edits.push({ start: decl.start, end: decl.end, replacement: "" });
+            }
+          } else {
+            // Trim leading line indentation and trailing newline belonging solely to the removed declaration
+            let removeStart = decl.start;
+            while (
+              removeStart > rule.blockStart + 1 &&
+              (cssSource[removeStart - 1] === " " || cssSource[removeStart - 1] === "\t")
+            ) {
+              removeStart--;
+            }
+            let removeEnd = decl.end;
+            if (cssSource[removeEnd] === "\r") removeEnd++;
+            if (cssSource[removeEnd] === "\n") removeEnd++;
+            edits.push({ start: removeStart, end: removeEnd, replacement: "" });
+          }
+        });
+      }
+    }
+
+    // 3. Minimum hit target (>= 24x24 px) on interactive rules
+    if (ctx.failingKinds.has("min_hit_target") && isInteractiveRule) {
+      matchedHitTargetRule = true;
+      let hasHeightOrMinHeight = false;
+      for (const decl of rule.declarations) {
         if (
-          prop === "border" ||
-          prop === "border-width" ||
-          prop === "border-color" ||
-          prop.startsWith("border-top") ||
-          prop.startsWith("border-right") ||
-          prop.startsWith("border-bottom") ||
-          prop.startsWith("border-left") ||
-          prop === "padding" ||
-          prop.startsWith("padding-") ||
-          prop === "margin" ||
-          prop.startsWith("margin-") ||
-          prop === "height" ||
-          prop === "min-height" ||
-          prop === "width" ||
-          prop === "min-width" ||
-          prop === "font-size" ||
-          (prop === "box-shadow" && val !== "none") ||
-          (prop === "transform" && val !== "none")
+          decl.prop === "height" ||
+          decl.prop === "min-height" ||
+          decl.prop === "width" ||
+          decl.prop === "min-width"
         ) {
-          mutated = true;
-          continue;
+          if (decl.prop === "height" || decl.prop === "min-height") {
+            hasHeightOrMinHeight = true;
+          }
+          const pxMatch = /^(\d+(?:\.\d+)?)px$/i.exec(decl.value.trim());
+          if (pxMatch) {
+            const px = parseFloat(pxMatch[1]!);
+            if (px > 0 && px < 24) {
+              // If row_same_size is also active on a height declaration, let row_same_size pick targetRowHeight >= 24
+              if (
+                decl.prop === "height" &&
+                ctx.failingKinds.has("row_same_size") &&
+                isRowControlRule
+              ) {
+                continue;
+              }
+              edits.push({
+                start: decl.valueStart,
+                end: decl.valueEnd,
+                replacement: formatDeclReplacement(decl.prop, "24px", decl.important)
+              });
+              hitTargetFixed = true;
+            }
+          }
         }
-        if (prop === "background" || prop === "background-color") {
-          hasBg = true;
-        }
-        kept.push(decl);
       }
-
-      if (!mutated) return fullMatch;
-      count++;
-      if (!hasBg) {
-        kept.push(`background-color: ${washBg}`);
+      if (!hasHeightOrMinHeight && rule.declarations.length > 0) {
+        const insertAt = rule.blockEnd;
+        const indent = detectRuleIndent(cssSource, rule);
+        const isMultiline = cssSource.slice(rule.blockStart, rule.blockEnd).includes("\n");
+        const insertion = isMultiline
+          ? `${indent}min-height: 24px;\n${indent}min-width: 24px;\n`
+          : " min-height: 24px; min-width: 24px; ";
+        edits.push({ start: insertAt, end: insertAt, replacement: insertion });
+        hitTargetFixed = true;
       }
-      return `${head} ${kept.join("; ")}; ${tail}`;
     }
-  );
 
-  // Repair :focus / :focus-visible rules that shift layout into crisp 0px-shift outlines
-  next = next.replace(
-    /([^{}]*:focus(?:-visible)?(?![a-z0-9_-])[^{}]*\{)([^}]*)(\})/gi,
-    (fullMatch, head: string, body: string, tail: string) => {
-      const decls = body
-        .split(";")
-        .map((d) => d.trim())
-        .filter(Boolean);
-      const kept: string[] = [];
-      let mutated = false;
-      let hasOutline = false;
-
-      for (const decl of decls) {
-        const colonIdx = decl.indexOf(":");
-        if (colonIdx === -1) {
-          kept.push(decl);
-          continue;
+    // 4. Row same size (equalize sibling control heights)
+    if (ctx.failingKinds.has("row_same_size") && isRowControlRule) {
+      for (const decl of rule.declarations) {
+        if (decl.prop !== "height") continue;
+        const pxMatch = /^(\d+(?:\.\d+)?)px$/i.exec(decl.value.trim());
+        if (pxMatch && Math.abs(parseFloat(pxMatch[1]!) - ctx.targetRowHeight) > 0.5) {
+          edits.push({
+            start: decl.valueStart,
+            end: decl.valueEnd,
+            replacement: formatDeclReplacement(
+              decl.prop,
+              `${ctx.targetRowHeight}px`,
+              decl.important
+            )
+          });
+          rowHeightFixed = true;
         }
-        const prop = decl.slice(0, colonIdx).trim().toLowerCase();
-        if (
-          prop === "border" ||
-          prop === "border-width" ||
-          prop.startsWith("border-top") ||
-          prop.startsWith("border-right") ||
-          prop.startsWith("border-bottom") ||
-          prop.startsWith("border-left") ||
-          prop === "padding" ||
-          prop.startsWith("padding-") ||
-          prop === "margin" ||
-          prop.startsWith("margin-") ||
-          prop === "height" ||
-          prop === "min-height" ||
-          prop === "width" ||
-          prop === "min-width"
-        ) {
-          mutated = true;
-          continue;
-        }
-        if (prop === "outline") {
-          hasOutline = true;
-        }
-        kept.push(decl);
       }
-
-      if (!mutated) return fullMatch;
-      count++;
-      if (!hasOutline) {
-        kept.push("outline: 1.5px solid currentColor", "outline-offset: 2px");
-      }
-      return `${head} ${kept.join("; ")}; ${tail}`;
     }
-  );
 
-  return { next, count };
+    // 5. Typographic measure bounds (max-width: 68ch + readable line-height)
+    if (ctx.failingKinds.has("typographic_measure_bounds") && isParagraphRule) {
+      matchedParagraphRule = true;
+      let hasMaxWidth = false;
+      for (const decl of rule.declarations) {
+        if (decl.prop === "width") {
+          const pxMatch = /^(\d+(?:\.\d+)?)px$/i.exec(decl.value.trim());
+          if (pxMatch && parseFloat(pxMatch[1]!) > 680) {
+            edits.push({
+              start: decl.start,
+              end: decl.end,
+              replacement: "max-width: 68ch; width: auto;"
+            });
+            hasMaxWidth = true;
+            measureFixed = true;
+          }
+        } else if (decl.prop === "max-width") {
+          hasMaxWidth = true;
+          const m = /^(\d+(?:\.\d+)?)(ch|px)$/i.exec(decl.value.trim());
+          if (m) {
+            const val = parseFloat(m[1]!);
+            const unit = m[2]!.toLowerCase();
+            if ((unit === "ch" && val > 80) || (unit === "px" && val > 680)) {
+              edits.push({
+                start: decl.valueStart,
+                end: decl.valueEnd,
+                replacement: formatDeclReplacement(decl.prop, "68ch", decl.important)
+              });
+              measureFixed = true;
+            }
+          }
+        } else if (decl.prop === "line-height") {
+          const lhMatch = /^(\d+(?:\.\d+)?)$/.exec(decl.value.trim());
+          if (lhMatch && parseFloat(lhMatch[1]!) < 1.25) {
+            edits.push({
+              start: decl.valueStart,
+              end: decl.valueEnd,
+              replacement: formatDeclReplacement(decl.prop, "1.5", decl.important)
+            });
+            measureFixed = true;
+          }
+        }
+      }
+      if (!hasMaxWidth) {
+        const insertAt = rule.blockEnd;
+        const indent = detectRuleIndent(cssSource, rule);
+        const isMultiline = cssSource.slice(rule.blockStart, rule.blockEnd).includes("\n");
+        const insertion = isMultiline ? `${indent}max-width: 68ch;\n` : " max-width: 68ch; ";
+        edits.push({ start: insertAt, end: insertAt, replacement: insertion });
+        measureFixed = true;
+      }
+    }
+  }
+
+  if (hitTargetFixed) {
+    repairs.push({
+      checkKind: "min_hit_target",
+      filePath: ctx.filePath,
+      summary: "Raised interactive hit target dimensions to >= 24x24 px."
+    });
+  }
+  if (rowHeightFixed) {
+    repairs.push({
+      checkKind: "row_same_size",
+      filePath: ctx.filePath,
+      summary: `Equalized sibling control row height to ${ctx.targetRowHeight}px.`
+    });
+  }
+  if (hoverFocusShiftCount > 0) {
+    const label = ctx.failingKinds.has("motion_zero_layout_shift")
+      ? "motion_zero_layout_shift"
+      : "hover_wash_only";
+    repairs.push({
+      checkKind: label,
+      filePath: ctx.filePath,
+      summary: `Rewrote ${hoverFocusShiftCount} layout-shifting :hover/:focus rule(s) to layout-stable wash/outline.`
+    });
+  }
+  if (measureFixed) {
+    repairs.push({
+      checkKind: "typographic_measure_bounds",
+      filePath: ctx.filePath,
+      summary: "Constrained body paragraph reading measure to max-width: 68ch and readable line-height."
+    });
+  }
+
+  return {
+    next: applySpanEdits(cssSource, edits),
+    repairs,
+    matchedHitTargetRule,
+    matchedParagraphRule,
+    hasReducedMotion: hasReducedMotionAtRule(ast.nodes)
+  };
 }
 
-function repairTailwindHoverAndFocusShifts(
+/**
+ * Lossless AST-based JSX/TSX/HTML/Vue/Svelte Tailwind class literal repair pass.
+ * Handles `className="..."`, `class="..."`, template literals, ternaries, `cn(...)`,
+ * `clsx(...)`, `twMerge(...)`, `cva(...)`, `tv(...)`, and object class maps while never
+ * touching comments, imports, or non-class strings.
+ */
+function repairMarkupTailwindAst(
   content: string,
-  isDarkBg: boolean
-): { next: string; count: number } {
-  let count = 0;
-  const washClass = isDarkBg ? "hover:bg-white/10" : "hover:bg-black/5";
+  ctx: CssRepairContext
+): { next: string; repairs: AppliedRepairNote[] } {
+  const spans = extractJsxClassLiterals(content);
+  if (spans.length === 0) return { next: content, repairs: [] };
 
-  const next = content.replace(
-    /(\bclass(?:Name)?\s*=\s*["'])([^"']*)(["'])/gi,
-    (fullMatch, open: string, cls: string, close: string) => {
-      const tokens = cls.split(/\s+/).filter(Boolean);
-      const kept: string[] = [];
-      let hoverMutated = false;
-      let focusMutated = false;
+  const edits: TextSpanEdit[] = [];
+  const repairs: AppliedRepairNote[] = [];
+  let contrastFixCount = 0;
+  let hitTargetFixCount = 0;
+  let rowHeightFixCount = 0;
+  let shiftFixCount = 0;
 
-      for (const tok of tokens) {
+  const washClass = ctx.isDarkBg ? "hover:bg-white/10" : "hover:bg-black/5";
+  const wantContrast = ctx.failingKinds.has("apca_contrast");
+  const wantHit = ctx.failingKinds.has("min_hit_target");
+  const wantRow = ctx.failingKinds.has("row_same_size");
+  const wantShift =
+    ctx.failingKinds.has("motion_zero_layout_shift") || ctx.failingKinds.has("hover_wash_only");
+
+  for (const span of spans) {
+    const raw = span.raw;
+    if (!raw.trim()) continue;
+    const leadingWs = /^\s*/.exec(raw)?.[0] ?? "";
+    const trailingWs = /\s*$/.exec(raw)?.[0] ?? "";
+    const tokens = raw.trim().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) continue;
+
+    const updated: string[] = [];
+    let spanChanged = false;
+    let hoverMutated = false;
+    let focusMutated = false;
+
+    for (const tok of tokens) {
+      let current = tok;
+
+      // 1. Algorithmic full-palette Tailwind APCA contrast repair
+      if (wantContrast) {
+        const fix = reconcileTailwindTextUtility(current, ctx.pageBgHex, ctx.minApcaLc);
+        if (fix) {
+          current = fix.repairedClass;
+          contrastFixCount++;
+          spanChanged = true;
+        }
+      }
+
+      // 2. Layout-shifting hover/focus Tailwind utilities
+      if (wantShift) {
         if (
           /^hover:(?:border(?:-[a-z0-9[\]./-]+)?|(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml|h|w|scale|translate-[xy])-[a-z0-9[\]./-]+|shadow(?:-[a-z0-9[\]./-]+)?)$/.test(
-            tok
+            current
           )
         ) {
           hoverMutated = true;
+          spanChanged = true;
           continue;
         }
         if (
           /^focus(?:-visible)?:(?:border(?:-(?:2|4|8|\[[^\]]+\]))?|(?:p|px|py|pt|pr|pb|pl|m|mx|my|mt|mr|mb|ml)-[a-z0-9[\]./-]+)$/.test(
-            tok
+            current
           )
         ) {
           focusMutated = true;
+          spanChanged = true;
           continue;
         }
-        kept.push(tok);
       }
 
-      if (!hoverMutated && !focusMutated) return fullMatch;
-      count++;
-      if (hoverMutated && !kept.some((t) => t.startsWith("hover:bg-"))) {
-        kept.push(washClass);
+      // 3. Interactive hit-target & row-height numeric Tailwind dimensions
+      if (span.isInteractive && (wantHit || wantRow)) {
+        const dim = parseTailwindDimensionUtility(current);
+        if (dim && dim.variantPrefix === "") {
+          if (wantRow && (span.tagName?.toLowerCase() === "button" || span.tagName === "cva")) {
+            if (dim.propPrefix === "size" && dim.px <= 48 && Math.abs(dim.px - ctx.targetRowHeight) > 0.5) {
+              const targetH = formatTailwindDimensionUtility("", "h", ctx.targetRowHeight);
+              const targetMinW = formatTailwindDimensionUtility("", "min-w", ctx.targetRowHeight);
+              updated.push(targetH, targetMinW);
+              rowHeightFixCount++;
+              spanChanged = true;
+              continue;
+            }
+            if (dim.propPrefix === "h" && dim.px <= 48 && Math.abs(dim.px - ctx.targetRowHeight) > 0.5) {
+              current = formatTailwindDimensionUtility("", "h", ctx.targetRowHeight);
+              rowHeightFixCount++;
+              spanChanged = true;
+            }
+          }
+          if (wantHit && dim.px > 0 && dim.px < 24) {
+            const raised = formatTailwindDimensionUtility("", dim.propPrefix, 24);
+            if (raised !== current) {
+              current = raised;
+              hitTargetFixCount++;
+              spanChanged = true;
+            }
+          }
+        }
       }
-      if (focusMutated && !kept.some((t) => t.includes("outline"))) {
-        kept.push("focus-visible:outline", "focus-visible:outline-2", "focus-visible:outline-offset-2");
-      }
-      return `${open}${kept.join(" ")}${close}`;
+
+      updated.push(current);
     }
-  );
 
-  return { next, count };
+    if (hoverMutated) {
+      shiftFixCount++;
+      if (!updated.some((t) => t.startsWith("hover:bg-"))) {
+        updated.push(washClass);
+      }
+    }
+    if (focusMutated) {
+      shiftFixCount++;
+      if (!updated.some((t) => t.includes("outline"))) {
+        updated.push(
+          "focus-visible:outline",
+          "focus-visible:outline-2",
+          "focus-visible:outline-offset-2"
+        );
+      }
+    }
+
+    if (spanChanged) {
+      edits.push({
+        start: span.start,
+        end: span.end,
+        replacement: `${leadingWs}${updated.join(" ")}${trailingWs}`
+      });
+    }
+  }
+
+  if (contrastFixCount > 0) {
+    repairs.push({
+      checkKind: "apca_contrast",
+      filePath: ctx.filePath,
+      summary: `Reconciled ${contrastFixCount} low-contrast Tailwind text utility class(es) via OKLCH/APCA math.`
+    });
+  }
+  if (hitTargetFixCount > 0) {
+    repairs.push({
+      checkKind: "min_hit_target",
+      filePath: ctx.filePath,
+      summary: `Upgraded ${hitTargetFixCount} tiny Tailwind interactive target utility class(es) to >= 24px.`
+    });
+  }
+  if (rowHeightFixCount > 0) {
+    repairs.push({
+      checkKind: "row_same_size",
+      filePath: ctx.filePath,
+      summary: `Equalized ${rowHeightFixCount} Tailwind button height utility class(es) to ${formatTailwindDimensionUtility("", "h", ctx.targetRowHeight)}.`
+    });
+  }
+  if (shiftFixCount > 0) {
+    const label = ctx.failingKinds.has("motion_zero_layout_shift")
+      ? "motion_zero_layout_shift"
+      : "hover_wash_only";
+    repairs.push({
+      checkKind: label,
+      filePath: ctx.filePath,
+      summary: `Rewrote ${shiftFixCount} layout-shifting Tailwind hover/focus class expression(s) to calm wash/outline.`
+    });
+  }
+
+  return {
+    next: applySpanEdits(content, edits),
+    repairs
+  };
 }
 
 function repairCopyContent(
   content: string,
-  checks: Set<string>,
+  checks: ReadonlySet<string>,
   filePath: string
 ): { next: string; repairs: AppliedRepairNote[] } {
   let next = content;
@@ -628,23 +882,28 @@ function repairCopyContent(
   return { next, repairs };
 }
 
-function resolveUniformButtonHeight(obs: RenderedObservation | null | undefined, failingKeys: readonly string[]): number {
+function resolveUniformButtonHeight(
+  obs: RenderedObservation | null | undefined,
+  failingKeys: readonly string[]
+): number {
   if (!obs) return 34;
   const payload = getObservationPayload(obs);
   const boxes: readonly RenderedBox[] = payload.medium === "web_dom" ? payload.boxes : obs.boxes;
   const keySet = new Set(failingKeys);
   const targets = boxes.filter(
-    (b) => (keySet.size > 0 ? keySet.has(b.key) : b.role === "button" || b.tag === "button") && b.rect.h > 0
+    (b) =>
+      (keySet.size > 0 ? keySet.has(b.key) : b.role === "button" || b.tag === "button") &&
+      b.rect.h > 0
   );
   if (targets.length === 0) return 34;
   const maxH = Math.max(...targets.map((b) => b.rect.h));
-  const clamped = Math.max(28, Math.min(40, Math.round(maxH / 2) * 2));
-  return clamped;
+  return Math.max(28, Math.min(40, Math.round(maxH / 2) * 2));
 }
 
 /**
- * Deterministic Tier 0 patch synthesizer: converts failing physical/perceptual checks
- * and local CSS/HTML/Markdown sources into minimal exact patches and unified diffs at $0.
+ * Deterministic AST-based Tier 0 patch synthesizer: converts failing physical/perceptual
+ * checks and local CSS, HTML, TSX/JSX, Vue, Svelte, or Markdown sources into minimal
+ * lossless patches and unified diffs at $0.
  */
 export function synthesizeDeterministicPatches(
   input: SynthesizePatchesInput
@@ -657,23 +916,24 @@ export function synthesizeDeterministicPatches(
   const obsPayload = obs ? getObservationPayload(obs) : null;
   const obsBoxes: readonly RenderedBox[] =
     obsPayload && obsPayload.medium === "web_dom" ? obsPayload.boxes : (obs?.boxes ?? []);
-  const pageBg =
+  const pageBg = normalizeHex6(
     obsPayload && obsPayload.medium === "web_dom"
       ? obsPayload.pageBackgroundHex
-      : (obs?.pageBackgroundHex ?? "#ffffff");
+      : (obs?.pageBackgroundHex ?? "#ffffff")
+  );
 
   // Pre-compute APCA color repairs via solveIR for every failing text box
   const apcaCheck = failing.find((c) => c.kind === "apca_contrast");
+  const minApcaLc = Number(apcaCheck?.measured?.minRequiredLc ?? 60);
   const colorRepairs = new Map<string, { bgHex: string; repairedHex: string; achievedLc: number }>();
   if (apcaCheck) {
-    const minLc = Number(apcaCheck.measured?.minRequiredLc ?? 60);
     const keySet = new Set(apcaCheck.failingBoxKeys);
     const failingBoxes = obsBoxes.filter((b) => keySet.has(b.key) && b.colorHex);
     for (const box of failingBoxes) {
       const fg = normalizeHex6(box.colorHex!);
       if (colorRepairs.has(fg)) continue;
       const bg = normalizeHex6(box.filled && box.bgHex ? box.bgHex : pageBg);
-      const solved = reconcileHexViaSolveIR(fg, bg, minLc);
+      const solved = reconcileHexViaSolveIR(fg, bg, minApcaLc);
       colorRepairs.set(fg, { bgHex: bg, repairedHex: solved.hex, achievedLc: solved.achievedLc });
     }
   }
@@ -681,9 +941,20 @@ export function synthesizeDeterministicPatches(
   const rowCheck = failing.find((c) => c.kind === "row_same_size");
   const targetRowHeight = rowCheck ? resolveUniformButtonHeight(obs, rowCheck.failingBoxKeys) : 34;
 
+  // Parse all stylesheets + embedded <style> blocks upfront to trace transitive var(--*) chains across files
+  const allStylesheets: CssStylesheet[] = [];
+  for (const f of input.files) {
+    if (isCssFile(f.path)) {
+      allStylesheets.push(parseCssAst(f.content));
+    } else if (isMarkupFile(f.path)) {
+      for (const block of extractEmbeddedStyleBlocks(f.content)) {
+        allStylesheets.push(parseCssAst(block.content));
+      }
+    }
+  }
+  const referencedColorVars = collectTransitiveColorCustomProperties(allStylesheets);
   const hasDedicatedCss = input.files.some((f) => isCssFile(f.path));
-  const referencedColorVars = collectColorReferencedCssVars(input.files);
-  const isDarkBg = hexToOklch(normalizeHex6(pageBg))[0] < 0.5;
+  const isDarkBg = hexToOklch(pageBg)[0] < 0.5;
 
   const patches: FilePatch[] = [];
   const allRepairs: AppliedRepairNote[] = [];
@@ -691,190 +962,91 @@ export function synthesizeDeterministicPatches(
   for (const file of input.files) {
     let content = file.content;
     const fileRepairs: AppliedRepairNote[] = [];
-    const markupFile = isHtmlFile(file.path);
-    const cssCapable = isCssFile(file.path) || (markupFile && !hasDedicatedCss);
-    const hasInlineStyle = isCssFile(file.path) || /<style[\s>]/i.test(content) || /style\s*=/i.test(content);
+    const markupFile = isMarkupFile(file.path);
+    const cssFile = isCssFile(file.path);
+    const cssCapable = cssFile || (markupFile && !hasDedicatedCss);
 
-    // 1. APCA Contrast repair via solveIR OKLCH binary search (CSS color, CSS custom properties, Tailwind utilities)
-    if (failingKinds.has("apca_contrast")) {
-      if (cssCapable || hasInlineStyle) {
-        for (const [origHex, info] of colorRepairs.entries()) {
-          const res = replaceCssHexColor(content, origHex, info.repairedHex, referencedColorVars);
-          if (res.count > 0) {
-            content = res.next;
-            fileRepairs.push({
-              checkKind: "apca_contrast",
-              filePath: file.path,
-              summary: `Reconciled ${origHex} -> ${info.repairedHex} (${info.achievedLc.toFixed(1)} Lc on ${info.bgHex}) preserving OKLCH hue.`,
-              before: origHex,
-              after: info.repairedHex
+    const repairCtx: CssRepairContext = {
+      filePath: file.path,
+      failingKinds,
+      colorRepairs,
+      referencedColorVars,
+      targetRowHeight,
+      isDarkBg,
+      minApcaLc,
+      pageBgHex: pageBg
+    };
+
+    let matchedHitTargetRule = false;
+    let matchedParagraphRule = false;
+    let hasReducedMotion = false;
+
+    // 1. AST CSS repairs on standalone stylesheets or embedded `<style>` blocks
+    if (cssFile) {
+      const cssRes = repairCssStylesheetAst(content, repairCtx);
+      content = cssRes.next;
+      fileRepairs.push(...cssRes.repairs);
+      matchedHitTargetRule = cssRes.matchedHitTargetRule;
+      matchedParagraphRule = cssRes.matchedParagraphRule;
+      hasReducedMotion = cssRes.hasReducedMotion;
+    } else if (markupFile) {
+      const styleBlocks = extractEmbeddedStyleBlocks(content);
+      if (styleBlocks.length > 0) {
+        const blockEdits: TextSpanEdit[] = [];
+        for (const block of styleBlocks) {
+          const blockRes = repairCssStylesheetAst(block.content, repairCtx);
+          if (blockRes.next !== block.content) {
+            blockEdits.push({
+              start: block.contentStart,
+              end: block.contentEnd,
+              replacement: blockRes.next
             });
           }
+          fileRepairs.push(...blockRes.repairs);
+          matchedHitTargetRule = matchedHitTargetRule || blockRes.matchedHitTargetRule;
+          matchedParagraphRule = matchedParagraphRule || blockRes.matchedParagraphRule;
+          hasReducedMotion = hasReducedMotion || blockRes.hasReducedMotion;
         }
+        content = applySpanEdits(content, blockEdits);
       }
-      if (markupFile) {
-        const twRes = repairTailwindContrastUtilities(content, isDarkBg);
-        if (twRes.count > 0) {
-          content = twRes.next;
-          fileRepairs.push({
-            checkKind: "apca_contrast",
-            filePath: file.path,
-            summary: `Upgraded ${twRes.count} low-contrast Tailwind text utility class(es) for APCA compliance.`
-          });
-        }
-      }
+
+      // 2. AST JSX/TSX/HTML/Vue/Svelte Tailwind repairs
+      const twRes = repairMarkupTailwindAst(content, repairCtx);
+      content = twRes.next;
+      fileRepairs.push(...twRes.repairs);
     }
 
-    // 2. Minimum hit target (>= 24x24 px) across CSS and Tailwind utilities
-    if (failingKinds.has("min_hit_target")) {
-      if (cssCapable || hasInlineStyle) {
-        const before = content;
-        content = content.replace(
-          /([^{}]*(?:button|btn|link|action|control|nav\s+a|\ba\b)[^{}]*\{)([^}]*)(\})/gi,
-          (_m, head: string, body: string, tail: string) => {
-            let nextBody = body.replace(
-              /\b(height|min-height|width|min-width)\s*:\s*(\d+(?:\.\d+)?)px/gi,
-              (decl, prop: string, valStr: string) => {
-                const val = parseFloat(valStr);
-                if (val > 0 && val < 24) {
-                  return `${prop}: 24px`;
-                }
-                return decl;
-              }
-            );
-            if (!/\bmin-height\s*:/i.test(nextBody) && !/\bheight\s*:/i.test(nextBody)) {
-              nextBody = `${nextBody.trimEnd()} min-height: 24px; min-width: 24px; `;
-            }
-            return `${head}${nextBody}${tail}`;
-          }
-        );
-        if (content === before && cssCapable) {
-          content = injectCssSnippet(
-            file.path,
-            content,
-            "button, a[href], [role=\"button\"] { min-width: 24px; min-height: 24px; }"
-          );
-        }
-        if (content !== before) {
-          fileRepairs.push({
-            checkKind: "min_hit_target",
-            filePath: file.path,
-            summary: "Raised interactive hit target dimensions to >= 24x24 px."
-          });
-        }
-      }
-      if (markupFile) {
-        const twHit = repairTailwindHitTargets(content);
-        if (twHit.count > 0) {
-          content = twHit.next;
-          fileRepairs.push({
-            checkKind: "min_hit_target",
-            filePath: file.path,
-            summary: `Upgraded ${twHit.count} tiny Tailwind control size utility class(es) to >= 24px.`
-          });
-        }
-      }
-    }
-
-    // 3. Row same size (equalize sibling toolbar control heights across CSS and Tailwind)
-    if (failingKinds.has("row_same_size")) {
-      if (cssCapable || hasInlineStyle) {
-        const before = content;
-        content = content.replace(
-          /([^{}]*(?:button|\.btn[a-z0-9_-]*|\.toolbar\s+\S+|\.dock\s+\S+)[^{}]*\{)([^}]*)(\})/gi,
-          (_m, head: string, body: string, tail: string) => {
-            if (!/\bheight\s*:/i.test(body)) return `${head}${body}${tail}`;
-            const nextBody = body.replace(
-              /\bheight\s*:\s*\d+(?:\.\d+)?px/gi,
-              `height: ${targetRowHeight}px`
-            );
-            return `${head}${nextBody}${tail}`;
-          }
-        );
-        if (content !== before) {
-          fileRepairs.push({
-            checkKind: "row_same_size",
-            filePath: file.path,
-            summary: `Equalized sibling control row height to ${targetRowHeight}px.`
-          });
-        }
-      }
-      if (markupFile) {
-        const twRow = repairTailwindRowHeights(content, targetRowHeight);
-        if (twRow.count > 0) {
-          content = twRow.next;
-          fileRepairs.push({
-            checkKind: "row_same_size",
-            filePath: file.path,
-            summary: `Equalized ${twRow.count} Tailwind button height utility class(es) to ${mapHeightPxToTailwindClass(targetRowHeight)}.`
-          });
-        }
-      }
-    }
-
-    // 3b. Motion zero layout shift and hover wash-only repair (CSS + Tailwind)
-    if (failingKinds.has("motion_zero_layout_shift") || failingKinds.has("hover_wash_only")) {
-      const checkLabel = failingKinds.has("motion_zero_layout_shift")
-        ? "motion_zero_layout_shift"
-        : "hover_wash_only";
-      if (cssCapable || hasInlineStyle) {
-        const cssShift = repairCssHoverAndFocusShifts(content, isDarkBg);
-        if (cssShift.count > 0) {
-          content = cssShift.next;
-          fileRepairs.push({
-            checkKind: checkLabel,
-            filePath: file.path,
-            summary: `Rewrote ${cssShift.count} layout-shifting :hover/:focus rule(s) to layout-stable wash/outline.`
-          });
-        }
-      }
-      if (markupFile) {
-        const twShift = repairTailwindHoverAndFocusShifts(content, isDarkBg);
-        if (twShift.count > 0) {
-          content = twShift.next;
-          fileRepairs.push({
-            checkKind: checkLabel,
-            filePath: file.path,
-            summary: `Rewrote ${twShift.count} layout-shifting Tailwind hover/focus class list(s) to calm wash/outline.`
-          });
-        }
-      }
-    }
-
-    // 4. Typographic measure bounds (max-width: 68ch + readable line-height)
-    if (failingKinds.has("typographic_measure_bounds") && (cssCapable || hasInlineStyle)) {
-      const before = content;
-      let matchedParagraphRule = false;
-      content = content.replace(
-        /((?:^|[}\n\r])\s*(?:p(?:\.[a-z0-9_-]+)?|\.lead|\.article|\.prose)[^{]*\{)([^}]*)(\})/gi,
-        (_m, head: string, body: string, tail: string) => {
-          matchedParagraphRule = true;
-          let nextBody = body;
-          // Replace overly wide pixel widths (> 680px) with 68ch measure
-          nextBody = nextBody.replace(/\bwidth\s*:\s*(\d+(?:\.\d+)?)px\s*;?/gi, (decl, pxStr: string) => {
-            return parseFloat(pxStr) > 680 ? "max-width: 68ch; width: auto;" : decl;
-          });
-          if (!/\bmax-width\s*:/i.test(nextBody)) {
-            nextBody = `${nextBody.trimEnd()} max-width: 68ch; `;
-          } else {
-            nextBody = nextBody.replace(/\bmax-width\s*:\s*(\d+(?:\.\d+)?)(ch|px)/gi, (decl, nStr: string, unit: string) => {
-              const n = parseFloat(nStr);
-              if ((unit === "ch" && n > 80) || (unit === "px" && n > 680)) {
-                return "max-width: 68ch";
-              }
-              return decl;
-            });
-          }
-          nextBody = nextBody.replace(/\bline-height\s*:\s*(\d+(?:\.\d+)?)(?!\w)/gi, (decl, lhStr: string) => {
-            return parseFloat(lhStr) < 1.25 ? "line-height: 1.5" : decl;
-          });
-          return `${head}${nextBody}${tail}`;
-        }
+    // 3. Fallback CSS injections when no existing rule matched a required physical invariant
+    if (
+      failingKinds.has("min_hit_target") &&
+      cssCapable &&
+      !matchedHitTargetRule &&
+      !fileRepairs.some((r) => r.checkKind === "min_hit_target")
+    ) {
+      const next = injectCssSnippet(
+        file.path,
+        content,
+        'button, a[href], [role="button"] { min-width: 24px; min-height: 24px; }'
       );
-      if (!matchedParagraphRule && cssCapable) {
-        content = injectCssSnippet(file.path, content, "p { max-width: 68ch; line-height: 1.5; }");
+      if (next !== content) {
+        content = next;
+        fileRepairs.push({
+          checkKind: "min_hit_target",
+          filePath: file.path,
+          summary: "Raised interactive hit target dimensions to >= 24x24 px."
+        });
       }
-      if (content !== before) {
+    }
+
+    if (
+      failingKinds.has("typographic_measure_bounds") &&
+      cssCapable &&
+      !matchedParagraphRule &&
+      !fileRepairs.some((r) => r.checkKind === "typographic_measure_bounds")
+    ) {
+      const next = injectCssSnippet(file.path, content, "p { max-width: 68ch; line-height: 1.5; }");
+      if (next !== content) {
+        content = next;
         fileRepairs.push({
           checkKind: "typographic_measure_bounds",
           filePath: file.path,
@@ -883,12 +1055,7 @@ export function synthesizeDeterministicPatches(
       }
     }
 
-    // 5. Reduced motion media query declaration
-    if (
-      failingKinds.has("reduced_motion_declared") &&
-      cssCapable &&
-      !/prefers-reduced-motion/i.test(content)
-    ) {
+    if (failingKinds.has("reduced_motion_declared") && cssCapable && !hasReducedMotion) {
       const reducedSnippet = [
         "@media (prefers-reduced-motion: reduce) {",
         "  *, *::before, *::after {",
@@ -908,9 +1075,9 @@ export function synthesizeDeterministicPatches(
       }
     }
 
-    // 6. Copy hygiene fixes (em dash, middle dots, banned filler)
+    // 4. Copy hygiene repairs (em dash, middle dots, banned filler)
     if (
-      (isHtmlFile(file.path) || isProseFile(file.path)) &&
+      (markupFile || isProseFile(file.path)) &&
       (failingKinds.has("no_em_dash") ||
         failingKinds.has("no_middle_dots") ||
         failingKinds.has("no_banned_filler"))
