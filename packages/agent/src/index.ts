@@ -9,6 +9,7 @@ export * from "./eval.js";
 export * from "./distill.js";
 export * from "./train.js";
 export * from "./init.js";
+export * from "./doctor.js";
 export * from "./daemon.js";
 export * from "./hooks.js";
 export * from "./mcp.js";

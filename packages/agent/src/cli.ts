@@ -38,6 +38,7 @@ import { verifyTarget } from "./verify.js";
 import { runPalateFix } from "./fix.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 import { discoverSessionDirectories, runPalateInit } from "./init.js";
+import { formatPalateDoctorReport, runPalateDoctor } from "./doctor.js";
 import {
   handlePostEditHook,
   handlePreEditHook,
@@ -93,6 +94,7 @@ const HELP_TEXT = [
   "",
   "Commands:",
   "  palate init [--global] [--dry-run] [--skip-agents] [--home-dir <dir>]",
+  "  palate doctor [--json] [--home-dir <dir>] [--global-store-dir <dir>] [--skip-local-probe]",
   "  palate record --owner-words <text> --before <text> --after <text> [--global] [--platform web] [--surface <name>] [--polarity <p>] [--density-band <d>] [--scope-level surface|platform|product|global]",
   "  palate daemon install|status|logs|stop [--dry-run] [--interval 15] [--lines 50] [--platform darwin|linux]",
   "  palate hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]",
@@ -140,6 +142,21 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       return { exitCode: 0, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: "" };
     }
     return { exitCode: 0, stdout: `${result.summary}\n`, stderr: "" };
+  }
+
+  if (cmd === "doctor") {
+    const report = await runPalateDoctor({
+      repoRoot,
+      storeDir,
+      globalStoreDir,
+      homeDir: homeDirFlag,
+      skipLocalProbe: hasFlag(argv, "--skip-local-probe")
+    });
+    const exitCode = report.ok ? 0 : 1;
+    if (hasFlag(argv, "--json")) {
+      return { exitCode, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr: "" };
+    }
+    return { exitCode, stdout: `${formatPalateDoctorReport(report)}\n`, stderr: "" };
   }
 
   if (cmd === "record") {

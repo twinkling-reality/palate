@@ -1,9 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import type { PreferenceTrajectory } from "@palate/ir";
-import { PalateStore } from "../src/index.js";
+import { PalateStore, inspectStoreHealth } from "../src/index.js";
 
 const tempDirs: string[] = [];
 
@@ -119,6 +120,126 @@ describe("@palate/store append-only SQLite WAL provenance ledger", () => {
     expect(progress).toHaveLength(1);
     expect(progress[0]?.stage).toBe("unaided");
     expect(progress[0]?.evidenceTrajectoryIds).toEqual(["traj:v1", "traj:v2", "traj:v3"]);
+    store.close();
+  });
+
+  it("detects tampered ledger_events rows with exact failing event index and hash", () => {
+    const dir = createTempStoreDir();
+    const store = new PalateStore(dir);
+    store.recordTrajectory(sampleTrajectory("traj:t1"), "owner");
+    store.recordTrajectory(
+      sampleTrajectory("traj:t2", {
+        recordedAt: "2026-12-18T13:00:00.000Z",
+        ownerWords: "Keep dock controls uniform at 34px."
+      }),
+      "owner"
+    );
+    store.recordCraftProgress("craft:opens-on-controls", "met", "traj:t1", "owner");
+    expect(store.verifyLedgerChain().ok).toBe(true);
+    store.close();
+
+    // Tamper directly with row #2 payload_json in SQLite
+    const rawDb = new DatabaseSync(join(dir, "palate.db"));
+    try {
+      rawDb
+        .prepare("UPDATE ledger_events SET payload_json = ? WHERE seq = 2")
+        .run(JSON.stringify({ tampered: true }));
+    } finally {
+      rawDb.close();
+    }
+
+    const health = inspectStoreHealth(dir);
+    expect(health.exists).toBe(true);
+    expect(health.integrity.ok).toBe(false);
+    expect(health.integrity.brokenAtSeq).toBe(2);
+    expect(health.integrity.brokenAtIndex).toBe(1);
+    expect(health.integrity.brokenEventId).toMatch(/^evt:/);
+    expect(health.integrity.expectedHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(health.integrity.actualHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(health.integrity.expectedHash).not.toBe(health.integrity.actualHash);
+  });
+
+  it("inspects store health metrics without creating missing directories", () => {
+    const missingDir = join(tmpdir(), `palate-missing-health-${Date.now()}`);
+    const emptyHealth = inspectStoreHealth(missingDir);
+    expect(emptyHealth.exists).toBe(false);
+    expect(emptyHealth.integrity.ok).toBe(true);
+    expect(emptyHealth.events).toBe(0);
+    expect(existsSync(missingDir)).toBe(false);
+
+    const dir = createTempStoreDir();
+    const store = new PalateStore(dir);
+    store.recordTrajectory(
+      sampleTrajectory("traj:h1", {
+        context: {
+          productType: "dev_tool",
+          platform: "web",
+          surface: "inspector_drawer",
+          formFactor: "laptop",
+          occasion: "inspect",
+          polarity: "light",
+          densityBand: "airy"
+        }
+      }),
+      "owner"
+    );
+    store.recordTrajectory(
+      sampleTrajectory("traj:h2", {
+        recordedAt: "2026-12-18T14:00:00.000Z",
+        context: {
+          productType: "pro_workbench",
+          platform: "web",
+          surface: "command_bar",
+          formFactor: "desktop",
+          occasion: "editing",
+          polarity: "dark",
+          densityBand: "dense"
+        }
+      }),
+      "owner",
+      { supersedesId: "traj:h1" }
+    );
+    // Narrow active check on h2 by logging one false alarm
+    store.recordLaterKeptEvaluation("chk:traj:h2", false, "verifier");
+    store.recordModelUsage({
+      tier: "tier1",
+      preset: "nebius-nemotron-nano",
+      model: "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B",
+      operation: "review",
+      promptTokens: 400,
+      completionTokens: 120,
+      estimatedCostUsd: 0.0025,
+      latencyMs: 140,
+      isLocal: false
+    });
+    const now = "2026-12-18T15:00:00.000Z";
+    store.saveTastePosterior({
+      totalComparisons: 4,
+      updatedAt: now,
+      axes: {
+        surfaceSeparation: { axis: "surfaceSeparation", mean: 0.25, variance: 0.03, comparisons: 2, updatedAt: now },
+        spatialDensity: { axis: "spatialDensity", mean: 0.72, variance: 0.03, comparisons: 2, updatedAt: now },
+        chromaticRestraint: { axis: "chromaticRestraint", mean: 0.5, variance: 0.12, comparisons: 0, updatedAt: now },
+        typographicContrast: { axis: "typographicContrast", mean: 0.5, variance: 0.12, comparisons: 0, updatedAt: now },
+        cornerGeometry: { axis: "cornerGeometry", mean: 0.5, variance: 0.12, comparisons: 0, updatedAt: now },
+        hierarchySharpness: { axis: "hierarchySharpness", mean: 0.5, variance: 0.12, comparisons: 0, updatedAt: now },
+        motionPhysics: { axis: "motionPhysics", mean: 0.5, variance: 0.12, comparisons: 0, updatedAt: now },
+        voiceTerseness: { axis: "voiceTerseness", mean: 0.5, variance: 0.12, comparisons: 0, updatedAt: now }
+      }
+    });
+
+    const health = store.inspectStoreHealth();
+    expect(health.exists).toBe(true);
+    expect(health.integrity.ok).toBe(true);
+    expect(health.events).toBe(4);
+    expect(health.trajectories).toEqual({ total: 2, active: 1, superseded: 1 });
+    expect(health.regimes.count).toBe(1);
+    expect(health.checks.narrowed).toBe(1);
+    expect(health.checks.detached).toBe(1);
+    expect(health.posterior.initialized).toBe(true);
+    expect(health.posterior.totalComparisons).toBe(4);
+    expect(health.posterior.meanCertainty).toBeCloseTo(0.125, 3);
+    expect(health.modelUsage.remoteSpendUsd).toBeCloseTo(0.0025, 6);
     store.close();
   });
 });

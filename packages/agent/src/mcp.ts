@@ -34,6 +34,7 @@ import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
 import { verifyTarget } from "./verify.js";
 import { runPalateFix } from "./fix.js";
+import { runPalateDoctor } from "./doctor.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 
 export interface PalateMcpOptions {
@@ -612,6 +613,29 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
     }
   );
   registeredTools.push("palate_fix_render");
+
+  server.tool(
+    "palate_doctor",
+    "Inspect read-only local Palate health: SQLite SHA-256 hash-chain integrity, active regimes, 8-axis posterior certainty, Chromium/ffmpeg/Ollama/MLX availability, coding agent wiring, and remote spend budget.",
+    {
+      homeDir: z.string().optional(),
+      globalStoreDir: z.string().optional(),
+      skipLocalProbe: z.boolean().default(false)
+    },
+    async (args) => {
+      const report = await runPalateDoctor({
+        repoRoot,
+        storeDir,
+        homeDir: args.homeDir,
+        globalStoreDir: args.globalStoreDir,
+        skipLocalProbe: args.skipLocalProbe
+      });
+      return {
+        content: [{ type: "text", text: JSON.stringify(report, null, 2) }]
+      };
+    }
+  );
+  registeredTools.push("palate_doctor");
 
   return { server, registeredTools };
 }

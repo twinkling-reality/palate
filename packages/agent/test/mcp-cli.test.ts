@@ -28,7 +28,8 @@ describe("@palate/agent MCP server and CLI", () => {
         "palate_dissect_file",
         "palate_compose",
         "palate_list_graph",
-        "palate_fix_render"
+        "palate_fix_render",
+        "palate_doctor"
       ]);
 
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -104,6 +105,15 @@ describe("@palate/agent MCP server and CLI", () => {
       const graphJson = JSON.parse((graphRes.content as Array<{ text: string }>)[0]!.text);
       expect(graphJson.counts.activeSources).toBe(14);
       expect(graphJson.counts.trajectories).toBeGreaterThanOrEqual(6);
+
+      const doctorRes = await client.callTool({
+        name: "palate_doctor",
+        arguments: { skipLocalProbe: true }
+      });
+      expect(doctorRes.isError).toBeFalsy();
+      const doctorJson = JSON.parse((doctorRes.content as Array<{ text: string }>)[0]!.text);
+      expect(doctorJson.ok).toBe(true);
+      expect(doctorJson.workspaceStore.integrity.ok).toBe(true);
 
       await client.close();
       await server.close();

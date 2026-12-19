@@ -160,8 +160,9 @@ describe("Track 3: Closed-loop deterministic self-repair (palate fix & palate_fi
       repoRoot: REPO_ROOT,
       storeDir
     });
-    expect(registeredTools).toHaveLength(8);
+    expect(registeredTools).toHaveLength(9);
     expect(registeredTools).toContain("palate_fix_render");
+    expect(registeredTools).toContain("palate_doctor");
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "palate-fix-test-client", version: "0.3.0" });

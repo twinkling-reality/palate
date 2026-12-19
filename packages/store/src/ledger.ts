@@ -1,10 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { appendFileSync, mkdirSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   TASTE_AXIS_IDS,
   advanceCraftStage,
+  classifyTrajectoryRegime,
   parseDesignIR,
   parsePreferenceTrajectory,
   resolveTrajectoryMedium,
@@ -49,7 +50,55 @@ export interface LedgerIntegrityReport {
   eventCount: number;
   headHash: string;
   brokenAtSeq?: number;
+  brokenAtIndex?: number;
+  brokenEventId?: string;
+  expectedHash?: string;
+  actualHash?: string;
   reason?: string;
+}
+
+export interface StoreHealthAxisSummary {
+  mean: number;
+  variance: number;
+  certainty: number;
+  comparisons: number;
+}
+
+export interface StoreHealthReport {
+  storeDir: string;
+  dbPath: string;
+  exists: boolean;
+  integrity: LedgerIntegrityReport;
+  events: number;
+  sources: {
+    total: number;
+    active: number;
+    superseded: number;
+  };
+  skills: number;
+  trajectories: {
+    total: number;
+    active: number;
+    superseded: number;
+  };
+  regimes: {
+    count: number;
+    byKey: Record<string, number>;
+  };
+  checks: {
+    total: number;
+    active: number;
+    narrowed: number;
+    detached: number;
+    pending: number;
+  };
+  posterior: {
+    initialized: boolean;
+    totalComparisons: number;
+    meanCertainty: number;
+    byAxis: Record<TasteAxisId, StoreHealthAxisSummary>;
+  };
+  modelUsage: ModelUsageSummary;
 }
 
 export interface WatcherOffsetState {
@@ -604,14 +653,19 @@ export class PalateStore {
     }>;
 
     let expectedPrev = GENESIS_HASH;
-    for (const row of rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]!;
       if (row.prev_hash !== expectedPrev) {
         return {
           ok: false,
           eventCount: rows.length,
           headHash: expectedPrev,
           brokenAtSeq: row.seq,
-          reason: `prev_hash mismatch at seq ${row.seq}`
+          brokenAtIndex: i,
+          brokenEventId: row.event_id,
+          expectedHash: expectedPrev,
+          actualHash: row.prev_hash,
+          reason: `prev_hash mismatch at index ${i} (seq ${row.seq})`
         };
       }
       const recomputed = hashEvent(
@@ -628,7 +682,11 @@ export class PalateStore {
           eventCount: rows.length,
           headHash: expectedPrev,
           brokenAtSeq: row.seq,
-          reason: `hash mismatch at seq ${row.seq}`
+          brokenAtIndex: i,
+          brokenEventId: row.event_id,
+          expectedHash: recomputed,
+          actualHash: row.hash,
+          reason: `hash mismatch at index ${i} (seq ${row.seq})`
         };
       }
       expectedPrev = row.hash;
@@ -638,6 +696,91 @@ export class PalateStore {
       ok: true,
       eventCount: rows.length,
       headHash: expectedPrev
+    };
+  }
+
+  verifyLedgerChain(): LedgerIntegrityReport {
+    return this.verifyLedgerIntegrity();
+  }
+
+  inspectStoreHealth(): StoreHealthReport {
+    const integrity = this.verifyLedgerChain();
+    const allSources = this.listSources({ includeSuperseded: true });
+    const activeSources = allSources.filter((s) => s.source.standing !== "superseded");
+    const allSkills = this.listSkills();
+    const allTrajectories = this.listTrajectories({ includeSuperseded: true });
+    const activeTrajectories = allTrajectories.filter((t) => t.standing === "active");
+    const supersededTrajectories = allTrajectories.length - activeTrajectories.length;
+
+    const regimeCounts: Record<string, number> = {};
+    for (const traj of activeTrajectories) {
+      const regime = classifyTrajectoryRegime(traj);
+      regimeCounts[regime.key] = (regimeCounts[regime.key] ?? 0) + 1;
+    }
+
+    const allChecks = this.listChecks({ activeOnly: false });
+    let activeChecks = 0;
+    let narrowedChecks = 0;
+    let detachedChecks = 0;
+    let pendingChecks = 0;
+    for (const chk of allChecks) {
+      if (chk.gateState === "active") activeChecks++;
+      else if (chk.gateState === "narrowed") narrowedChecks++;
+      else if (chk.gateState === "detached") detachedChecks++;
+      else pendingChecks++;
+    }
+
+    const posteriorState = this.getTastePosterior();
+    const PRIOR_VAR = 0.12;
+    const byAxis = {} as Record<TasteAxisId, StoreHealthAxisSummary>;
+    let certaintySum = 0;
+    for (const axis of TASTE_AXIS_IDS) {
+      const entry = posteriorState?.axes[axis];
+      const variance = entry?.variance ?? PRIOR_VAR;
+      const mean = entry?.mean ?? 0.5;
+      const comparisons = entry?.comparisons ?? 0;
+      const ratio = Math.sqrt(Math.max(0, variance)) / Math.sqrt(PRIOR_VAR);
+      const certainty = Math.round(Math.max(0, Math.min(1, 1 - ratio)) * 10000) / 10000;
+      certaintySum += certainty;
+      byAxis[axis] = { mean, variance, certainty, comparisons };
+    }
+    const meanCertainty = Math.round((certaintySum / TASTE_AXIS_IDS.length) * 10000) / 10000;
+
+    return {
+      storeDir: this.storeDir,
+      dbPath: this.dbPath,
+      exists: true,
+      integrity,
+      events: integrity.eventCount,
+      sources: {
+        total: allSources.length,
+        active: activeSources.length,
+        superseded: allSources.length - activeSources.length
+      },
+      skills: allSkills.length,
+      trajectories: {
+        total: allTrajectories.length,
+        active: activeTrajectories.length,
+        superseded: supersededTrajectories
+      },
+      regimes: {
+        count: Object.keys(regimeCounts).length,
+        byKey: regimeCounts
+      },
+      checks: {
+        total: allChecks.length,
+        active: activeChecks,
+        narrowed: narrowedChecks,
+        detached: detachedChecks,
+        pending: pendingChecks
+      },
+      posterior: {
+        initialized: posteriorState !== null,
+        totalComparisons: posteriorState?.totalComparisons ?? 0,
+        meanCertainty,
+        byAxis
+      },
+      modelUsage: this.getModelUsageSummary()
     };
   }
 
@@ -999,5 +1142,56 @@ export class PalateStore {
 
   close(): void {
     this.db.close();
+  }
+}
+
+/**
+ * Inspects ledger integrity, counts, regimes, checks, posterior certainty, and model spend
+ * for a store directory without creating missing directories or databases.
+ */
+export function inspectStoreHealth(storeDir: string): StoreHealthReport {
+  const resolvedDir = resolve(storeDir);
+  const dbPath = join(resolvedDir, "palate.db");
+  if (!existsSync(dbPath)) {
+    const byAxis = {} as Record<TasteAxisId, StoreHealthAxisSummary>;
+    for (const axis of TASTE_AXIS_IDS) {
+      byAxis[axis] = { mean: 0.5, variance: 0.12, certainty: 0, comparisons: 0 };
+    }
+    return {
+      storeDir: resolvedDir,
+      dbPath,
+      exists: false,
+      integrity: {
+        ok: true,
+        eventCount: 0,
+        headHash: GENESIS_HASH
+      },
+      events: 0,
+      sources: { total: 0, active: 0, superseded: 0 },
+      skills: 0,
+      trajectories: { total: 0, active: 0, superseded: 0 },
+      regimes: { count: 0, byKey: {} },
+      checks: { total: 0, active: 0, narrowed: 0, detached: 0, pending: 0 },
+      posterior: {
+        initialized: false,
+        totalComparisons: 0,
+        meanCertainty: 0,
+        byAxis
+      },
+      modelUsage: {
+        totalCalls: 0,
+        totalPromptTokens: 0,
+        totalCompletionTokens: 0,
+        remoteSpendUsd: 0,
+        byTier: {}
+      }
+    };
+  }
+
+  const store = new PalateStore(resolvedDir);
+  try {
+    return store.inspectStoreHealth();
+  } finally {
+    store.close();
   }
 }
