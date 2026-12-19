@@ -7,6 +7,7 @@ export * from "./router.js";
 export * from "./vlmDissect.js";
 export * from "./eval.js";
 export * from "./distill.js";
+export * from "./train.js";
 export * from "./init.js";
 export * from "./daemon.js";
 export * from "./hooks.js";

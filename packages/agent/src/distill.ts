@@ -2,16 +2,20 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  classifyTrajectoryRegime,
   resolveTrajectoryMedium,
   type MediumKind,
   type PreferenceTrajectory
 } from "@palate/ir";
+import { DEFAULT_MEDIUM_REGISTRY, evaluateRenderCheck } from "@palate/solver";
 import { redactText } from "@palate/dissect";
 import {
   MODEL_PROVIDER_PRESETS,
   type ModelUsage,
   type ModelWorker
 } from "./critic.js";
+
+export type DistillationPairBucket = "deterministic_fixed" | "subjective_boundary";
 
 export interface DistillationOptions {
   outDir: string;
@@ -32,6 +36,10 @@ export interface DistillDpoPair {
     platform: string;
     surface: string;
     productType: string;
+    regimeKey: string;
+    regimeLabel: string;
+    pairBucket: DistillationPairBucket;
+    separatingTier0Checks: string[];
     ontologyTags: string[];
     craftConceptIds: string[];
     activeChecks: string[];
@@ -49,6 +57,8 @@ export interface DistillSftExample {
     medium: MediumKind;
     platform: string;
     surface: string;
+    regimeKey: string;
+    pairBucket: DistillationPairBucket;
     teacherEnriched: boolean;
   };
 }
@@ -64,6 +74,14 @@ export interface DistillationHealthReport {
   chronologicalSplitVerified: boolean;
   trainMaxTimestamp: string | null;
   valMinTimestamp: string | null;
+  deterministicFixedCount: number;
+  subjectiveBoundaryCount: number;
+  subjectivePairRatio: number;
+  subjectiveTrainCount: number;
+  subjectiveValCount: number;
+  subjectiveChronologicalSplitVerified: boolean;
+  subjectiveTrainMaxTimestamp: string | null;
+  subjectiveValMinTimestamp: string | null;
   minRecommendedPairs: number;
   filteredOut: {
     superseded: number;
@@ -73,6 +91,8 @@ export interface DistillationHealthReport {
   byMedium: Record<string, number>;
   byPlatform: Record<string, number>;
   bySurface: Record<string, number>;
+  byRegime: Record<string, number>;
+  subjectiveByRegime: Record<string, number>;
   teacherEnrichedCount: number;
   teacherUsage: ModelUsage;
   warnings: string[];
@@ -83,6 +103,8 @@ export interface DistillationBundleResult {
   files: {
     dpoTrain: string;
     dpoVal: string;
+    subjectiveDpoTrain: string;
+    subjectiveDpoVal: string;
     sftTrain: string;
     sftVal: string;
     healthReport: string;
@@ -92,10 +114,14 @@ export interface DistillationBundleResult {
   health: DistillationHealthReport;
 }
 
-function buildDpoPrompt(traj: PreferenceTrajectory, medium: MediumKind): string {
+function r4(n: number): number {
+  return Math.round(n * 10000) / 10000;
+}
+
+function buildDpoPrompt(traj: PreferenceTrajectory, medium: MediumKind, regimeKey: string): string {
   return redactText(
     [
-      `Design task context: medium=${medium}, product=${traj.context.productType}, platform=${traj.context.platform}, surface=${traj.context.surface}, formFactor=${traj.context.formFactor}, occasion=${traj.context.occasion}.`,
+      `Design task context: medium=${medium}, regime=${regimeKey}, product=${traj.context.productType}, platform=${traj.context.platform}, surface=${traj.context.surface}, formFactor=${traj.context.formFactor}, occasion=${traj.context.occasion}.`,
       `Owner intent: ${traj.ownerWords}`
     ].join(" ")
   );
@@ -112,14 +138,72 @@ function toJsonl(items: readonly unknown[]): string {
   return `${items.map((x) => JSON.stringify(x)).join("\n")}\n`;
 }
 
-function renderTrlDpoConfigYaml(baseModel: string): string {
+/**
+ * Classifies whether a trajectory pair is already separated by deterministic Tier 0
+ * checks (`deterministic_fixed`) or represents a genuine subjective taste boundary
+ * (`subjective_boundary`) suitable for DPO fine-tuning.
+ */
+export function classifyDistillationPair(
+  traj: PreferenceTrajectory,
+  medium: MediumKind
+): { bucket: DistillationPairBucket; separatingTier0Checks: string[] } {
+  const separating = new Set<string>();
+
+  // 1. Check active or narrowed acceptance-gated checks already verified on this trajectory
+  for (const chk of traj.synthesizedChecks) {
+    if (
+      (chk.gateState === "active" || chk.gateState === "narrowed") &&
+      chk.verifiedOnTeachingPair.failedBefore &&
+      chk.verifiedOnTeachingPair.passedAfter
+    ) {
+      separating.add(chk.kind);
+    }
+  }
+
+  // 2. Run all Tier 0 deterministic checks for the trajectory's medium across before/after observations
+  if (traj.beforeRejected && traj.afterKept) {
+    const candidateSpecs: Array<{
+      kind: string;
+      params: Record<string, string | number | boolean | string[]>;
+    }> = DEFAULT_MEDIUM_REGISTRY.listCheckKinds(medium).map((kind) => ({
+      kind,
+      params: {}
+    }));
+    for (const chk of traj.synthesizedChecks) {
+      if (!candidateSpecs.some((s) => s.kind === chk.kind)) {
+        candidateSpecs.push({ kind: chk.kind, params: chk.params });
+      }
+    }
+
+    for (const spec of candidateSpecs) {
+      const beforeRes = evaluateRenderCheck(spec, traj.beforeRejected);
+      if (beforeRes.pass) continue;
+      const afterRes = evaluateRenderCheck(spec, traj.afterKept, traj.beforeRejected);
+      if (afterRes.pass) {
+        separating.add(spec.kind);
+      }
+    }
+  }
+
+  const separatingTier0Checks = [...separating].sort();
+  return {
+    bucket: separatingTier0Checks.length > 0 ? "deterministic_fixed" : "subjective_boundary",
+    separatingTier0Checks
+  };
+}
+
+function renderTrlDpoConfigYaml(
+  baseModel: string,
+  trainDatasetPath: string,
+  evalDatasetPath: string
+): string {
   return [
     "# Palate TRL DPO LoRA configuration targeting Nebius GPU instances",
     `model_name_or_path: "${baseModel}"`,
     'torch_dtype: "bfloat16"',
     'attn_implementation: "sdpa"',
-    'train_dataset_path: "dpo_train.jsonl"',
-    'eval_dataset_path: "dpo_val.jsonl"',
+    `train_dataset_path: "${trainDatasetPath}"`,
+    `eval_dataset_path: "${evalDatasetPath}"`,
     'output_dir: "./outputs/palate-taste-dpo-lora"',
     "bf16: true",
     "beta: 0.1",
@@ -152,7 +236,11 @@ function renderTrlDpoConfigYaml(baseModel: string): string {
   ].join("\n");
 }
 
-function renderAxolotlLoraConfigYaml(baseModel: string): string {
+function renderAxolotlLoraConfigYaml(
+  baseModel: string,
+  trainDatasetPath: string,
+  evalDatasetPath: string
+): string {
   return [
     "# Palate Axolotl LoRA configuration targeting Nebius GPU instances",
     `base_model: "${baseModel}"`,
@@ -164,11 +252,11 @@ function renderAxolotlLoraConfigYaml(baseModel: string): string {
     "rl: dpo",
     "rl_beta: 0.1",
     "datasets:",
-    '  - path: "dpo_train.jsonl"',
+    `  - path: "${trainDatasetPath}"`,
     "    type: chatml.argilla",
     "    ds_type: json",
     "test_datasets:",
-    '  - path: "dpo_val.jsonl"',
+    `  - path: "${evalDatasetPath}"`,
     "    type: chatml.argilla",
     "    ds_type: json",
     "sft_warmup_dataset:",
@@ -198,8 +286,9 @@ function renderAxolotlLoraConfigYaml(baseModel: string): string {
 }
 
 /**
- * Prepares a verified, zero-leakage DPO + SFT distillation dataset bundle and
- * ready-to-run TRL / Axolotl LoRA configs targeting Nebius GPU instances.
+ * Prepares a verified, zero-leakage DPO + SFT distillation dataset bundle,
+ * partitioning pairs into deterministic_fixed vs subjective_boundary splits
+ * so fine-tuning focuses capacity on subjective taste boundaries without bleed.
  */
 export async function prepareDistillationBundle(
   trajectories: readonly PreferenceTrajectory[],
@@ -238,7 +327,8 @@ export async function prepareDistillationBundle(
       continue;
     }
     const medium = resolveTrajectoryMedium(traj);
-    const prompt = buildDpoPrompt(traj, medium);
+    const regime = classifyTrajectoryRegime(traj);
+    const prompt = buildDpoPrompt(traj, medium, regime.key);
     const chosen = redactText(traj.afterSummary);
     const rejected = redactText(traj.beforeSummary);
     const fp = pairFingerprint(prompt, chosen, rejected);
@@ -254,10 +344,15 @@ export async function prepareDistillationBundle(
   const byMedium: Record<string, number> = {};
   const byPlatform: Record<string, number> = {};
   const bySurface: Record<string, number> = {};
+  const byRegime: Record<string, number> = {};
+  const subjectiveByRegime: Record<string, number> = {};
 
   const dpoPairs: DistillDpoPair[] = [];
+  const subjectiveDpoPairs: DistillDpoPair[] = [];
   const sftExamples: DistillSftExample[] = [];
 
+  let deterministicFixedCount = 0;
+  let subjectiveBoundaryCount = 0;
   let teacherEnrichedCount = 0;
   const teacherUsage: ModelUsage = {
     promptTokens: 0,
@@ -270,18 +365,29 @@ export async function prepareDistillationBundle(
 
   for (const traj of keptTrajs) {
     const medium = resolveTrajectoryMedium(traj);
+    const regime = classifyTrajectoryRegime(traj);
+    const { bucket, separatingTier0Checks } = classifyDistillationPair(traj, medium);
+
     byMedium[medium] = (byMedium[medium] ?? 0) + 1;
     byPlatform[traj.context.platform] = (byPlatform[traj.context.platform] ?? 0) + 1;
     bySurface[traj.context.surface] = (bySurface[traj.context.surface] ?? 0) + 1;
+    byRegime[regime.key] = (byRegime[regime.key] ?? 0) + 1;
 
-    const prompt = buildDpoPrompt(traj, medium);
+    if (bucket === "deterministic_fixed") {
+      deterministicFixedCount++;
+    } else {
+      subjectiveBoundaryCount++;
+      subjectiveByRegime[regime.key] = (subjectiveByRegime[regime.key] ?? 0) + 1;
+    }
+
+    const prompt = buildDpoPrompt(traj, medium, regime.key);
     const chosen = redactText(traj.afterSummary);
     const rejected = redactText(traj.beforeSummary);
     const activeChecks = traj.synthesizedChecks
       .filter((c) => c.gateState === "active" || c.gateState === "narrowed")
       .map((c) => c.kind);
 
-    dpoPairs.push({
+    const pairRecord: DistillDpoPair = {
       prompt,
       chosen,
       rejected,
@@ -292,11 +398,20 @@ export async function prepareDistillationBundle(
         platform: traj.context.platform,
         surface: traj.context.surface,
         productType: traj.context.productType,
+        regimeKey: regime.key,
+        regimeLabel: regime.label,
+        pairBucket: bucket,
+        separatingTier0Checks,
         ontologyTags: [...traj.ontologyTags],
         craftConceptIds: [...traj.craftConceptIds],
         activeChecks
       }
-    });
+    };
+
+    dpoPairs.push(pairRecord);
+    if (bucket === "subjective_boundary") {
+      subjectiveDpoPairs.push(pairRecord);
+    }
 
     let critiqueRationale = redactText(
       `Kept choice obeys owner preference ("${traj.ownerWords}") and avoids the rejected defect (${rejected}).`
@@ -308,7 +423,7 @@ export async function prepareDistillationBundle(
         system:
           'You write concise one-sentence design critique rationales with zero em dashes. Reply with strict JSON: {"critiqueRationale":"..."}.',
         user: [
-          `Context: medium=${medium}, platform=${traj.context.platform}, surface=${traj.context.surface}`,
+          `Context: medium=${medium}, regime=${regime.key}, platform=${traj.context.platform}, surface=${traj.context.surface}`,
           `Owner note: ${traj.ownerWords}`,
           `Rejected: ${rejected}`,
           `Kept: ${chosen}`,
@@ -356,6 +471,8 @@ export async function prepareDistillationBundle(
         medium,
         platform: traj.context.platform,
         surface: traj.context.surface,
+        regimeKey: regime.key,
+        pairBucket: bucket,
         teacherEnriched: enriched
       }
     });
@@ -376,6 +493,26 @@ export async function prepareDistillationBundle(
   const chronologicalSplitVerified =
     !trainMaxTimestamp || !valMinTimestamp || trainMaxTimestamp <= valMinTimestamp;
 
+  // Subjective-only hard-pair chronological split
+  const subjTotal = subjectiveDpoPairs.length;
+  const subjectiveValCount = subjTotal >= 2 ? Math.max(1, Math.round(subjTotal * valRatio)) : 0;
+  const subjectiveTrainCount = subjTotal - subjectiveValCount;
+  const subjectiveDpoTrain = subjectiveDpoPairs.slice(0, subjectiveTrainCount);
+  const subjectiveDpoVal = subjectiveDpoPairs.slice(subjectiveTrainCount);
+
+  const subjectiveTrainMaxTimestamp =
+    subjectiveDpoTrain.length > 0
+      ? subjectiveDpoTrain[subjectiveDpoTrain.length - 1]!.metadata.recordedAt
+      : null;
+  const subjectiveValMinTimestamp =
+    subjectiveDpoVal.length > 0 ? subjectiveDpoVal[0]!.metadata.recordedAt : null;
+  const subjectiveChronologicalSplitVerified =
+    !subjectiveTrainMaxTimestamp ||
+    !subjectiveValMinTimestamp ||
+    subjectiveTrainMaxTimestamp <= subjectiveValMinTimestamp;
+
+  const subjectivePairRatio = total > 0 ? r4(subjectiveBoundaryCount / total) : 0;
+
   const warnings: string[] = [];
   if (total < minRecommendedPairs) {
     warnings.push(
@@ -392,6 +529,33 @@ export async function prepareDistillationBundle(
     );
   }
 
+  // Per-regime anti-bleed coverage warnings
+  const regimeEntries = Object.entries(byRegime);
+  if (regimeEntries.length === 1 && total > 0) {
+    warnings.push(
+      `Dataset covers only a single taste regime (${regimeEntries[0]![0]}). Cross-regime anti-bleed cannot be verified until trajectories from at least 2 distinct regimes exist.`
+    );
+  } else if (regimeEntries.length >= 2 && total > 0) {
+    const sortedRegimes = [...regimeEntries].sort((a, b) => b[1] - a[1]);
+    const [topRegime, topCount] = sortedRegimes[0]!;
+    const share = topCount / total;
+    if (share > 0.8) {
+      warnings.push(
+        `Regime imbalance detected: ${topRegime} accounts for ${(share * 100).toFixed(1)}% of pairs. Balance secondary regimes to prevent cross-regime anti-bleed regressions.`
+      );
+    }
+  }
+
+  if (total > 0 && subjectiveBoundaryCount === 0) {
+    warnings.push(
+      "All active pairs are already resolved by Tier 0 deterministic checks (deterministic_fixed). Collect subjective boundary pairs before launching fine-tuning."
+    );
+  } else if (total > 0 && subjectivePairRatio < 0.25) {
+    warnings.push(
+      `Only ${(subjectivePairRatio * 100).toFixed(1)}% of pairs are subjective boundaries. Train strictly on subjective_dpo_train.jsonl so LoRA capacity is not spent on Tier 0 math rules.`
+    );
+  }
+
   const health: DistillationHealthReport = {
     generatedAt: new Date().toISOString(),
     baseModel,
@@ -403,6 +567,14 @@ export async function prepareDistillationBundle(
     chronologicalSplitVerified,
     trainMaxTimestamp,
     valMinTimestamp,
+    deterministicFixedCount,
+    subjectiveBoundaryCount,
+    subjectivePairRatio,
+    subjectiveTrainCount,
+    subjectiveValCount,
+    subjectiveChronologicalSplitVerified,
+    subjectiveTrainMaxTimestamp,
+    subjectiveValMinTimestamp,
     minRecommendedPairs,
     filteredOut: {
       superseded: supersededCount,
@@ -412,6 +584,8 @@ export async function prepareDistillationBundle(
     byMedium,
     byPlatform,
     bySurface,
+    byRegime,
+    subjectiveByRegime,
     teacherEnrichedCount,
     teacherUsage,
     warnings
@@ -421,6 +595,8 @@ export async function prepareDistillationBundle(
   const files = {
     dpoTrain: join(options.outDir, "dpo_train.jsonl"),
     dpoVal: join(options.outDir, "dpo_val.jsonl"),
+    subjectiveDpoTrain: join(options.outDir, "subjective_dpo_train.jsonl"),
+    subjectiveDpoVal: join(options.outDir, "subjective_dpo_val.jsonl"),
     sftTrain: join(options.outDir, "sft_train.jsonl"),
     sftVal: join(options.outDir, "sft_val.jsonl"),
     healthReport: join(options.outDir, "dataset_health.json"),
@@ -428,13 +604,28 @@ export async function prepareDistillationBundle(
     axolotlConfig: join(options.outDir, "axolotl_lora_config.yaml")
   };
 
+  const trainDatasetPath =
+    subjectiveTrainCount > 0 ? "subjective_dpo_train.jsonl" : "dpo_train.jsonl";
+  const evalDatasetPath =
+    subjectiveValCount > 0 ? "subjective_dpo_val.jsonl" : "dpo_val.jsonl";
+
   writeFileSync(files.dpoTrain, toJsonl(dpoTrain), "utf8");
   writeFileSync(files.dpoVal, toJsonl(dpoVal), "utf8");
+  writeFileSync(files.subjectiveDpoTrain, toJsonl(subjectiveDpoTrain), "utf8");
+  writeFileSync(files.subjectiveDpoVal, toJsonl(subjectiveDpoVal), "utf8");
   writeFileSync(files.sftTrain, toJsonl(sftTrain), "utf8");
   writeFileSync(files.sftVal, toJsonl(sftVal), "utf8");
   writeFileSync(files.healthReport, `${JSON.stringify(health, null, 2)}\n`, "utf8");
-  writeFileSync(files.trlConfig, renderTrlDpoConfigYaml(baseModel), "utf8");
-  writeFileSync(files.axolotlConfig, renderAxolotlLoraConfigYaml(baseModel), "utf8");
+  writeFileSync(
+    files.trlConfig,
+    renderTrlDpoConfigYaml(baseModel, trainDatasetPath, evalDatasetPath),
+    "utf8"
+  );
+  writeFileSync(
+    files.axolotlConfig,
+    renderAxolotlLoraConfigYaml(baseModel, trainDatasetPath, evalDatasetPath),
+    "utf8"
+  );
 
   return { outDir: options.outDir, files, health };
 }

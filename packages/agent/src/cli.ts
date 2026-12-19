@@ -25,6 +25,7 @@ import { compileDesignBrief } from "./brief.js";
 import { isModelProviderPresetId, resolveConfiguredModelWorker } from "./critic.js";
 import { resolveTier3TeacherWorker, runSmartTasteReview } from "./router.js";
 import { prepareDistillationBundle } from "./distill.js";
+import { runDistillTrain, type DistillTrainBackend } from "./train.js";
 import {
   formatCausalReplayMarkdown,
   loadBenchmarkTrajectories,
@@ -105,6 +106,7 @@ const HELP_TEXT = [
   "  palate watch [--dir <sessionDir>] [--once] [--interval <sec>] [--interval-ms <ms>] [--git-dir <repoDir>]",
   "  palate eval [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
+  "  palate distill train --backend local-mlx|nebius-script --bundle-dir <dir> [--out-dir <dir>] [--dry-run] [--run]",
   "  palate mcp"
 ].join("\n");
 
@@ -703,11 +705,52 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
   }
 
   if (cmd === "distill") {
+    if (sub === "train") {
+      const backendRaw = getFlag(argv, "--backend");
+      const bundleDir = getFlag(argv, "--bundle-dir");
+      if (
+        (backendRaw !== "local-mlx" && backendRaw !== "nebius-script") ||
+        !bundleDir
+      ) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr:
+            "Usage: palate distill train --backend local-mlx|nebius-script --bundle-dir <dir> [--out-dir <dir>] [--dry-run] [--run]\n"
+        };
+      }
+      const backend: DistillTrainBackend = backendRaw;
+      const dryRun = hasFlag(argv, "--dry-run") || !hasFlag(argv, "--run");
+      const itersRaw = getFlag(argv, "--iters");
+      const batchSizeRaw = getFlag(argv, "--batch-size");
+      const lrRaw = getFlag(argv, "--learning-rate");
+      const layersRaw = getFlag(argv, "--lora-layers");
+      const trainResult = await runDistillTrain({
+        backend,
+        bundleDir,
+        outputDir: getFlag(argv, "--out-dir"),
+        baseModel: getFlag(argv, "--base-model"),
+        dryRun,
+        iters: itersRaw && Number.isFinite(Number(itersRaw)) ? Number(itersRaw) : undefined,
+        batchSize:
+          batchSizeRaw && Number.isFinite(Number(batchSizeRaw)) ? Number(batchSizeRaw) : undefined,
+        learningRate: lrRaw && Number.isFinite(Number(lrRaw)) ? Number(lrRaw) : undefined,
+        loraLayers: layersRaw && Number.isFinite(Number(layersRaw)) ? Number(layersRaw) : undefined,
+        pythonBin: getFlag(argv, "--python-bin")
+      });
+      return {
+        exitCode: 0,
+        stdout: `${JSON.stringify(trainResult, null, 2)}\n`,
+        stderr: ""
+      };
+    }
+
     if (sub !== "prepare") {
       return {
         exitCode: 1,
         stdout: "",
-        stderr: "Usage: palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich]\n"
+        stderr:
+          "Usage: palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] | palate distill train --backend local-mlx|nebius-script --bundle-dir <dir> [--dry-run] [--run]\n"
       };
     }
     const outDir = getFlag(argv, "--out-dir");
