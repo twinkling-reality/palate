@@ -1,0 +1,457 @@
+[
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:timeline-held-frame",
+    "recordedAt": "2026-12-18T11:00:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:cross-medium-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "product_demo_film",
+      "platform": "video_timeline",
+      "surface": "rough_cut",
+      "formFactor": "monitor",
+      "occasion": "pacing_review",
+      "medium": "timeline_cut"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:cm:tl:before",
+      "capturedAt": "2026-12-18T11:00:00.000Z",
+      "context": {
+        "productType": "product_demo_film",
+        "platform": "video_timeline",
+        "surface": "rough_cut",
+        "formFactor": "monitor",
+        "occasion": "pacing_review",
+        "medium": "timeline_cut"
+      },
+      "medium": "timeline_cut",
+      "payload": {
+        "medium": "timeline_cut",
+        "shots": [
+          {
+            "id": "shot:intro",
+            "label": "Cold open static cursor",
+            "durationMs": 9400,
+            "heldFrameMs": 2200,
+            "transitionKind": "hard_cut",
+            "jCutOffsetMs": 0
+          },
+          {
+            "id": "shot:flash",
+            "label": "Toolbar flash",
+            "durationMs": 240,
+            "heldFrameMs": 1450,
+            "transitionKind": "hard_cut",
+            "jCutOffsetMs": 0
+          },
+          {
+            "id": "shot:close",
+            "label": "Outro lockup",
+            "durationMs": 3200,
+            "heldFrameMs": 1600,
+            "transitionKind": "fade",
+            "jCutOffsetMs": 0
+          }
+        ],
+        "pacingVariance": 0.74,
+        "fps": 24,
+        "aspectRatio": "16:9"
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:cm:tl:after",
+      "capturedAt": "2026-12-18T11:05:00.000Z",
+      "context": {
+        "productType": "product_demo_film",
+        "platform": "video_timeline",
+        "surface": "rough_cut",
+        "formFactor": "monitor",
+        "occasion": "pacing_review",
+        "medium": "timeline_cut"
+      },
+      "medium": "timeline_cut",
+      "payload": {
+        "medium": "timeline_cut",
+        "shots": [
+          {
+            "id": "shot:intro",
+            "label": "Cold open into action",
+            "durationMs": 2600,
+            "heldFrameMs": 380,
+            "transitionKind": "j_cut",
+            "jCutOffsetMs": -180
+          },
+          {
+            "id": "shot:flash",
+            "label": "Toolbar interaction",
+            "durationMs": 1850,
+            "heldFrameMs": 260,
+            "transitionKind": "hard_cut",
+            "jCutOffsetMs": -120
+          },
+          {
+            "id": "shot:close",
+            "label": "Outro lockup",
+            "durationMs": 2400,
+            "heldFrameMs": 480,
+            "transitionKind": "hard_cut",
+            "jCutOffsetMs": 0
+          }
+        ],
+        "pacingVariance": 0.17,
+        "fps": 24,
+        "aspectRatio": "16:9"
+      }
+    },
+    "beforeSummary": "Rough cut lingered on a 2.2s dead held frame at the intro and flashed a 240ms toolbar shot with erratic 0.74 pacing variance.",
+    "afterSummary": "Trimmed dead holds under 500ms, kept all shots between 1.85s and 2.6s with J-cuts, and steadied pacing variance to 0.17.",
+    "diff": {
+      "medium": "timeline_cut",
+      "summary": "Timeline cut diff: total duration -5990ms, max held frame -1720ms, pacing variance -0.57.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": {
+        "shotCountDelta": 0,
+        "totalDurationDeltaMs": -5990,
+        "maxHeldFrameDeltaMs": -1720,
+        "pacingVarianceDelta": -0.57
+      }
+    },
+    "ownerWords": "Cut dead held frames below 900ms, eliminate sub-half-second flashes, and keep edit pacing steady with J-cuts.",
+    "scope": {
+      "level": "platform",
+      "platform": "video_timeline",
+      "surface": "rough_cut"
+    },
+    "ontologyTags": ["motion.timing"],
+    "craftConceptIds": ["craft:coupled-motion-kinematics"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:tl:max-held-frame",
+        "trajectoryId": "traj:public:timeline-held-frame",
+        "kind": "max_held_frame_ms",
+        "medium": "timeline_cut",
+        "params": { "maxMs": 900 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:tl:shot-bounds",
+        "trajectoryId": "traj:public:timeline-held-frame",
+        "kind": "shot_duration_bounds",
+        "medium": "timeline_cut",
+        "params": { "minMs": 500, "maxMs": 6000 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:tl:pacing",
+        "trajectoryId": "traj:public:timeline-held-frame",
+        "kind": "cut_pacing_variance",
+        "medium": "timeline_cut",
+        "params": { "minVariance": 0.05, "maxVariance": 0.35 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:audio-loudness-ducking",
+    "recordedAt": "2026-12-18T11:20:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:cross-medium-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "narration_mix",
+      "platform": "audio_daw",
+      "surface": "master_bus",
+      "formFactor": "monitor",
+      "occasion": "final_master",
+      "medium": "audio_mix"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:cm:aud:before",
+      "capturedAt": "2026-12-18T11:20:00.000Z",
+      "context": {
+        "productType": "narration_mix",
+        "platform": "audio_daw",
+        "surface": "master_bus",
+        "formFactor": "monitor",
+        "occasion": "final_master",
+        "medium": "audio_mix"
+      },
+      "medium": "audio_mix",
+      "payload": {
+        "medium": "audio_mix",
+        "lufs": -11.2,
+        "truePeakDb": -0.1,
+        "speechToMusicDb": 5.2,
+        "silenceGapMs": 1100,
+        "stemBalance": { "speech": 0, "music": -5.2, "sfx": -9.0 }
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:cm:aud:after",
+      "capturedAt": "2026-12-18T11:25:00.000Z",
+      "context": {
+        "productType": "narration_mix",
+        "platform": "audio_daw",
+        "surface": "master_bus",
+        "formFactor": "monitor",
+        "occasion": "final_master",
+        "medium": "audio_mix"
+      },
+      "medium": "audio_mix",
+      "payload": {
+        "medium": "audio_mix",
+        "lufs": -16.1,
+        "truePeakDb": -1.4,
+        "speechToMusicDb": 14.5,
+        "silenceGapMs": 340,
+        "stemBalance": { "speech": 0, "music": -14.5, "sfx": -16.0 }
+      }
+    },
+    "beforeSummary": "Master bus ran hot at -11.2 LUFS with -0.1 dBTP inter-sample peaks and music only 5.2 dB under narration.",
+    "afterSummary": "Calibrated master bus to -16.1 LUFS with -1.4 dBTP ceiling and 14.5 dB speech-to-music ducking.",
+    "diff": {
+      "medium": "audio_mix",
+      "summary": "Audio mix diff: LUFS -4.9, true peak -1.3 dB, ducking 9.3 dB.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": {
+        "lufsDelta": -4.9,
+        "truePeakDeltaDb": -1.3,
+        "speechToMusicDeltaDb": 9.3,
+        "silenceGapDeltaMs": -760
+      }
+    },
+    "ownerWords": "Master narration mixes near -16 LUFS with at least 1 dBTP headroom and duck music at least 12 dB under speech.",
+    "scope": {
+      "level": "platform",
+      "platform": "audio_daw",
+      "surface": "master_bus"
+    },
+    "ontologyTags": ["sound"],
+    "craftConceptIds": [],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:aud:lufs",
+        "trajectoryId": "traj:public:audio-loudness-ducking",
+        "kind": "integrated_loudness_lufs",
+        "medium": "audio_mix",
+        "params": { "targetLufs": -16, "toleranceDb": 1.5 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:aud:peak",
+        "trajectoryId": "traj:public:audio-loudness-ducking",
+        "kind": "true_peak_ceiling_db",
+        "medium": "audio_mix",
+        "params": { "maxDb": -1.0 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:aud:ducking",
+        "trajectoryId": "traj:public:audio-loudness-ducking",
+        "kind": "speech_music_ducking_db",
+        "medium": "audio_mix",
+        "params": { "minSeparationDb": 12 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:prose-plain-cadence",
+    "recordedAt": "2026-12-18T11:40:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:cross-medium-fixture",
+      "confidence": 1
+    },
+    "context": {
+      "productType": "technical_docs",
+      "platform": "docs_prose",
+      "surface": "release_notes",
+      "formFactor": "laptop",
+      "occasion": "copy_edit",
+      "medium": "prose_doc"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:cm:prose:before",
+      "capturedAt": "2026-12-18T11:40:00.000Z",
+      "context": {
+        "productType": "technical_docs",
+        "platform": "docs_prose",
+        "surface": "release_notes",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "prose_doc"
+      },
+      "medium": "prose_doc",
+      "payload": {
+        "medium": "prose_doc",
+        "blocks": [
+          {
+            "id": "blk:h1",
+            "kind": "heading",
+            "text": "Seamless Workflow Launch"
+          },
+          {
+            "id": "blk:p1",
+            "kind": "paragraph",
+            "text": "We are delighted to seamlessly unlock a new era of automated design verification \u2014 please leverage this comprehensive release across every workspace you manage today."
+          }
+        ],
+        "sentenceLengths": [3, 25],
+        "punctuationCounts": { "emDash": 1, "exclamation": 0, "middleDot": 0, "semicolon": 0 },
+        "registerCues": ["marketing_hype"]
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:cm:prose:after",
+      "capturedAt": "2026-12-18T11:45:00.000Z",
+      "context": {
+        "productType": "technical_docs",
+        "platform": "docs_prose",
+        "surface": "release_notes",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "prose_doc"
+      },
+      "medium": "prose_doc",
+      "payload": {
+        "medium": "prose_doc",
+        "blocks": [
+          {
+            "id": "blk:h1",
+            "kind": "heading",
+            "text": "Live Render Verification"
+          },
+          {
+            "id": "blk:p1",
+            "kind": "paragraph",
+            "text": "Checks run in headless Chrome before review. Active predicates fail on rejected renders and pass on kept renders."
+          }
+        ],
+        "sentenceLengths": [3, 7, 11],
+        "punctuationCounts": { "emDash": 0, "exclamation": 0, "middleDot": 0, "semicolon": 0 },
+        "registerCues": ["plain_english", "outcome_first"]
+      }
+    },
+    "beforeSummary": "Release note opened with hype filler ('delighted', 'seamless', 'unlock'), an em dash, and a 25-word sentence.",
+    "afterSummary": "Plain outcome-first technical prose averaging 7 words per sentence with zero em dashes and zero filler.",
+    "diff": {
+      "medium": "prose_doc",
+      "summary": "Prose diff: avg sentence -7 words, em dashes -1, 2 block(s) changed.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": {
+        "blockCountDelta": 0,
+        "avgSentenceWordsDelta": -7,
+        "emDashDelta": -1,
+        "exclamationDelta": 0
+      }
+    },
+    "ownerWords": "Write technical notes in plain short sentences with zero em dashes and zero marketing filler.",
+    "scope": {
+      "level": "platform",
+      "platform": "docs_prose",
+      "surface": "release_notes"
+    },
+    "ontologyTags": ["words.voice"],
+    "craftConceptIds": ["craft:zero-filler-copy"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:prose:no-em-dash",
+        "trajectoryId": "traj:public:prose-plain-cadence",
+        "kind": "no_em_dash",
+        "medium": "prose_doc",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:prose:sentence-len",
+        "trajectoryId": "traj:public:prose-plain-cadence",
+        "kind": "max_avg_sentence_words",
+        "medium": "prose_doc",
+        "params": { "maxWords": 13 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:prose:no-filler",
+        "trajectoryId": "traj:public:prose-plain-cadence",
+        "kind": "no_banned_filler",
+        "medium": "prose_doc",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  }
+]

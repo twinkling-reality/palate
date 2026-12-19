@@ -8,6 +8,7 @@ import {
   formatQuietCraftNote,
   mapLegacyDimensionToOntology,
   resolveOntologyAlias,
+  resolveTrajectoryMedium,
   type CraftConceptSpec,
   type CraftStage,
   type DesignIR,
@@ -367,6 +368,7 @@ export class DesignGraph {
       standing,
       metadata: {
         recordedAt: traj.recordedAt,
+        medium: resolveTrajectoryMedium(traj),
         context: traj.context,
         ownerWords: traj.ownerWords,
         supersededBy: traj.supersededBy,

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { exportToDTCG, type DesignIR } from "@palate/ir";
+import { MediumKindSchema, exportToDTCG, type DesignIR } from "@palate/ir";
 import { PalateStore, exportDpoPairsJsonl } from "@palate/store";
 import { composeIR } from "@palate/solver";
 import { dissectLiveUrl, dissectRepo, sanitizeIRForPublicExport } from "@palate/dissect";
@@ -68,12 +68,15 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       polarityRaw === "light" || polarityRaw === "dark" || polarityRaw === "adaptive"
         ? polarityRaw
         : undefined;
+    const mediumRaw = getFlag(argv, "--medium");
+    const mediumParsed = mediumRaw ? MediumKindSchema.safeParse(mediumRaw) : null;
     const brief = compileDesignBrief(
       {
         task,
         platform: getFlag(argv, "--platform"),
         surface: getFlag(argv, "--surface"),
         productType: getFlag(argv, "--product-type"),
+        medium: mediumParsed?.success ? mediumParsed.data : undefined,
         polarity,
         preferredSourceId: getFlag(argv, "--source")
       },

@@ -140,4 +140,70 @@ describe("@palate/agent MCP server and CLI", () => {
       rmSync(tempStoreDir, { recursive: true, force: true });
     }
   });
+
+  it("handles cross-medium brief retrieval and trajectory recording with check synthesis over MCP", async () => {
+    const tempStoreDir = mkdtempSync(join(tmpdir(), "palate-mcp-cross-"));
+    try {
+      const { server } = createPalateMcpServer({
+        repoRoot: REPO_ROOT,
+        storeDir: tempStoreDir
+      });
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "palate-cross-client", version: "0.2.0" });
+      await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+      const briefRes = await client.callTool({
+        name: "palate_get_brief",
+        arguments: {
+          task: "Tighten video edit pacing and trim held frames",
+          platform: "video_timeline",
+          surface: "rough_cut",
+          medium: "timeline_cut"
+        }
+      });
+      const briefText = (briefRes.content as Array<{ text: string }>)[0]!.text;
+      expect(briefText).toContain("traj:public:timeline-held-frame");
+      expect(briefText).toContain("max_held_frame_ms");
+
+      const recRes = await client.callTool({
+        name: "palate_record_trajectory",
+        arguments: {
+          ownerWords: "Duck music below speech and cap true peak below -1 dBTP.",
+          beforeSummary: "Music sat 4 dB below voice with -0.1 dBTP peaks.",
+          afterSummary: "Music ducked 14 dB below voice with -1.4 dBTP true peak at -16 LUFS.",
+          platform: "audio_daw",
+          surface: "master_bus",
+          productType: "narration_mix",
+          medium: "audio_mix",
+          ontologyTags: ["sound"],
+          beforePayload: {
+            medium: "audio_mix",
+            lufs: -11.5,
+            truePeakDb: -0.1,
+            speechToMusicDb: 4.0,
+            silenceGapMs: 850,
+            stemBalance: { speech: 0, music: -4.0 }
+          },
+          afterPayload: {
+            medium: "audio_mix",
+            lufs: -16.0,
+            truePeakDb: -1.4,
+            speechToMusicDb: 14.0,
+            silenceGapMs: 300,
+            stemBalance: { speech: 0, music: -14.0 }
+          }
+        }
+      });
+      expect(recRes.isError).toBeFalsy();
+      const recJson = JSON.parse((recRes.content as Array<{ text: string }>)[0]!.text);
+      expect(recJson.activatedChecks).toContain("integrated_loudness_lufs");
+      expect(recJson.activatedChecks).toContain("true_peak_ceiling_db");
+      expect(recJson.activatedChecks).toContain("speech_music_ducking_db");
+
+      await client.close();
+      await server.close();
+    } finally {
+      rmSync(tempStoreDir, { recursive: true, force: true });
+    }
+  });
 });

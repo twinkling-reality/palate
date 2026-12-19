@@ -6,19 +6,23 @@ import {
   advanceCraftStage,
   parseDesignIR,
   parsePreferenceTrajectory,
+  resolveTrajectoryMedium,
   SkillArtifactSchema,
   type AcceptanceGatedCheck,
   type CraftProgressRecord,
   type CraftStage,
   type DesignIR,
+  type MediumKind,
   type PreferenceTrajectory,
-  type SkillArtifact
+  type SkillArtifact,
+  type Standing
 } from "@palate/ir";
 
 export type LedgerActor = "owner" | "agent" | "dissector" | "verifier";
 
 export type LedgerEventKind =
   | "source_ingested"
+  | "source_standing_updated"
   | "skill_ingested"
   | "trajectory_recorded"
   | "trajectory_superseded"
@@ -188,6 +192,46 @@ export class PalateStore {
                ir_json = excluded.ir_json`
           )
           .run(ir.source.id, ir.source.standing, ir.source.capturedAt, JSON.stringify(ir));
+        break;
+      }
+
+      case "source_standing_updated": {
+        const sourceId = String(payload.sourceId);
+        const standing = String(payload.standing) as Standing;
+        const existing = this.db
+          .prepare("SELECT ir_json FROM sources_view WHERE source_id = ?")
+          .get(sourceId) as { ir_json: string } | undefined;
+        if (existing) {
+          const parsed = parseDesignIR(JSON.parse(existing.ir_json));
+          const updated: DesignIR = {
+            ...parsed,
+            source: {
+              ...parsed.source,
+              standing
+            }
+          };
+          this.db
+            .prepare("UPDATE sources_view SET standing = ?, ir_json = ? WHERE source_id = ?")
+            .run(standing, JSON.stringify(updated), sourceId);
+        } else if (payload.ir) {
+          const parsed = parseDesignIR(payload.ir);
+          const updated: DesignIR = {
+            ...parsed,
+            source: {
+              ...parsed.source,
+              standing
+            }
+          };
+          this.db
+            .prepare(
+              `INSERT INTO sources_view (source_id, standing, captured_at, ir_json)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(source_id) DO UPDATE SET
+                 standing = excluded.standing,
+                 ir_json = excluded.ir_json`
+            )
+            .run(updated.source.id, standing, updated.source.capturedAt, JSON.stringify(updated));
+        }
         break;
       }
 
@@ -381,6 +425,19 @@ export class PalateStore {
     return this.appendEvent("source_ingested", actor, { ir: validated }, validated.source.capturedAt);
   }
 
+  updateSourceStanding(
+    sourceId: string,
+    standing: Standing,
+    actor: LedgerActor = "owner",
+    fallbackIr?: DesignIR,
+    occurredAt?: string
+  ): LedgerEvent {
+    const payload = fallbackIr
+      ? { sourceId, standing, ir: parseDesignIR(fallbackIr) }
+      : { sourceId, standing };
+    return this.appendEvent("source_standing_updated", actor, payload, occurredAt);
+  }
+
   recordSkill(skill: SkillArtifact, actor: LedgerActor = "dissector"): LedgerEvent {
     const validated = SkillArtifactSchema.parse(skill);
     return this.appendEvent("skill_ingested", actor, { skill: validated });
@@ -558,7 +615,11 @@ export class PalateStore {
     return rows.map((r) => SkillArtifactSchema.parse(JSON.parse(r.skill_json)));
   }
 
-  listTrajectories(options?: { includeSuperseded?: boolean; platform?: string }): PreferenceTrajectory[] {
+  listTrajectories(options?: {
+    includeSuperseded?: boolean;
+    platform?: string;
+    medium?: MediumKind;
+  }): PreferenceTrajectory[] {
     const conditions: string[] = [];
     const params: string[] = [];
     if (!options?.includeSuperseded) {
@@ -572,7 +633,11 @@ export class PalateStore {
     const rows = this.db
       .prepare(`SELECT trajectory_json FROM trajectories_view ${where} ORDER BY recorded_at DESC, id ASC`)
       .all(...params) as Array<{ trajectory_json: string }>;
-    return rows.map((r) => parsePreferenceTrajectory(JSON.parse(r.trajectory_json)));
+    const parsed = rows.map((r) => parsePreferenceTrajectory(JSON.parse(r.trajectory_json)));
+    if (options?.medium) {
+      return parsed.filter((t) => resolveTrajectoryMedium(t) === options.medium);
+    }
+    return parsed;
   }
 
   listChecks(options?: { activeOnly?: boolean }): Array<

@@ -106,4 +106,40 @@ describe("Public reference dissections, standards specs, and synthetic trajector
       }
     }
   });
+
+  it("validates cross-medium synthetic trajectories (timeline_cut, audio_mix, prose_doc) and verifies every check separates before vs after", () => {
+    const crossPath = path.join(REPO_ROOT, "fixtures", "trajectories", "cross-medium-trajectories.json");
+    expect(fs.existsSync(crossPath)).toBe(true);
+
+    const list = JSON.parse(fs.readFileSync(crossPath, "utf8")) as unknown[];
+    expect(list.length).toBeGreaterThanOrEqual(3);
+
+    const seenMediums = new Set<string>();
+    for (const item of list) {
+      const traj = PreferenceTrajectorySchema.parse(item);
+      expect(traj.beforeRejected).not.toBeNull();
+      expect(traj.afterKept).not.toBeNull();
+      expect(traj.diff).not.toBeNull();
+      expect(traj.context.medium).toBeDefined();
+      seenMediums.add(traj.context.medium!);
+
+      for (const check of traj.synthesizedChecks) {
+        expect(check.gateState).toBe("active");
+        const beforeRes = evaluateRenderCheck(
+          { kind: check.kind, params: check.params },
+          traj.beforeRejected!
+        );
+        const afterRes = evaluateRenderCheck(
+          { kind: check.kind, params: check.params },
+          traj.afterKept!
+        );
+        expect(beforeRes.pass, `${check.id} must FAIL on beforeRejected`).toBe(false);
+        expect(afterRes.pass, `${check.id} must PASS on afterKept`).toBe(true);
+      }
+    }
+
+    expect(seenMediums.has("timeline_cut")).toBe(true);
+    expect(seenMediums.has("audio_mix")).toBe(true);
+    expect(seenMediums.has("prose_doc")).toBe(true);
+  });
 });

@@ -4,15 +4,24 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import {
   CRAFT_VOCABULARY_MAP,
-  computeRenderedDiff,
+  MediumKindSchema,
+  ObservationPayloadSchema,
   formatQuietCraftNote,
+  getObservationMedium,
   parsePreferenceTrajectory,
+  parseRenderedObservation,
+  resolveTrajectoryMedium,
   type AcceptanceGatedCheck,
   type DesignIR,
   type RenderedObservation
 } from "@palate/ir";
 import { PalateStore } from "@palate/store";
-import { composeIR, synthesizeAndGateCheck } from "@palate/solver";
+import {
+  DEFAULT_MEDIUM_REGISTRY,
+  composeIR,
+  computeCrossMediumDiff,
+  synthesizeAndGateCheck
+} from "@palate/solver";
 import {
   captureRenderedObservation,
   dissectLiveUrl,
@@ -65,6 +74,7 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
       surface: z.string().optional(),
       productType: z.string().optional(),
       formFactor: z.string().optional(),
+      medium: MediumKindSchema.optional(),
       polarity: z.enum(["light", "dark", "adaptive"]).optional(),
       preferredSourceId: z.string().optional(),
       limitTrajectories: z.number().int().min(1).max(12).optional()
@@ -144,6 +154,7 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
       productType: z.string().default("web_app"),
       formFactor: z.string().default("laptop"),
       occasion: z.string().default("editing"),
+      medium: MediumKindSchema.optional(),
       scopeLevel: z.enum(["surface", "platform", "product", "global"]).default("surface"),
       ontologyTags: z.array(z.string()).default([]),
       craftConceptIds: z.array(z.string()).default([]),
@@ -151,6 +162,8 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
       afterUrl: z.string().url().optional(),
       beforeHtml: z.string().optional(),
       afterHtml: z.string().optional(),
+      beforePayload: ObservationPayloadSchema.optional(),
+      afterPayload: ObservationPayloadSchema.optional(),
       candidateCheckKinds: z.array(z.string()).optional(),
       supersedesId: z.string().optional()
     },
@@ -165,44 +178,60 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
 
       let beforeObs: RenderedObservation | null = null;
       let afterObs: RenderedObservation | null = null;
+      const inferredMedium =
+        args.medium ?? args.afterPayload?.medium ?? args.beforePayload?.medium ?? "web_dom";
+      const obsContext = {
+        productType: args.productType,
+        platform: args.platform,
+        surface: args.surface,
+        formFactor: args.formFactor,
+        occasion: args.occasion,
+        medium: inferredMedium
+      };
 
-      if (args.beforeUrl || args.beforeHtml) {
+      if (args.beforePayload) {
+        beforeObs = parseRenderedObservation({
+          schemaVersion: "palate.observation/v1",
+          id: `obs:${hash}:before`,
+          capturedAt: now,
+          context: obsContext,
+          medium: args.beforePayload.medium,
+          payload: args.beforePayload
+        });
+      } else if (args.beforeUrl || args.beforeHtml) {
         beforeObs = await captureRenderedObservation(
           { url: args.beforeUrl, html: args.beforeHtml },
-          {
-            context: {
-              productType: args.productType,
-              platform: args.platform,
-              surface: args.surface,
-              formFactor: args.formFactor,
-              occasion: args.occasion
-            }
-          }
-        );
-      }
-      if (args.afterUrl || args.afterHtml) {
-        afterObs = await captureRenderedObservation(
-          { url: args.afterUrl, html: args.afterHtml },
-          {
-            context: {
-              productType: args.productType,
-              platform: args.platform,
-              surface: args.surface,
-              formFactor: args.formFactor,
-              occasion: args.occasion
-            }
-          }
+          { context: obsContext }
         );
       }
 
-      const diff = beforeObs && afterObs ? computeRenderedDiff(beforeObs, afterObs) : null;
+      if (args.afterPayload) {
+        afterObs = parseRenderedObservation({
+          schemaVersion: "palate.observation/v1",
+          id: `obs:${hash}:after`,
+          capturedAt: now,
+          context: obsContext,
+          medium: args.afterPayload.medium,
+          payload: args.afterPayload
+        });
+      } else if (args.afterUrl || args.afterHtml) {
+        afterObs = await captureRenderedObservation(
+          { url: args.afterUrl, html: args.afterHtml },
+          { context: obsContext }
+        );
+      }
+
+      const diff = beforeObs && afterObs ? computeCrossMediumDiff(beforeObs, afterObs) : null;
       const synthesizedChecks: AcceptanceGatedCheck[] = [];
 
       if (beforeObs && afterObs) {
+        const obsMedium = getObservationMedium(afterObs);
         const candidates =
           args.candidateCheckKinds && args.candidateCheckKinds.length > 0
             ? args.candidateCheckKinds
-            : [...DEFAULT_CANDIDATE_CHECKS];
+            : obsMedium === "web_dom"
+              ? [...DEFAULT_CANDIDATE_CHECKS]
+              : [...DEFAULT_MEDIUM_REGISTRY.listCheckKinds(obsMedium)];
 
         for (const kind of candidates) {
           const check = synthesizeAndGateCheck(
@@ -224,13 +253,7 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
           kind: beforeObs && afterObs ? "live_render_diff" : "owner_correction",
           confidence: 1
         },
-        context: {
-          productType: args.productType,
-          platform: args.platform,
-          surface: args.surface,
-          formFactor: args.formFactor,
-          occasion: args.occasion
-        },
+        context: obsContext,
         beforeRejected: beforeObs,
         afterKept: afterObs,
         beforeSummary: redactText(args.beforeSummary),
@@ -447,6 +470,7 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
                 })),
                 trajectories: ws.trajectories.map((t) => ({
                   id: t.id,
+                  medium: resolveTrajectoryMedium(t),
                   standing: t.standing,
                   surface: t.context.surface,
                   ownerWords: t.ownerWords,

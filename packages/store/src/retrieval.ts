@@ -1,4 +1,4 @@
-import type { PreferenceTrajectory } from "@palate/ir";
+import { resolveTrajectoryMedium, type MediumKind, type PreferenceTrajectory } from "@palate/ir";
 
 export interface TrajectoryRetrievalQuery {
   query?: string;
@@ -6,6 +6,7 @@ export interface TrajectoryRetrievalQuery {
   platform?: string;
   surface?: string;
   formFactor?: string;
+  medium?: MediumKind;
   ontologyTags?: readonly string[];
   topK?: number;
 }
@@ -66,7 +67,12 @@ export function retrieveRelevantTrajectories(
   const scored: RetrievedTrajectory[] = active.map((traj) => {
     let score = 0;
     const matchedSignals: string[] = [];
+    const trajMedium = resolveTrajectoryMedium(traj);
 
+    if (query.medium && trajMedium === query.medium) {
+      score += 3.0;
+      matchedSignals.push(`medium:${trajMedium}`);
+    }
     if (query.platform && traj.context.platform.toLowerCase() === query.platform.toLowerCase()) {
       score += 2.5;
       matchedSignals.push(`platform:${traj.context.platform}`);
@@ -151,6 +157,7 @@ export interface DpoPreferencePair {
   metadata: {
     trajectoryId: string;
     recordedAt: string;
+    medium: MediumKind;
     platform: string;
     surface: string;
     productType: string;
@@ -167,9 +174,10 @@ export function exportDpoPairsJsonl(trajectories: readonly PreferenceTrajectory[
   const lines: string[] = [];
   for (const traj of trajectories) {
     if (traj.standing !== "active") continue;
+    const medium = resolveTrajectoryMedium(traj);
     const pair: DpoPreferencePair = {
       prompt: [
-        `Design task context: product=${traj.context.productType}, platform=${traj.context.platform}, surface=${traj.context.surface}, formFactor=${traj.context.formFactor}, occasion=${traj.context.occasion}.`,
+        `Design task context: medium=${medium}, product=${traj.context.productType}, platform=${traj.context.platform}, surface=${traj.context.surface}, formFactor=${traj.context.formFactor}, occasion=${traj.context.occasion}.`,
         `Owner intent: ${traj.ownerWords}`
       ].join(" "),
       chosen: traj.afterSummary,
@@ -177,6 +185,7 @@ export function exportDpoPairsJsonl(trajectories: readonly PreferenceTrajectory[
       metadata: {
         trajectoryId: traj.id,
         recordedAt: traj.recordedAt,
+        medium,
         platform: traj.context.platform,
         surface: traj.context.surface,
         productType: traj.context.productType,

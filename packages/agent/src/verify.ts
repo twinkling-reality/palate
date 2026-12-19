@@ -1,5 +1,6 @@
-import type { DesignIR, RenderedObservation } from "@palate/ir";
+import { getObservationMedium, type DesignIR, type RenderedObservation } from "@palate/ir";
 import {
+  DEFAULT_MEDIUM_REGISTRY,
   evaluateRenderCheck,
   solveIR,
   verifyCopySlots,
@@ -154,9 +155,12 @@ export async function verifyTarget(
 
   const platform = (request.platform ?? observation.context.platform).toLowerCase();
   const surface = (request.surface ?? observation.context.surface).toLowerCase();
+  const medium = getObservationMedium(observation);
 
   const activeWorkspaceChecks = workspace.checks.filter((chk) => {
     if (chk.gateState !== "active" && chk.gateState !== "narrowed") return false;
+    const chkMedium = chk.medium ?? "web_dom";
+    if (chkMedium !== medium) return false;
     const cp = chk.scopePlatform.toLowerCase();
     if (cp !== "all" && cp !== platform) return false;
     if (chk.scopeLevel === "surface" && chk.scopeSurface) {
@@ -165,7 +169,7 @@ export async function verifyTarget(
     return true;
   });
 
-  // Merge active acceptance-gated checks with baseline physical invariants (dedup by kind)
+  // Merge active acceptance-gated checks with baseline invariants for the observation's medium
   const seenKinds = new Set<string>();
   const specsToRun: Array<{ checkId: string | null; spec: RenderCheckSpec }> = [];
 
@@ -174,7 +178,11 @@ export async function verifyTarget(
     seenKinds.add(chk.kind);
     specsToRun.push({ checkId: chk.id, spec: { kind: chk.kind, params: chk.params } });
   }
-  for (const base of BASELINE_RENDER_CHECKS) {
+  const baselineForMedium: readonly RenderCheckSpec[] =
+    medium === "web_dom"
+      ? BASELINE_RENDER_CHECKS
+      : DEFAULT_MEDIUM_REGISTRY.listCheckKinds(medium).map((kind) => ({ kind, params: {} }));
+  for (const base of baselineForMedium) {
     if (seenKinds.has(base.kind)) continue;
     seenKinds.add(base.kind);
     specsToRun.push({ checkId: null, spec: base });

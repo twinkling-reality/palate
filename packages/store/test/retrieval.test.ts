@@ -180,4 +180,94 @@ describe("@palate/store retrieval, auto-narrowing, DPO export, and hydration", (
     expect(pair.rejected).toContain("Modal dialog dimmed");
     expect(pair.metadata.trajectoryId).toBe("traj:dpo-1");
   });
+
+  it("supports cross-medium trajectory retrieval, auto-narrowing, DPO export, and source standing updates", () => {
+    const dir = makeDir();
+    const store = new PalateStore(dir);
+
+    const audioTraj: PreferenceTrajectory = {
+      schemaVersion: "palate.trajectory/v1",
+      id: "traj:audio:ducking",
+      recordedAt: "2026-12-18T14:00:00.000Z",
+      source: { kind: "owner_correction", confidence: 0.96 },
+      context: {
+        productType: "podcast_master",
+        platform: "audio_daw",
+        surface: "master_bus",
+        formFactor: "monitor",
+        occasion: "mastering",
+        medium: "audio_mix"
+      },
+      beforeRejected: null,
+      afterKept: null,
+      beforeSummary: "Music bed sat only 5 dB below speech.",
+      afterSummary: "Music bed ducked 14 dB below speech at -16 LUFS.",
+      diff: null,
+      ownerWords: "Duck background music at least 12 dB under narration.",
+      scope: { level: "platform", platform: "audio_daw", surface: "master_bus" },
+      ontologyTags: ["sound"],
+      craftConceptIds: [],
+      standing: "active",
+      supersededBy: null,
+      synthesizedChecks: [
+        {
+          id: "chk:audio:duck",
+          trajectoryId: "traj:audio:ducking",
+          kind: "speech_music_ducking_db",
+          medium: "audio_mix",
+          params: { minSeparationDb: 12 },
+          gateState: "active",
+          verifiedOnTeachingPair: { failedBefore: true, passedAfter: true },
+          laterKeptEvaluations: { total: 0, falseAlarms: 0 }
+        }
+      ]
+    };
+
+    const webTraj = makeTraj(
+      "traj:web:sheet",
+      "docked_sheet",
+      "web",
+      "Modal covered canvas.",
+      "Docked sheet sits beside canvas.",
+      "Open beside canvas.",
+      ["information.disclosure"]
+    );
+
+    store.recordTrajectory(webTraj);
+    store.recordTrajectory(audioTraj);
+
+    const audioOnly = store.listTrajectories({ medium: "audio_mix" });
+    expect(audioOnly.map((t) => t.id)).toEqual(["traj:audio:ducking"]);
+
+    const retrieved = retrieveRelevantTrajectories(store.listTrajectories(), {
+      query: "Duck music below voiceover",
+      medium: "audio_mix",
+      topK: 2
+    });
+    expect(retrieved[0]?.trajectory.id).toBe("traj:audio:ducking");
+    expect(retrieved[0]?.matchedSignals).toContain("medium:audio_mix");
+
+    // Auto-narrow and detach cross-medium check on later kept false alarms
+    store.recordLaterKeptEvaluation("chk:audio:duck", false);
+    const narrowed = store.listChecks().find((c) => c.id === "chk:audio:duck")!;
+    expect(narrowed.gateState).toBe("narrowed");
+    expect(narrowed.scopeLevel).toBe("surface");
+
+    store.recordLaterKeptEvaluation("chk:audio:duck", false);
+    const detached = store.listChecks().find((c) => c.id === "chk:audio:duck")!;
+    expect(detached.gateState).toBe("detached");
+
+    const dpo = exportDpoPairsJsonl([audioTraj]);
+    const parsed = JSON.parse(dpo.trim()) as {
+      prompt: string;
+      metadata: { medium: string };
+    };
+    expect(parsed.metadata.medium).toBe("audio_mix");
+    expect(parsed.prompt).toContain("medium=audio_mix");
+
+    // Standing update appends a hash-chained event and survives rebuild
+    store.updateSourceStanding("src:demo", "record_only", "owner");
+    expect(store.verifyLedgerIntegrity().ok).toBe(true);
+    store.close();
+  });
 });

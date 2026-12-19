@@ -1,4 +1,4 @@
-import type { DesignIR } from "@palate/ir";
+import type { DesignIR, MediumKind } from "@palate/ir";
 import { retrieveRelevantTrajectories, type RetrievedTrajectory } from "@palate/store";
 import type { PalateWorkspaceData, ScopedAcceptanceCheck } from "./workspace.js";
 
@@ -8,6 +8,7 @@ export interface BriefRequest {
   surface?: string;
   productType?: string;
   formFactor?: string;
+  medium?: MediumKind;
   polarity?: "light" | "dark" | "adaptive";
   ontologyTags?: readonly string[];
   preferredSourceId?: string;
@@ -137,9 +138,14 @@ function selectActiveChecks(
 ): ScopedAcceptanceCheck[] {
   const platform = (request.platform ?? "web").toLowerCase();
   const surface = request.surface?.toLowerCase();
+  const medium = request.medium;
 
   return checks.filter((chk) => {
     if (chk.gateState !== "active" && chk.gateState !== "narrowed") return false;
+    if (medium) {
+      const chkMedium = chk.medium ?? "web_dom";
+      if (chkMedium !== medium) return false;
+    }
     const chkPlat = chk.scopePlatform.toLowerCase();
     if (chkPlat !== "all" && chkPlat !== platform) return false;
     if (chk.scopeLevel === "surface" && chk.scopeSurface && surface) {
@@ -167,6 +173,7 @@ export function compileDesignBrief(
     surface: request.surface,
     productType: request.productType,
     formFactor: request.formFactor,
+    medium: request.medium,
     ontologyTags: request.ontologyTags,
     topK: request.limitTrajectories ?? 5
   });
@@ -205,7 +212,7 @@ export function compileDesignBrief(
   lines.push("");
   lines.push(`Task: ${request.task}`);
   lines.push(
-    `Scope: platform=${request.platform ?? "web"}, surface=${request.surface ?? "primary"}, productType=${request.productType ?? "general"}`
+    `Scope: medium=${request.medium ?? "web_dom"}, platform=${request.platform ?? "web"}, surface=${request.surface ?? "primary"}, productType=${request.productType ?? "general"}`
   );
   lines.push("");
 

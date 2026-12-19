@@ -87,20 +87,23 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
       }
     }
 
-    const trajFile = join(repoRoot, "fixtures", "trajectories", "sample-trajectories.json");
-    if (existsSync(trajFile)) {
-      const list = JSON.parse(readFileSync(trajFile, "utf8")) as unknown[];
-      if (Array.isArray(list)) {
-        for (const item of list) {
-          const traj = PreferenceTrajectorySchema.parse(item);
-          trajectoryMap.set(traj.id, traj);
-          for (const chk of traj.synthesizedChecks) {
-            checkMap.set(chk.id, {
-              ...chk,
-              scopeLevel: traj.scope.level,
-              scopePlatform: traj.scope.platform,
-              scopeSurface: traj.scope.surface ?? null
-            });
+    const trajDir = join(repoRoot, "fixtures", "trajectories");
+    if (existsSync(trajDir)) {
+      for (const file of readdirSync(trajDir).sort()) {
+        if (!file.endsWith(".json")) continue;
+        const list = JSON.parse(readFileSync(join(trajDir, file), "utf8")) as unknown[];
+        if (Array.isArray(list)) {
+          for (const item of list) {
+            const traj = PreferenceTrajectorySchema.parse(item);
+            trajectoryMap.set(traj.id, traj);
+            for (const chk of traj.synthesizedChecks) {
+              checkMap.set(chk.id, {
+                ...chk,
+                scopeLevel: traj.scope.level,
+                scopePlatform: traj.scope.platform,
+                scopeSurface: traj.scope.surface ?? null
+              });
+            }
           }
         }
       }
