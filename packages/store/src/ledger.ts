@@ -48,6 +48,15 @@ export interface LedgerIntegrityReport {
   reason?: string;
 }
 
+export interface WatcherOffsetState {
+  fileKey: string;
+  byteOffset: number;
+  fileSize: number;
+  humanTurnCount: number;
+  processedTurnIds: string[];
+  updatedAt: string;
+}
+
 const GENESIS_HASH = "0".repeat(64);
 
 function hashEvent(
@@ -132,6 +141,15 @@ export class PalateStore {
         concept_id TEXT PRIMARY KEY,
         stage TEXT NOT NULL,
         record_json TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS watcher_offsets (
+        file_key TEXT PRIMARY KEY,
+        byte_offset INTEGER NOT NULL,
+        file_size INTEGER NOT NULL,
+        human_turn_count INTEGER NOT NULL DEFAULT 0,
+        processed_turn_ids_json TEXT NOT NULL,
+        updated_at TEXT NOT NULL
       );
     `);
   }
@@ -672,6 +690,67 @@ export class PalateStore {
       .prepare("SELECT record_json FROM craft_progress_view ORDER BY concept_id ASC")
       .all() as Array<{ record_json: string }>;
     return rows.map((r) => JSON.parse(r.record_json) as CraftProgressRecord);
+  }
+
+  hasTrajectory(id: string): boolean {
+    const row = this.db
+      .prepare("SELECT 1 AS found FROM trajectories_view WHERE id = ? LIMIT 1")
+      .get(id) as { found?: number } | undefined;
+    return Boolean(row?.found);
+  }
+
+  getWatcherOffset(fileKey: string): WatcherOffsetState | null {
+    const row = this.db
+      .prepare(
+        `SELECT file_key, byte_offset, file_size, human_turn_count, processed_turn_ids_json, updated_at
+         FROM watcher_offsets WHERE file_key = ?`
+      )
+      .get(fileKey) as
+      | {
+          file_key: string;
+          byte_offset: number;
+          file_size: number;
+          human_turn_count: number;
+          processed_turn_ids_json: string;
+          updated_at: string;
+        }
+      | undefined;
+    if (!row) return null;
+    return {
+      fileKey: row.file_key,
+      byteOffset: row.byte_offset,
+      fileSize: row.file_size,
+      humanTurnCount: row.human_turn_count,
+      processedTurnIds: JSON.parse(row.processed_turn_ids_json) as string[],
+      updatedAt: row.updated_at
+    };
+  }
+
+  setWatcherOffset(state: WatcherOffsetState): void {
+    // Cap stored turn IDs to recent 5000 per file to prevent unbounded growth
+    const trimmedIds =
+      state.processedTurnIds.length > 5000
+        ? state.processedTurnIds.slice(-5000)
+        : state.processedTurnIds;
+    this.db
+      .prepare(
+        `INSERT INTO watcher_offsets (file_key, byte_offset, file_size, human_turn_count, processed_turn_ids_json, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(file_key) DO UPDATE SET
+           byte_offset = excluded.byte_offset,
+           file_size = excluded.file_size,
+           human_turn_count = excluded.human_turn_count,
+           processed_turn_ids_json = excluded.processed_turn_ids_json,
+           updated_at = excluded.updated_at`
+      )
+      .run(
+        state.fileKey,
+        state.byteOffset,
+        state.fileSize,
+        state.humanTurnCount,
+        JSON.stringify(trimmedIds),
+        state.updatedAt
+      );
   }
 
   close(): void {

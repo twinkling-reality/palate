@@ -4,7 +4,13 @@ import { pathToFileURL } from "node:url";
 import { MediumKindSchema, exportToDTCG, type DesignIR } from "@palate/ir";
 import { PalateStore, exportDpoPairsJsonl } from "@palate/store";
 import { composeIR } from "@palate/solver";
-import { dissectLiveUrl, dissectRepo, sanitizeIRForPublicExport } from "@palate/dissect";
+import {
+  dissectLiveUrl,
+  dissectRepo,
+  sanitizeIRForPublicExport,
+  scanSessionDirectory,
+  watchSessionDirectory
+} from "@palate/dissect";
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
 import { verifyTarget } from "./verify.js";
@@ -42,6 +48,7 @@ const HELP_TEXT = [
   "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
+  "  palate watch --dir <sessionDir> [--once] [--interval-ms <ms>] [--git-dir <repoDir>]",
   "  palate mcp"
 ].join("\n");
 
@@ -199,6 +206,55 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       return { exitCode: 0, stdout: `Wrote DPO pairs to ${outPath}\n`, stderr: "" };
     }
     return { exitCode: 0, stdout: jsonl, stderr: "" };
+  }
+
+  if (cmd === "watch") {
+    const sessionDir = getFlag(argv, "--dir") ?? (sub && !sub.startsWith("--") ? sub : undefined);
+    if (!sessionDir) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: "Missing --dir <sessionDir> for palate watch.\n"
+      };
+    }
+    const gitRepoDir = getFlag(argv, "--git-dir");
+    const platform = getFlag(argv, "--platform") ?? "web";
+    const intervalRaw = getFlag(argv, "--interval-ms");
+    const pollIntervalMs = intervalRaw ? Number(intervalRaw) : 2000;
+
+    if (hasFlag(argv, "--once")) {
+      const summary = scanSessionDirectory({
+        sessionDir,
+        storeDir: ws.storeDir,
+        platform,
+        attachGitDiff: Boolean(gitRepoDir),
+        gitRepoDir
+      });
+      return { exitCode: 0, stdout: `${JSON.stringify(summary, null, 2)}\n`, stderr: "" };
+    }
+
+    await new Promise<void>((resolve) => {
+      const handle = watchSessionDirectory({
+        sessionDir,
+        storeDir: ws.storeDir,
+        platform,
+        attachGitDiff: Boolean(gitRepoDir),
+        gitRepoDir,
+        pollIntervalMs: Number.isFinite(pollIntervalMs) ? pollIntervalMs : 2000,
+        onScan: (res) => {
+          if (res.trajectoriesRecorded > 0) {
+            process.stdout.write(`${JSON.stringify(res)}\n`);
+          }
+        }
+      });
+      const stop = () => {
+        handle.close();
+        resolve();
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    });
+    return { exitCode: 0, stdout: "", stderr: "" };
   }
 
   return { exitCode: 1, stdout: "", stderr: `Unknown command '${cmd}'.\n\n${HELP_TEXT}\n` };

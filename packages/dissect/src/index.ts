@@ -5,3 +5,4 @@ export * from "./cdp.js";
 export * from "./repo.js";
 export * from "./skill.js";
 export * from "./session.js";
+export * from "./watcher.js";

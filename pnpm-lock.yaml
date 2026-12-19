@@ -56,6 +56,9 @@ importers:
       '@palate/solver':
         specifier: workspace:*
         version: link:../solver
+      '@palate/store':
+        specifier: workspace:*
+        version: link:../store
 
   packages/graph:
     dependencies:

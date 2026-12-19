@@ -15,6 +15,7 @@
   "dependencies": {
     "@palate/graph": "workspace:*",
     "@palate/ir": "workspace:*",
-    "@palate/solver": "workspace:*"
+    "@palate/solver": "workspace:*",
+    "@palate/store": "workspace:*"
   }
 }

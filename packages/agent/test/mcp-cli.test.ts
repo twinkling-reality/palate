@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -136,6 +136,33 @@ describe("@palate/agent MCP server and CLI", () => {
       expect(dpoOut.exitCode).toBe(0);
       const lines = dpoOut.stdout.trim().split("\n").filter(Boolean);
       expect(lines.length).toBeGreaterThanOrEqual(5);
+
+      const sessDir = mkdtempSync(join(tmpdir(), "palate-cli-watch-"));
+      try {
+        writeFileSync(
+          join(sessDir, "chat.jsonl"),
+          [
+            JSON.stringify({ id: "w1", timestamp: "2026-12-18T14:00:00.000Z", originKind: "human", text: "Create sidebar." }),
+            JSON.stringify({
+              id: "w2",
+              timestamp: "2026-12-18T14:02:00.000Z",
+              originKind: "human",
+              text: "Remove drop shadow and align sidebar buttons on one axis.",
+              touchedUiFiles: ["Sidebar.tsx"]
+            })
+          ].join("\n") + "\n",
+          "utf8"
+        );
+        const watchOut = await runCli(["watch", "--dir", sessDir, "--once"], {
+          repoRoot: REPO_ROOT,
+          storeDir: tempStoreDir
+        });
+        expect(watchOut.exitCode).toBe(0);
+        const watchJson = JSON.parse(watchOut.stdout) as { trajectoriesRecorded: number };
+        expect(watchJson.trajectoriesRecorded).toBe(1);
+      } finally {
+        rmSync(sessDir, { recursive: true, force: true });
+      }
     } finally {
       rmSync(tempStoreDir, { recursive: true, force: true });
     }

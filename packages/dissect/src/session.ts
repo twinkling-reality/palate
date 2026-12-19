@@ -19,6 +19,7 @@ export interface SessionExtractOptions {
   formFactor?: string;
   sessionRef?: string;
   minConfidence?: number;
+  initialHumanTurnCount?: number;
 }
 
 export interface SessionExtractionResult {
@@ -26,6 +27,8 @@ export interface SessionExtractionResult {
   corrections: CorrectionEvidenceInput[];
   scannedTurns: number;
   prefilterPassedTurns: number;
+  humanTurnCount: number;
+  matchedTurnIds: string[];
 }
 
 const DESIGN_CUE_RE =
@@ -111,7 +114,8 @@ export function extractTrajectoriesFromSessionTranscript(
 
   const trajectories: PreferenceTrajectory[] = [];
   const corrections: CorrectionEvidenceInput[] = [];
-  let humanTurnIndex = 0;
+  const matchedTurnIds: string[] = [];
+  let humanTurnIndex = options.initialHumanTurnCount ?? 0;
   let prefilterPassedTurns = 0;
 
   for (const turn of turns) {
@@ -184,6 +188,7 @@ export function extractTrajectoriesFromSessionTranscript(
     });
 
     trajectories.push(traj);
+    matchedTurnIds.push(turn.id);
     corrections.push({
       id: `corr:${idHash}`,
       sourceId: options.sessionRef ?? "src:session",
@@ -200,6 +205,8 @@ export function extractTrajectoriesFromSessionTranscript(
     trajectories,
     corrections,
     scannedTurns: turns.length,
-    prefilterPassedTurns
+    prefilterPassedTurns,
+    humanTurnCount: humanTurnIndex,
+    matchedTurnIds
   };
 }
