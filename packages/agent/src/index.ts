@@ -10,6 +10,8 @@ export * from "./distill.js";
 export * from "./train.js";
 export * from "./init.js";
 export * from "./doctor.js";
+export * from "./bundle.js";
+export * from "./exportRules.js";
 export * from "./daemon.js";
 export * from "./hooks.js";
 export * from "./mcp.js";

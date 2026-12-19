@@ -899,6 +899,13 @@ export class PalateStore {
     return rows.map((r) => JSON.parse(r.record_json) as CraftProgressRecord);
   }
 
+  hasSource(sourceId: string): boolean {
+    const row = this.db
+      .prepare("SELECT 1 AS found FROM sources_view WHERE source_id = ? LIMIT 1")
+      .get(sourceId) as { found?: number } | undefined;
+    return Boolean(row?.found);
+  }
+
   hasTrajectory(id: string): boolean {
     const row = this.db
       .prepare("SELECT 1 AS found FROM trajectories_view WHERE id = ? LIMIT 1")

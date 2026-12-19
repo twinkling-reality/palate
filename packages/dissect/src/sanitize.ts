@@ -19,6 +19,21 @@ export function redactText(input: string): string {
     .replace(/\u2014/g, ", ");
 }
 
+export function assertSafePublicContent(serialized: string, label = "Export"): void {
+  if (LOCAL_PATH_RE.test(serialized)) {
+    throw new Error(`${label} rejected: local filesystem path detected.`);
+  }
+  if (SECRET_TOKEN_RE.test(serialized) || BEARER_SECRET_RE.test(serialized) || KV_SECRET_RE.test(serialized)) {
+    throw new Error(`${label} rejected: credential or secret token detected.`);
+  }
+  if (DATA_MEDIA_URI_RE.test(serialized)) {
+    throw new Error(`${label} rejected: embedded media or font data URI detected.`);
+  }
+  if (serialized.includes("\u2014")) {
+    throw new Error(`${label} rejected: em dash character (U+2014) detected.`);
+  }
+}
+
 export function sanitizeIRForPublicExport(ir: DesignIR): DesignIR {
   const validated = parseDesignIR(ir);
   const serialized = JSON.stringify(validated);

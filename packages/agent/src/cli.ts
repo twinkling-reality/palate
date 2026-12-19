@@ -39,6 +39,8 @@ import { runPalateFix } from "./fix.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 import { discoverSessionDirectories, runPalateInit } from "./init.js";
 import { formatPalateDoctorReport, runPalateDoctor } from "./doctor.js";
+import { exportTasteBundle, importTasteBundle } from "./bundle.js";
+import { compileExportRules, type ExportRulesFormat } from "./exportRules.js";
 import {
   handlePostEditHook,
   handlePreEditHook,
@@ -108,6 +110,9 @@ const HELP_TEXT = [
   "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
+  "  palate export-rules --format agents-md|cursor-mdc|claude-md|markdown [--regime <key>] [--polarity light|dark] [--density-band airy|dense] [--out <path>]",
+  "  palate bundle export --out <file.json> [--regime <key>] [--include-posterior] [--json]",
+  "  palate bundle import <file.json> [--global] [--dry-run] [--json]",
   "  palate watch [--dir <sessionDir>] [--once] [--interval <sec>] [--interval-ms <ms>] [--git-dir <repoDir>]",
   "  palate eval [--bench] [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
@@ -662,6 +667,134 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       return { exitCode: 0, stdout: `Wrote DPO pairs to ${outPath}\n`, stderr: "" };
     }
     return { exitCode: 0, stdout: jsonl, stderr: "" };
+  }
+
+  if (cmd === "export-rules") {
+    const formatRaw = getFlag(argv, "--format") ?? "markdown";
+    const format: ExportRulesFormat | null =
+      formatRaw === "agents-md" ||
+      formatRaw === "cursor-mdc" ||
+      formatRaw === "claude-md" ||
+      formatRaw === "markdown"
+        ? formatRaw
+        : null;
+    if (!format) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr:
+          "Usage: palate export-rules --format agents-md|cursor-mdc|claude-md|markdown [--regime <key>] [--polarity light|dark] [--density-band airy|dense] [--out <path>]\n"
+      };
+    }
+    const polarityRaw = getFlag(argv, "--polarity");
+    const polarity =
+      polarityRaw === "light" || polarityRaw === "dark" || polarityRaw === "adaptive"
+        ? polarityRaw
+        : undefined;
+    const mediumRaw = getFlag(argv, "--medium");
+    const mediumParsed = mediumRaw ? MediumKindSchema.safeParse(mediumRaw) : null;
+    const compiled = compileExportRules(ws, {
+      format,
+      regime: getFlag(argv, "--regime"),
+      polarity,
+      densityBand: getFlag(argv, "--density-band"),
+      productType: getFlag(argv, "--product-type"),
+      medium: mediumParsed?.success ? mediumParsed.data : undefined,
+      outPath: getFlag(argv, "--out")
+    });
+    if (hasFlag(argv, "--json")) {
+      return { exitCode: 0, stdout: `${JSON.stringify(compiled, null, 2)}\n`, stderr: "" };
+    }
+    if (compiled.outPath) {
+      return {
+        exitCode: 0,
+        stdout: `Wrote ${compiled.format} rules to ${compiled.outPath}\n`,
+        stderr: ""
+      };
+    }
+    return { exitCode: 0, stdout: `${compiled.content}\n`, stderr: "" };
+  }
+
+  if (cmd === "bundle") {
+    if (sub === "export") {
+      const outPath = getFlag(argv, "--out");
+      if (!outPath) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr:
+            "Usage: palate bundle export --out <file.json> [--regime <key>] [--include-posterior] [--json]\n"
+        };
+      }
+      const res = exportTasteBundle(ws, {
+        outPath,
+        regime: getFlag(argv, "--regime"),
+        includePosterior: hasFlag(argv, "--include-posterior"),
+        includeSeed: hasFlag(argv, "--include-seed")
+      });
+      if (hasFlag(argv, "--json")) {
+        return {
+          exitCode: 0,
+          stdout: `${JSON.stringify(
+            {
+              outPath: res.outPath,
+              sourceCount: res.sourceCount,
+              trajectoryCount: res.trajectoryCount,
+              axiomCount: res.axiomCount,
+              includedPosterior: res.includedPosterior,
+              sha256Digest: res.sha256Digest
+            },
+            null,
+            2
+          )}\n`,
+          stderr: ""
+        };
+      }
+      return {
+        exitCode: 0,
+        stdout: `Exported sanitized taste bundle (${res.sourceCount} sources, ${res.trajectoryCount} trajectories, ${res.axiomCount} axioms, sha256=${res.sha256Digest.slice(0, 12)}) to ${res.outPath}.\n`,
+        stderr: ""
+      };
+    }
+
+    if (sub === "import") {
+      const bundleFile =
+        rest[0] && !rest[0].startsWith("--") ? rest[0] : getFlag(argv, "--file");
+      if (!bundleFile) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr:
+            "Usage: palate bundle import <file.json> [--global] [--dry-run] [--json]\n"
+        };
+      }
+      try {
+        const res = importTasteBundle(bundleFile, {
+          targetStoreDir: ws.storeDir,
+          global: hasFlag(argv, "--global"),
+          globalStoreDir,
+          homeDir: homeDirFlag,
+          dryRun: hasFlag(argv, "--dry-run")
+        });
+        if (hasFlag(argv, "--json")) {
+          return { exitCode: 0, stdout: `${JSON.stringify(res, null, 2)}\n`, stderr: "" };
+        }
+        return { exitCode: 0, stdout: `${res.summary}\n`, stderr: "" };
+      } catch (err) {
+        return {
+          exitCode: 1,
+          stdout: "",
+          stderr: `${err instanceof Error ? err.message : String(err)}\n`
+        };
+      }
+    }
+
+    return {
+      exitCode: 1,
+      stdout: "",
+      stderr:
+        "Usage: palate bundle export --out <file.json> [--regime <key>] [--include-posterior] | palate bundle import <file.json> [--global] [--dry-run]\n"
+    };
   }
 
   if (cmd === "watch") {
