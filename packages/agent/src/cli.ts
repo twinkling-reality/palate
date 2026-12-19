@@ -25,6 +25,12 @@ import { verifyTarget } from "./verify.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 import { discoverSessionDirectories, runPalateInit } from "./init.js";
 import {
+  handlePostEditHook,
+  handlePreEditHook,
+  handlePromptHook,
+  parseHookPayloadSafe
+} from "./hooks.js";
+import {
   getDaemonStatus,
   installDaemon,
   readDaemonLogs,
@@ -42,6 +48,7 @@ export interface CliResult {
 export interface CliOptions {
   repoRoot?: string;
   storeDir?: string;
+  stdinText?: string;
 }
 
 function getFlag(args: readonly string[], flag: string): string | undefined {
@@ -60,6 +67,7 @@ const HELP_TEXT = [
   "Commands:",
   "  palate init [--dry-run] [--skip-agents] [--home-dir <dir>]",
   "  palate daemon install|status|logs|stop [--dry-run] [--interval 15] [--lines 50] [--platform darwin|linux]",
+  "  palate hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]",
   "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
@@ -154,6 +162,32 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       exitCode: 1,
       stdout: "",
       stderr: "Usage: palate daemon install|status|logs|stop [--dry-run] [--interval 15]\n"
+    };
+  }
+
+  if (cmd === "hook") {
+    const rawPayload = getFlag(argv, "--payload") ?? options.stdinText ?? rest[0];
+    const payload = parseHookPayloadSafe(rawPayload);
+    const devUrl = getFlag(argv, "--dev-url");
+    const hookOpts = { repoRoot, storeDir, devUrl };
+
+    if (sub === "pre-edit") {
+      const res = await handlePreEditHook(payload, hookOpts);
+      return { exitCode: 0, stdout: `${JSON.stringify(res)}\n`, stderr: "" };
+    }
+    if (sub === "post-edit") {
+      const res = await handlePostEditHook(payload, hookOpts);
+      return { exitCode: 0, stdout: `${JSON.stringify(res)}\n`, stderr: "" };
+    }
+    if (sub === "prompt") {
+      const res = await handlePromptHook(payload, hookOpts);
+      const out = hasFlag(argv, "--json") ? `${JSON.stringify(res, null, 2)}\n` : `${res.briefText}\n`;
+      return { exitCode: 0, stdout: out, stderr: "" };
+    }
+    return {
+      exitCode: 0,
+      stdout: "",
+      stderr: ""
     };
   }
 
@@ -433,8 +467,36 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
 const isDirectEntry =
   process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 
+async function readPipedStdinBounded(timeoutMs = 120): Promise<string | undefined> {
+  if (process.stdin.isTTY) return undefined;
+  return new Promise((resolvePromise) => {
+    let data = "";
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      process.stdin.removeListener("data", onData);
+      process.stdin.removeListener("end", onEnd);
+      resolvePromise(data.trim() ? data : undefined);
+    };
+    const onData = (chunk: Buffer | string) => {
+      data += String(chunk);
+      if (data.length > 512_000) finish();
+    };
+    const onEnd = () => finish();
+    const timer = setTimeout(finish, timeoutMs);
+    process.stdin.on("data", onData);
+    process.stdin.on("end", onEnd);
+    process.stdin.resume();
+  });
+}
+
 if (isDirectEntry) {
-  runCli(process.argv.slice(2))
+  const args = process.argv.slice(2);
+  const stdinPromise = args[0] === "hook" ? readPipedStdinBounded() : Promise.resolve(undefined);
+  stdinPromise
+    .then((stdinText) => runCli(args, { stdinText }))
     .then((res) => {
       if (res.stdout) process.stdout.write(res.stdout);
       if (res.stderr) process.stderr.write(res.stderr);

@@ -6,11 +6,18 @@ import {
   lstatSync,
   openSync,
   readdirSync,
+  readFileSync,
   readSync,
   watch,
   type FSWatcher
 } from "node:fs";
 import { basename, join, relative } from "node:path";
+import {
+  WEB_DOM_CHECK_KINDS,
+  computeCrossMediumDiff,
+  synthesizeAndGateCheck
+} from "@palate/solver";
+import { parseRenderedObservation, type AcceptanceGatedCheck, type RenderedObservation } from "@palate/ir";
 import { PalateStore } from "@palate/store";
 import { redactText } from "./sanitize.js";
 import {
@@ -226,6 +233,35 @@ function collectSanitizedGitDiffMetadata(repoDir: string): GitDiffMetadata | nul
   }
 }
 
+interface StoredSnapshot {
+  capturedAt: string;
+  observation: RenderedObservation;
+}
+
+function loadPendingSnapshotsForStore(storeDir: string): StoredSnapshot[] {
+  const snapDir = join(storeDir, "pending-snapshots");
+  if (!existsSync(snapDir)) return [];
+  const out: StoredSnapshot[] = [];
+  for (const file of readdirSync(snapDir).sort()) {
+    if (!file.startsWith("snap-") || !file.endsWith(".json")) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(join(snapDir, file), "utf8")) as {
+        capturedAt?: string;
+        observation?: unknown;
+      };
+      if (parsed?.capturedAt && parsed.observation) {
+        out.push({
+          capturedAt: parsed.capturedAt,
+          observation: parseRenderedObservation(parsed.observation)
+        });
+      }
+    } catch {
+      // Skip malformed snapshot
+    }
+  }
+  return out.sort((a, b) => a.capturedAt.localeCompare(b.capturedAt));
+}
+
 function readNewCompleteLines(
   filePath: string,
   startOffset: number,
@@ -292,6 +328,7 @@ export function scanSessionDirectory(options: SessionWatcherOptions): SessionWat
       options.attachGitDiff && options.gitRepoDir
         ? collectSanitizedGitDiffMetadata(options.gitRepoDir)
         : null;
+    const pendingSnapshots = loadPendingSnapshotsForStore(store.storeDir);
 
     for (const filePath of files) {
       let stat;
@@ -365,12 +402,40 @@ export function scanSessionDirectory(options: SessionWatcherOptions): SessionWat
           continue;
         }
 
-        const enriched = gitMeta
+        let enriched = gitMeta
           ? {
               ...traj,
               afterSummary: redactText(`${traj.afterSummary} [${gitMeta.summary}]`)
             }
           : traj;
+
+        // Auto-pair surrounding DOM snapshots when available in pending-snapshots/
+        if (!enriched.beforeRejected && !enriched.afterKept && pendingSnapshots.length >= 2) {
+          const beforeSnap = [...pendingSnapshots]
+            .reverse()
+            .find((s) => s.capturedAt <= enriched.recordedAt);
+          const afterSnap = pendingSnapshots.find((s) => s.capturedAt > enriched.recordedAt);
+          if (beforeSnap && afterSnap) {
+            const diff = computeCrossMediumDiff(beforeSnap.observation, afterSnap.observation);
+            const activated: AcceptanceGatedCheck[] = [];
+            for (const kind of WEB_DOM_CHECK_KINDS) {
+              const chk = synthesizeAndGateCheck(
+                { id: `chk:${enriched.id.replace(/[^a-z0-9]/gi, "")}:${kind}`, trajectoryId: enriched.id, kind },
+                beforeSnap.observation,
+                afterSnap.observation
+              );
+              if (chk.gateState === "active") activated.push(chk);
+            }
+            enriched = {
+              ...enriched,
+              source: { ...enriched.source, kind: "live_render_diff" },
+              beforeRejected: beforeSnap.observation,
+              afterKept: afterSnap.observation,
+              diff,
+              synthesizedChecks: activated
+            };
+          }
+        }
 
         store.recordTrajectory(enriched, "dissector");
         result.trajectoriesRecorded++;
