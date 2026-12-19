@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { homedir } from "node:os";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { MediumKindSchema, exportToDTCG, type DesignIR } from "@palate/ir";
@@ -22,6 +23,14 @@ import {
 } from "./eval.js";
 import { verifyTarget } from "./verify.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
+import { discoverSessionDirectories, runPalateInit } from "./init.js";
+import {
+  getDaemonStatus,
+  installDaemon,
+  readDaemonLogs,
+  stopDaemon,
+  type DaemonPlatform
+} from "./daemon.js";
 import { startPalateMcpStdio } from "./mcp.js";
 
 export interface CliResult {
@@ -49,6 +58,8 @@ const HELP_TEXT = [
   "Palate CLI",
   "",
   "Commands:",
+  "  palate init [--dry-run] [--skip-agents] [--home-dir <dir>]",
+  "  palate daemon install|status|logs|stop [--dry-run] [--interval 15] [--lines 50] [--platform darwin|linux]",
   "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
@@ -56,7 +67,7 @@ const HELP_TEXT = [
   "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
   "  palate export-dtcg <sourceId>",
   "  palate export-dpo [--out <path>]",
-  "  palate watch --dir <sessionDir> [--once] [--interval-ms <ms>] [--git-dir <repoDir>]",
+  "  palate watch [--dir <sessionDir>] [--once] [--interval <sec>] [--interval-ms <ms>] [--git-dir <repoDir>]",
   "  palate eval [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
   "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
   "  palate mcp"
@@ -69,7 +80,82 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
   }
 
   const repoRoot = options.repoRoot ?? resolveRepoRoot();
-  const storeDir = options.storeDir;
+  const storeDir = getFlag(argv, "--store-dir") ?? options.storeDir;
+
+  if (cmd === "init") {
+    const result = runPalateInit({
+      repoRoot,
+      storeDir,
+      homeDir: getFlag(argv, "--home-dir"),
+      dryRun: hasFlag(argv, "--dry-run"),
+      skipAgents: hasFlag(argv, "--skip-agents"),
+      platform: getFlag(argv, "--platform")
+    });
+    if (hasFlag(argv, "--json")) {
+      return { exitCode: 0, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: "" };
+    }
+    return { exitCode: 0, stdout: `${result.summary}\n`, stderr: "" };
+  }
+
+  if (cmd === "daemon") {
+    const platformFlag = getFlag(argv, "--platform");
+    const daemonPlatform: DaemonPlatform | undefined =
+      platformFlag === "darwin" || platformFlag === "linux" ? platformFlag : undefined;
+    const homeDir = getFlag(argv, "--home-dir");
+    const dryRun = hasFlag(argv, "--dry-run");
+    const skipServiceControl = hasFlag(argv, "--skip-service-control");
+
+    if (sub === "install") {
+      const intervalRaw = getFlag(argv, "--interval");
+      const intervalSeconds = intervalRaw ? Number(intervalRaw) : 15;
+      const res = installDaemon({
+        repoRoot,
+        storeDir,
+        homeDir,
+        platform: daemonPlatform,
+        intervalSeconds: Number.isFinite(intervalSeconds) ? intervalSeconds : 15,
+        dryRun,
+        skipServiceControl
+      });
+      return { exitCode: 0, stdout: `${JSON.stringify(res, null, 2)}\n`, stderr: "" };
+    }
+    if (sub === "status") {
+      const res = getDaemonStatus({
+        repoRoot,
+        storeDir,
+        homeDir,
+        platform: daemonPlatform,
+        skipServiceControl
+      });
+      return { exitCode: 0, stdout: `${JSON.stringify(res, null, 2)}\n`, stderr: "" };
+    }
+    if (sub === "logs") {
+      const linesRaw = getFlag(argv, "--lines");
+      const lines = linesRaw ? Number(linesRaw) : 50;
+      const resolvedStoreDir = storeDir ?? loadPalateWorkspace({ repoRoot }).storeDir;
+      return {
+        exitCode: 0,
+        stdout: readDaemonLogs(resolvedStoreDir, Number.isFinite(lines) ? lines : 50),
+        stderr: ""
+      };
+    }
+    if (sub === "stop") {
+      const res = stopDaemon({
+        repoRoot,
+        storeDir,
+        homeDir,
+        platform: daemonPlatform,
+        dryRun,
+        skipServiceControl
+      });
+      return { exitCode: 0, stdout: `${JSON.stringify(res, null, 2)}\n`, stderr: "" };
+    }
+    return {
+      exitCode: 1,
+      stdout: "",
+      stderr: "Usage: palate daemon install|status|logs|stop [--dry-run] [--interval 15]\n"
+    };
+  }
 
   if (cmd === "mcp") {
     await startPalateMcpStdio({ repoRoot, storeDir });
@@ -224,47 +310,61 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
   }
 
   if (cmd === "watch") {
-    const sessionDir = getFlag(argv, "--dir") ?? (sub && !sub.startsWith("--") ? sub : undefined);
-    if (!sessionDir) {
+    const explicitDir = getFlag(argv, "--dir") ?? (sub && !sub.startsWith("--") ? sub : undefined);
+    const sessionDirs = explicitDir
+      ? [explicitDir]
+      : discoverSessionDirectories(getFlag(argv, "--home-dir") ?? homedir());
+
+    if (sessionDirs.length === 0) {
       return {
         exitCode: 1,
         stdout: "",
-        stderr: "Missing --dir <sessionDir> for palate watch.\n"
+        stderr: "No session directories found. Pass --dir <sessionDir> for palate watch.\n"
       };
     }
     const gitRepoDir = getFlag(argv, "--git-dir");
     const platform = getFlag(argv, "--platform") ?? "web";
-    const intervalRaw = getFlag(argv, "--interval-ms");
-    const pollIntervalMs = intervalRaw ? Number(intervalRaw) : 2000;
+    const intervalSecRaw = getFlag(argv, "--interval");
+    const intervalMsRaw = getFlag(argv, "--interval-ms");
+    const pollIntervalMs = intervalMsRaw
+      ? Number(intervalMsRaw)
+      : intervalSecRaw
+        ? Number(intervalSecRaw) * 1000
+        : 2000;
 
     if (hasFlag(argv, "--once")) {
-      const summary = scanSessionDirectory({
-        sessionDir,
-        storeDir: ws.storeDir,
-        platform,
-        attachGitDiff: Boolean(gitRepoDir),
-        gitRepoDir
-      });
-      return { exitCode: 0, stdout: `${JSON.stringify(summary, null, 2)}\n`, stderr: "" };
+      const summaries = sessionDirs.map((sessionDir) =>
+        scanSessionDirectory({
+          sessionDir,
+          storeDir: ws.storeDir,
+          platform,
+          attachGitDiff: Boolean(gitRepoDir),
+          gitRepoDir
+        })
+      );
+      const output = summaries.length === 1 ? summaries[0] : summaries;
+      return { exitCode: 0, stdout: `${JSON.stringify(output, null, 2)}\n`, stderr: "" };
     }
 
-    await new Promise<void>((resolve) => {
-      const handle = watchSessionDirectory({
-        sessionDir,
-        storeDir: ws.storeDir,
-        platform,
-        attachGitDiff: Boolean(gitRepoDir),
-        gitRepoDir,
-        pollIntervalMs: Number.isFinite(pollIntervalMs) ? pollIntervalMs : 2000,
-        onScan: (res) => {
-          if (res.trajectoriesRecorded > 0) {
-            process.stdout.write(`${JSON.stringify(res)}\n`);
+    await new Promise<void>((resolvePromise) => {
+      const handles = sessionDirs.map((sessionDir) =>
+        watchSessionDirectory({
+          sessionDir,
+          storeDir: ws.storeDir,
+          platform,
+          attachGitDiff: Boolean(gitRepoDir),
+          gitRepoDir,
+          pollIntervalMs: Number.isFinite(pollIntervalMs) ? pollIntervalMs : 2000,
+          onScan: (res) => {
+            if (res.trajectoriesRecorded > 0) {
+              process.stdout.write(`${JSON.stringify(res)}\n`);
+            }
           }
-        }
-      });
+        })
+      );
       const stop = () => {
-        handle.close();
-        resolve();
+        for (const h of handles) h.close();
+        resolvePromise();
       };
       process.once("SIGINT", stop);
       process.once("SIGTERM", stop);
