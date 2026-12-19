@@ -8,17 +8,16 @@ import {
   type TasteAxisId,
   type TastePosteriorState
 } from "@palate/ir";
-import {
-  formatCssVariablesTheme,
-  synthesizeThemeFromPosterior,
-  type ActiveCalibrationPair
-} from "@palate/solver";
+import type { ActiveCalibrationPair } from "@palate/solver";
 import type {
   ParametricSpecimenOption,
   ParametricSpecimenPair
 } from "../data/parametricSpecimens.js";
 import {
   buildActiveCalibrationViewState,
+  buildThemeStudioPreview,
+  computeTrajectoryPerceptualDiff,
+  deriveAccentSwatchesFromSources,
   formatBrowserRegimeRules,
   formatRegimeDisplayLabel,
   partitionAxiomsByScope
@@ -44,6 +43,7 @@ export type DrawerSelection =
   | { kind: "skill"; skillId: string }
   | { kind: "trajectories"; trajectoryId?: string }
   | { kind: "calibrate" }
+  | { kind: "theme" }
   | { kind: "craft"; conceptId?: string };
 
 export interface InspectDrawerProps {
@@ -54,6 +54,7 @@ export interface InspectDrawerProps {
   onSelectSkill: (skillId: string) => void;
   onSelectTrajectories: (trajectoryId?: string) => void;
   onSelectCalibrate: () => void;
+  onSelectTheme?: () => void;
   onSelectCraft: (conceptId?: string) => void;
   onToggleSourceStanding?: (ir: DesignIR) => void;
   onSupersedeTrajectory?: (traj: PreferenceTrajectory) => void;
@@ -259,6 +260,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   onSelectSkill,
   onSelectTrajectories,
   onSelectCalibrate,
+  onSelectTheme,
   onSelectCraft,
   onToggleSourceStanding,
   onSupersedeTrajectory,
@@ -279,6 +281,9 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   const [distillStatus, setDistillStatus] = useState<string | null>(null);
   const [copyRulesStatus, setCopyRulesStatus] = useState<string | null>(null);
   const [copyTokensStatus, setCopyTokensStatus] = useState<string | null>(null);
+  const [themePolarity, setThemePolarity] = useState<"light" | "dark">("light");
+  const [themeAccentHex, setThemeAccentHex] = useState<string | null>(null);
+  const [expandedDiffId, setExpandedDiffId] = useState<string | null>(null);
   const [showAllAxioms, setShowAllAxioms] = useState(false);
 
   const filteredTrajectories = useMemo(
@@ -294,6 +299,22 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   const activeCalState = useMemo(
     () => buildActiveCalibrationViewState(activePosterior ?? model.tastePosterior, activePairOverride),
     [activePosterior, model.tastePosterior, activePairOverride]
+  );
+
+  const accentSwatches = useMemo(
+    () => deriveAccentSwatchesFromSources(model.irs, 5),
+    [model.irs]
+  );
+
+  const effectiveAccentHex = themeAccentHex ?? accentSwatches[0]?.hex;
+
+  const themePreview = useMemo(
+    () =>
+      buildThemeStudioPreview(activePosterior ?? model.tastePosterior, {
+        polarity: themePolarity,
+        accentHex: effectiveAccentHex
+      }),
+    [activePosterior, model.tastePosterior, themePolarity, effectiveAccentHex]
   );
 
   const activeTrajectoryCount = useMemo(
@@ -356,24 +377,26 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   const isHistoryMode =
     selection?.kind === "trajectories" ||
     selection?.kind === "calibrate" ||
+    selection?.kind === "theme" ||
     selection?.kind === "craft";
 
-  const handleCopyTokensCss = async () => {
-    const posterior = activePosterior ?? model.tastePosterior;
-    const synthesized = synthesizeThemeFromPosterior(posterior, {
-      polarity: "light",
-      accentHex: "#386a34"
-    });
-    const cssText = formatCssVariablesTheme(synthesized);
+  const handleCopyThemeFormat = async (format: "css" | "tailwind" | "dtcg") => {
+    const payload =
+      format === "css"
+        ? themePreview.cssText
+        : format === "tailwind"
+          ? themePreview.tailwindText
+          : themePreview.dtcgJson;
+    const label = format === "css" ? "Copied CSS" : format === "tailwind" ? "Copied Tailwind" : "Copied DTCG";
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(cssText);
+        await navigator.clipboard.writeText(payload);
       }
-      setCopyTokensStatus("Copied CSS");
-      setTimeout(() => setCopyTokensStatus(null), 2200);
+      setCopyTokensStatus(label);
+      window.setTimeout(() => setCopyTokensStatus(null), 2200);
     } catch {
       setCopyTokensStatus("Tokens ready");
-      setTimeout(() => setCopyTokensStatus(null), 2200);
+      window.setTimeout(() => setCopyTokensStatus(null), 2200);
     }
   };
 
@@ -434,9 +457,11 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
       ? skillView.skill.name
       : selection.kind === "craft"
         ? "Craft"
-        : selection.kind === "calibrate"
-          ? "Calibrate"
-          : "Trajectories";
+        : selection.kind === "theme"
+          ? "Theme"
+          : selection.kind === "calibrate"
+            ? "Calibrate"
+            : "Trajectories";
 
   const subtitle = ontologyView?.subtitle
     ? ontologyView.subtitle
@@ -507,6 +532,15 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
             >
               Calibrate
             </button>
+            {onSelectTheme && (
+              <button
+                type="button"
+                className={`sheet-tab ${selection.kind === "theme" ? "is-active" : ""}`}
+                onClick={() => onSelectTheme()}
+              >
+                Theme
+              </button>
+            )}
             <button
               type="button"
               className={`sheet-tab ${selection.kind === "craft" ? "is-active" : ""}`}
@@ -682,6 +716,15 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                 ) : (
                   filteredTrajectories.map((traj) => {
                     const trajMedium = resolveTrajectoryMedium(traj);
+                    const hasObsPair = Boolean(traj.beforeRejected && traj.afterKept);
+                    const isDiffOpen = expandedDiffId === traj.id;
+                    const trajDiff =
+                      hasObsPair && isDiffOpen
+                        ? computeTrajectoryPerceptualDiff(
+                            traj,
+                            activePosterior ?? model.tastePosterior
+                          )
+                        : null;
                     return (
                       <article key={traj.id} className="traj-entry">
                         <div className="traj-head">
@@ -704,6 +747,18 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                             >
                               {formatEnum(traj.standing)}
                             </span>
+                            {hasObsPair && (
+                              <button
+                                type="button"
+                                className="sheet-inline-action"
+                                aria-expanded={isDiffOpen}
+                                onClick={() =>
+                                  setExpandedDiffId((prev) => (prev === traj.id ? null : traj.id))
+                                }
+                              >
+                                {isDiffOpen ? "Hide diff" : "Diff"}
+                              </button>
+                            )}
                             {model.isLocalWritable &&
                               traj.standing === "active" &&
                               onSupersedeTrajectory && (
@@ -728,6 +783,44 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                             <p>{cleanSentence(traj.afterSummary)}</p>
                           </div>
                         </div>
+                        {trajDiff && (
+                          <div className="traj-diff-strip" aria-label="Measured perceptual diff">
+                            {trajDiff.cosineSimilarity !== null && (
+                              <div className="traj-diff-cell">
+                                <span className="perceptual-key">Cosine similarity</span>
+                                <span className="perceptual-val">
+                                  {trajDiff.cosineSimilarity.toFixed(3)}
+                                </span>
+                              </div>
+                            )}
+                            {trajDiff.whitespaceBeforePct !== null &&
+                              trajDiff.whitespaceAfterPct !== null && (
+                                <div className="traj-diff-cell">
+                                  <span className="perceptual-key">Whitespace</span>
+                                  <span className="perceptual-val">
+                                    {trajDiff.whitespaceBeforePct}% to {trajDiff.whitespaceAfterPct}%
+                                  </span>
+                                </div>
+                              )}
+                            {trajDiff.focalDelta !== null && (
+                              <div className="traj-diff-cell">
+                                <span className="perceptual-key">Focal delta</span>
+                                <span className="perceptual-val">
+                                  {trajDiff.focalDelta >= 0 ? "+" : ""}
+                                  {trajDiff.focalDelta.toFixed(2)}x
+                                </span>
+                              </div>
+                            )}
+                            <div className="traj-diff-cell">
+                              <span className="perceptual-key">Posterior alignment</span>
+                              <span className="perceptual-val">
+                                {trajDiff.posteriorScore.calibrated
+                                  ? `${Math.round(trajDiff.posteriorScore.winProbAfter * 100)}% ${trajDiff.posteriorScore.verdict}`
+                                  : "Uncalibrated"}
+                              </span>
+                            </div>
+                          </div>
+                        )}
                         {traj.synthesizedChecks.length > 0 && (
                           <div className="traj-checks">
                             {traj.synthesizedChecks.map((chk) => {
@@ -821,7 +914,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                     <button
                       type="button"
                       className="sheet-inline-action"
-                      onClick={handleCopyTokensCss}
+                      onClick={() => handleCopyThemeFormat("css")}
                     >
                       {copyTokensStatus ?? "Copy CSS"}
                     </button>
@@ -903,6 +996,172 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                 </div>
 
                 {calStatus && <p className="cal-status is-taste">{calStatus}</p>}
+              </div>
+            )}
+
+            {selection.kind === "theme" && (
+              <div className="theme-studio">
+                <div className="theme-controls">
+                  <div className="cal-nav" role="group" aria-label="Theme polarity">
+                    <button
+                      type="button"
+                      className={`sheet-filter-btn ${themePolarity === "light" ? "is-active" : ""}`}
+                      onClick={() => setThemePolarity("light")}
+                    >
+                      Light
+                    </button>
+                    <button
+                      type="button"
+                      className={`sheet-filter-btn ${themePolarity === "dark" ? "is-active" : ""}`}
+                      onClick={() => setThemePolarity("dark")}
+                    >
+                      Dark
+                    </button>
+                  </div>
+                  <div className="theme-accent-row" role="group" aria-label="Workspace reference accents">
+                    {accentSwatches.map((sw) => {
+                      const active = effectiveAccentHex === sw.hex;
+                      return (
+                        <button
+                          key={sw.sourceId}
+                          type="button"
+                          className={`theme-accent-dot ${active ? "is-active" : ""}`}
+                          title={`${sw.label} (${sw.hex})`}
+                          aria-label={`Use accent from ${sw.label}`}
+                          aria-pressed={active}
+                          onClick={() => setThemeAccentHex(sw.hex)}
+                        >
+                          <span style={{ background: sw.hex }} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div
+                  className="theme-preview-field"
+                  style={{
+                    background: themePreview.ir.visual.palette.ground.hex,
+                    padding: `${Math.min(18, Math.max(10, Math.round(themePreview.ir.layout.grid.containerPaddingPx * 0.6)))}px`
+                  }}
+                >
+                  <div
+                    className="theme-preview-sheet"
+                    style={{
+                      background: themePreview.ir.visual.palette.surface.hex,
+                      borderColor: themePreview.ir.visual.palette.hairline.hex,
+                      borderRadius: `${Math.min(16, themePreview.ir.visual.surfaceTreatment.radiiByRole.panel ?? 8)}px`,
+                      color: themePreview.ir.visual.palette.ink.hex
+                    }}
+                  >
+                    <div
+                      className="theme-preview-heading"
+                      style={{
+                        fontFamily:
+                          themePreview.ir.typography.families.display?.classification === "editorial_serif"
+                            ? "var(--font-display)"
+                            : "var(--font-sans)",
+                        color: themePreview.ir.visual.palette.ink.hex
+                      }}
+                    >
+                      Synthesized surface
+                    </div>
+                    <p
+                      className="theme-preview-body"
+                      style={{ color: themePreview.ir.visual.palette.inkSecondary.hex }}
+                    >
+                      Tokens reconciled from {activeCalState.totalObservations}{" "}
+                      {activeCalState.totalObservations === 1 ? "comparison" : "comparisons"} at{" "}
+                      {themePreview.bodyLc} Lc.
+                    </p>
+                    <div className="theme-preview-actions">
+                      <span
+                        className="theme-preview-btn"
+                        style={{
+                          background: themePreview.ir.visual.palette.accent.hex,
+                          color:
+                            themePolarity === "light"
+                              ? "#ffffff"
+                              : themePreview.ir.visual.palette.ground.hex,
+                          borderRadius: `${themePreview.ir.visual.surfaceTreatment.radiiByRole.control ?? 6}px`
+                        }}
+                      >
+                        Apply tokens
+                      </span>
+                      <span
+                        className="theme-preview-btn is-quiet"
+                        style={{
+                          borderColor: themePreview.ir.visual.palette.hairline.hex,
+                          color: themePreview.ir.visual.palette.ink.hex,
+                          borderRadius: `${themePreview.ir.visual.surfaceTreatment.radiiByRole.control ?? 6}px`
+                        }}
+                      >
+                        Inspect
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="theme-swatch-grid">
+                  {themePreview.swatches.map((sw) => (
+                    <div key={sw.role} className="theme-swatch-item">
+                      <span className="theme-swatch-chip" style={{ background: sw.hex }} />
+                      <div className="theme-swatch-meta">
+                        <span className="perceptual-key">{sw.role}</span>
+                        <span className="perceptual-val">{sw.hex}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="perceptual-grid">
+                  <div className="perceptual-cell">
+                    <span className="perceptual-key">Body contrast</span>
+                    <span className="perceptual-val">{themePreview.bodyLc} Lc</span>
+                  </div>
+                  <div className="perceptual-cell">
+                    <span className="perceptual-key">Secondary contrast</span>
+                    <span className="perceptual-val">{themePreview.secondaryLc} Lc</span>
+                  </div>
+                  <div className="perceptual-cell">
+                    <span className="perceptual-key">Control radius</span>
+                    <span className="perceptual-val">
+                      {(themePreview.ir.visual.surfaceTreatment.radiiByRole.control ?? 6) >= 999
+                        ? "Pill"
+                        : `${themePreview.ir.visual.surfaceTreatment.radiiByRole.control ?? 6}px`}
+                    </span>
+                  </div>
+                  <div className="perceptual-cell">
+                    <span className="perceptual-key">Motion tempo</span>
+                    <span className="perceptual-val">
+                      {themePreview.ir.motion.durationsMs.control} ms
+                    </span>
+                  </div>
+                </div>
+
+                <div className="theme-export-row">
+                  <button
+                    type="button"
+                    className="sheet-inline-action"
+                    onClick={() => handleCopyThemeFormat("css")}
+                  >
+                    {copyTokensStatus === "Copied CSS" ? "Copied CSS" : "Copy CSS"}
+                  </button>
+                  <button
+                    type="button"
+                    className="sheet-inline-action"
+                    onClick={() => handleCopyThemeFormat("tailwind")}
+                  >
+                    {copyTokensStatus === "Copied Tailwind" ? "Copied Tailwind" : "Copy Tailwind"}
+                  </button>
+                  <button
+                    type="button"
+                    className="sheet-inline-action"
+                    onClick={() => handleCopyThemeFormat("dtcg")}
+                  >
+                    {copyTokensStatus === "Copied DTCG" ? "Copied DTCG" : "Copy DTCG"}
+                  </button>
+                </div>
               </div>
             )}
 

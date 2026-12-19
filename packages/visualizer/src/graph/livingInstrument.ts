@@ -1,16 +1,28 @@
 import {
   TASTE_AXIS_IDS,
+  getObservationMedium,
   type AcceptanceGatedCheck,
   type DesignIR,
+  type PreferenceTrajectory,
   type TasteAxisId,
   type TastePosteriorState
 } from "@palate/ir";
 import type { OwnerTasteAxiom } from "@palate/graph";
 import {
   TASTE_AXIS_DESCRIPTORS,
+  computeApcaLc,
   computeAxisCertainty,
+  computePerceptualField,
+  computePerceptualVector,
+  cosineSimilarity,
+  formatCssVariablesTheme,
+  formatTailwindV4Theme,
+  scorePairWithPosterior,
   selectNextCalibrationPair,
-  type ActiveCalibrationPair
+  synthesizeThemeFromPosterior,
+  type ActiveCalibrationPair,
+  type PosteriorPairScore,
+  type SynthesizedThemeResult
 } from "@palate/solver";
 import {
   generateParametricSpecimenPair,
@@ -311,4 +323,155 @@ export function formatBrowserRegimeRules(
   }
 
   return lines.join("\n").replace(/\u2014/g, ", ").replace(/\u00b7/g, " ");
+}
+
+export interface AccentSwatchOption {
+  hex: string;
+  label: string;
+  sourceId: string;
+}
+
+export interface ThemeStudioPreview {
+  ir: DesignIR;
+  synthesized: SynthesizedThemeResult;
+  bodyLc: number;
+  secondaryLc: number;
+  accentLc: number;
+  swatches: Array<{ role: string; hex: string }>;
+  cssText: string;
+  tailwindText: string;
+  dtcgJson: string;
+}
+
+export interface TrajectoryPerceptualDiffView {
+  cosineSimilarity: number | null;
+  whitespaceBeforePct: number | null;
+  whitespaceAfterPct: number | null;
+  entropyDelta: number | null;
+  focalDelta: number | null;
+  hoverShiftBeforePx: number;
+  hoverShiftAfterPx: number;
+  posteriorScore: PosteriorPairScore;
+}
+
+/**
+ * Dynamically extracts up to 5 distinct chromatic accent swatches from the workspace's
+ * real active reference IRs (zero hardcoded hex list), deduplicated by OKLCH hue bucket.
+ */
+export function deriveAccentSwatchesFromSources(
+  irs: readonly DesignIR[],
+  maxCount = 5
+): AccentSwatchOption[] {
+  const candidates = irs
+    .filter((ir) => ir.source.standing === "taste")
+    .map((ir) => ({
+      hex: ir.visual.palette.accent.hex.toLowerCase(),
+      chroma: ir.visual.palette.accent.oklch[1],
+      hueBucket: Math.round(ir.visual.palette.accent.oklch[2] / 36),
+      label: ir.name.replace(/\s+[\u2014\u2013|:-]\s+.*$/, "").trim() || ir.name,
+      sourceId: ir.source.id
+    }))
+    .filter((c) => /^#[0-9a-f]{6}$/.test(c.hex));
+
+  // Prioritize genuine chromatic signals first, then fall back to neutral accents if all refs are monochrome
+  candidates.sort((a, b) => b.chroma - a.chroma || a.sourceId.localeCompare(b.sourceId));
+
+  const picked: AccentSwatchOption[] = [];
+  const seenHex = new Set<string>();
+  const seenBucket = new Set<number>();
+
+  for (const c of candidates) {
+    if (picked.length >= maxCount) break;
+    if (seenHex.has(c.hex)) continue;
+    if (c.chroma >= 0.04 && seenBucket.has(c.hueBucket)) continue;
+    seenHex.add(c.hex);
+    if (c.chroma >= 0.04) seenBucket.add(c.hueBucket);
+    picked.push({ hex: c.hex, label: c.label, sourceId: c.sourceId });
+  }
+
+  return picked;
+}
+
+/**
+ * Builds a complete live Theme Studio preview from the current TastePosteriorState,
+ * polarity, and workspace-derived accent hex with measured APCA contrast readouts.
+ */
+export function buildThemeStudioPreview(
+  posterior: TastePosteriorState,
+  options: { polarity: "light" | "dark"; accentHex?: string; baseIR?: DesignIR | null }
+): ThemeStudioPreview {
+  const synthesized = synthesizeThemeFromPosterior(posterior, {
+    polarity: options.polarity,
+    accentHex: options.accentHex,
+    baseIR: options.baseIR
+  });
+  const ir = synthesized.ir;
+  const p = ir.visual.palette;
+
+  const bodyLc = Math.round(Math.abs(computeApcaLc(p.ink.hex, p.surface.hex)));
+  const secondaryLc = Math.round(Math.abs(computeApcaLc(p.inkSecondary.hex, p.surface.hex)));
+  const accentLc = Math.round(Math.abs(computeApcaLc(p.accent.hex, p.surface.hex)));
+
+  return {
+    ir,
+    synthesized,
+    bodyLc,
+    secondaryLc,
+    accentLc,
+    swatches: [
+      { role: "Ground", hex: p.ground.hex },
+      { role: "Surface", hex: p.surface.hex },
+      { role: "Ink", hex: p.ink.hex },
+      { role: "Secondary", hex: p.inkSecondary.hex },
+      { role: "Accent", hex: p.accent.hex },
+      { role: "Hairline", hex: p.hairline.hex }
+    ],
+    cssText: formatCssVariablesTheme(synthesized),
+    tailwindText: formatTailwindV4Theme(synthesized),
+    dtcgJson: `${JSON.stringify(synthesized.dtcg, null, 2)}\n`
+  };
+}
+
+/**
+ * Computes a live browser-side before -> after Perceptual Diff & $0 Bradley-Terry
+ * posterior alignment readout for any trajectory carrying both observations.
+ */
+export function computeTrajectoryPerceptualDiff(
+  traj: PreferenceTrajectory,
+  posterior: TastePosteriorState
+): TrajectoryPerceptualDiffView | null {
+  if (!traj.beforeRejected || !traj.afterKept) return null;
+  const beforeObs = traj.beforeRejected;
+  const afterObs = traj.afterKept;
+  const bothWeb =
+    getObservationMedium(beforeObs) === "web_dom" && getObservationMedium(afterObs) === "web_dom";
+
+  let cosine: number | null = null;
+  let whitespaceBeforePct: number | null = null;
+  let whitespaceAfterPct: number | null = null;
+  let entropyDelta: number | null = null;
+  let focalDelta: number | null = null;
+
+  if (bothWeb) {
+    const bf = beforeObs.perceptualField ?? computePerceptualField(beforeObs);
+    const af = afterObs.perceptualField ?? computePerceptualField(afterObs);
+    const bv = beforeObs.perceptualVector ?? computePerceptualVector(beforeObs, bf);
+    const av = afterObs.perceptualVector ?? computePerceptualVector(afterObs, af);
+    cosine = cosineSimilarity(bv, av);
+    whitespaceBeforePct = Math.round(bf.whitespaceRatio * 100);
+    whitespaceAfterPct = Math.round(af.whitespaceRatio * 100);
+    entropyDelta = Number((af.quadtreeDensityEntropy - bf.quadtreeDensityEntropy).toFixed(2));
+    focalDelta = Number((af.focalDominanceRatio - bf.focalDominanceRatio).toFixed(2));
+  }
+
+  return {
+    cosineSimilarity: cosine,
+    whitespaceBeforePct,
+    whitespaceAfterPct,
+    entropyDelta,
+    focalDelta,
+    hoverShiftBeforePx: beforeObs.motionTelemetry?.transitionLayoutShiftPx ?? 0,
+    hoverShiftAfterPx: afterObs.motionTelemetry?.transitionLayoutShiftPx ?? 0,
+    posteriorScore: scorePairWithPosterior(beforeObs, afterObs, posterior)
+  };
 }

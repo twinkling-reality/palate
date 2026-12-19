@@ -3,6 +3,9 @@ import { createInitialTastePosterior, updateTastePosterior } from "@palate/solve
 import type { OwnerTasteAxiom } from "@palate/graph";
 import {
   buildActiveCalibrationViewState,
+  buildThemeStudioPreview,
+  computeTrajectoryPerceptualDiff,
+  deriveAccentSwatchesFromSources,
   derivePerceptualReadout,
   extractDissectUrlFromSearch,
   formatBrowserRegimeRules,
@@ -260,5 +263,48 @@ describe("Track 6: Visualizer living-instrument helpers and bookmarklet CLI", ()
     const custom = await runCli(["bookmarklet", "--port", "5173"]);
     expect(custom.exitCode).toBe(0);
     expect(custom.stdout).toContain("http://localhost:5173/?dissect=");
+  });
+
+  it("derives dynamic accent swatches, synthesizes Light/Dark Theme Studio previews, and computes trajectory perceptual diffs", () => {
+    const bundle = getPublicFixtureBundle();
+    const swatches = deriveAccentSwatchesFromSources(bundle.irs);
+    expect(swatches.length).toBeGreaterThanOrEqual(3);
+    expect(swatches.length).toBeLessThanOrEqual(5);
+    expect(swatches.every((s) => /^#[0-9a-f]{6}$/i.test(s.hex) && s.label.length > 0)).toBe(true);
+
+    let posterior = createInitialTastePosterior();
+    posterior = updateTastePosterior(posterior, {
+      axis: "spatialDensity",
+      valueA: 0.15,
+      valueB: 0.85,
+      kept: "B"
+    });
+    const lightTheme = buildThemeStudioPreview(posterior, {
+      polarity: "light",
+      accentHex: swatches[0]!.hex
+    });
+    const darkTheme = buildThemeStudioPreview(posterior, {
+      polarity: "dark",
+      accentHex: swatches[0]!.hex
+    });
+
+    expect(lightTheme.bodyLc).toBeGreaterThanOrEqual(75);
+    expect(lightTheme.secondaryLc).toBeGreaterThanOrEqual(60);
+    expect(lightTheme.accentLc).toBeGreaterThanOrEqual(60);
+    expect(darkTheme.bodyLc).toBeGreaterThanOrEqual(75);
+    expect(darkTheme.ir.visual.polarity).toBe("dark");
+    expect(lightTheme.cssText).toContain("--palate-ground:");
+    expect(lightTheme.tailwindText).toContain("@theme {");
+    expect(lightTheme.dtcgJson).toContain("2025.10");
+    expect(lightTheme.cssText.includes("\u2014")).toBe(false);
+    expect(lightTheme.tailwindText.includes("\u2014")).toBe(false);
+
+    const webTraj = bundle.trajectories.find((t) => t.beforeRejected && t.afterKept)!;
+    expect(webTraj).toBeDefined();
+    const diff = computeTrajectoryPerceptualDiff(webTraj, posterior);
+    expect(diff).not.toBeNull();
+    expect(diff!.cosineSimilarity).toBeGreaterThanOrEqual(0);
+    expect(diff!.cosineSimilarity).toBeLessThanOrEqual(1);
+    expect(diff!.posteriorScore.calibrated).toBe(true);
   });
 });

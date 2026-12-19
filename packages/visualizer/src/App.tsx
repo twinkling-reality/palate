@@ -130,7 +130,11 @@ export const App: React.FC = () => {
 
   const handleToggleHistory = useCallback(() => {
     setDrawer((prev) =>
-      prev && (prev.kind === "trajectories" || prev.kind === "calibrate" || prev.kind === "craft")
+      prev &&
+      (prev.kind === "trajectories" ||
+        prev.kind === "calibrate" ||
+        prev.kind === "theme" ||
+        prev.kind === "craft")
         ? null
         : { kind: "trajectories" }
     );
@@ -364,7 +368,11 @@ export const App: React.FC = () => {
   const selectedOntologyBranch =
     drawer?.kind === "ontology" ? branchIdOf(drawer.nodeId) : null;
   const historyOpen = Boolean(
-    drawer && (drawer.kind === "trajectories" || drawer.kind === "calibrate" || drawer.kind === "craft")
+    drawer &&
+      (drawer.kind === "trajectories" ||
+        drawer.kind === "calibrate" ||
+        drawer.kind === "theme" ||
+        drawer.kind === "craft")
   );
 
   return (
@@ -438,6 +446,7 @@ export const App: React.FC = () => {
             onSelectSkill={handleSelectSkill}
             onSelectTrajectories={(trajectoryId) => setDrawer({ kind: "trajectories", trajectoryId })}
             onSelectCalibrate={() => setDrawer({ kind: "calibrate" })}
+            onSelectTheme={() => setDrawer({ kind: "theme" })}
             onSelectCraft={(conceptId) => setDrawer({ kind: "craft", conceptId })}
             onToggleSourceStanding={handleToggleSourceStanding}
             onSupersedeTrajectory={handleSupersedeTrajectory}
