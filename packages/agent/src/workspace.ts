@@ -7,35 +7,49 @@ import {
   type AcceptanceGatedCheck,
   type CraftProgressRecord,
   type DesignIR,
+  type OriginLayer,
   type PreferenceTrajectory,
   type SkillArtifact
 } from "@palate/ir";
 import { DesignGraph } from "@palate/graph";
-import { hydrateLocalStoreSnapshot } from "@palate/store";
+import {
+  resolveLayeredStores,
+  type LayeredRecordProvenance
+} from "@palate/store";
 
 export interface ScopedAcceptanceCheck extends AcceptanceGatedCheck {
   scopeLevel: string;
   scopePlatform: string;
   scopeSurface: string | null;
+  originLayer?: OriginLayer;
 }
 
 export interface PalateWorkspaceData {
   repoRoot: string;
   storeDir: string;
+  globalStoreDir: string | null;
   isLocalStore: boolean;
+  hasGlobalStore: boolean;
   sources: DesignIR[];
   skills: SkillArtifact[];
   trajectories: PreferenceTrajectory[];
   checks: ScopedAcceptanceCheck[];
   craftProgress: CraftProgressRecord[];
+  sourceOrigins: Map<string, LayeredRecordProvenance>;
+  skillOrigins: Map<string, LayeredRecordProvenance>;
+  trajectoryOrigins: Map<string, LayeredRecordProvenance>;
+  checkOrigins: Map<string, LayeredRecordProvenance>;
   graph: DesignGraph;
 }
 
 export interface LoadWorkspaceOptions {
   repoRoot?: string;
   storeDir?: string;
+  globalStoreDir?: string;
+  homeDir?: string;
   includeFixtures?: boolean;
   includeLocalStore?: boolean;
+  includeGlobalStore?: boolean;
 }
 
 export function resolveRepoRoot(startDir = process.cwd()): string {
@@ -50,8 +64,9 @@ export function resolveRepoRoot(startDir = process.cwd()): string {
 }
 
 /**
- * Loads public fixtures (14 measured references, 3 standards specs, synthetic trajectories)
- * and overlays any local `.palate/store/` ledger records without mutating public fixtures.
+ * Loads Public Seed Fixtures -> Global Owner Store (`PALATE_GLOBAL_STORE_DIR` or `~/.palate/store`)
+ * -> Workspace Overlay (`.palate/store`) with strict deterministic precedence:
+ * `workspace surface > workspace project > global invariant > public seed`.
  */
 export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateWorkspaceData {
   const repoRoot = options.repoRoot ? resolve(options.repoRoot) : resolveRepoRoot();
@@ -59,12 +74,10 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
   const includeFixtures = options.includeFixtures !== false;
   const includeLocalStore = options.includeLocalStore !== false;
 
-  const sourceMap = new Map<string, DesignIR>();
-  const skillMap = new Map<string, SkillArtifact>();
-  const trajectoryMap = new Map<string, PreferenceTrajectory>();
-  const checkMap = new Map<string, ScopedAcceptanceCheck>();
-  let craftProgress: CraftProgressRecord[] = [];
-  let isLocalStore = false;
+  const seedSources: DesignIR[] = [];
+  const seedSkills: SkillArtifact[] = [];
+  const seedTrajectories: PreferenceTrajectory[] = [];
+  const seedChecks: ScopedAcceptanceCheck[] = [];
 
   if (includeFixtures) {
     const dissectionsDir = join(repoRoot, "fixtures", "dissections");
@@ -72,7 +85,7 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
       for (const file of readdirSync(dissectionsDir).sort()) {
         if (!file.endsWith(".ir.json")) continue;
         const parsed = parseDesignIR(JSON.parse(readFileSync(join(dissectionsDir, file), "utf8")));
-        sourceMap.set(parsed.source.id, parsed);
+        seedSources.push(parsed);
       }
     }
 
@@ -83,7 +96,7 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
         const parsed = SkillArtifactSchema.parse(
           JSON.parse(readFileSync(join(skillsDir, file), "utf8"))
         );
-        skillMap.set(parsed.sourceId, parsed);
+        seedSkills.push(parsed);
       }
     }
 
@@ -95,9 +108,9 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
         if (Array.isArray(list)) {
           for (const item of list) {
             const traj = PreferenceTrajectorySchema.parse(item);
-            trajectoryMap.set(traj.id, traj);
+            seedTrajectories.push(traj);
             for (const chk of traj.synthesizedChecks) {
-              checkMap.set(chk.id, {
+              seedChecks.push({
                 ...chk,
                 scopeLevel: traj.scope.level,
                 scopePlatform: traj.scope.platform,
@@ -110,43 +123,40 @@ export function loadPalateWorkspace(options: LoadWorkspaceOptions = {}): PalateW
     }
   }
 
-  if (includeLocalStore) {
-    const local = hydrateLocalStoreSnapshot(storeDir);
-    isLocalStore = local.isLocalStore;
-    for (const ir of local.sources) {
-      sourceMap.set(ir.source.id, ir);
+  const layered = resolveLayeredStores({
+    workspaceStoreDir: storeDir,
+    globalStoreDir: options.globalStoreDir,
+    homeDir: options.homeDir,
+    includeWorkspaceStore: includeLocalStore,
+    includeGlobalStore: options.includeGlobalStore,
+    seed: {
+      sources: seedSources,
+      skills: seedSkills,
+      trajectories: seedTrajectories,
+      checks: seedChecks
     }
-    for (const skill of local.skills) {
-      skillMap.set(skill.sourceId, skill);
-    }
-    for (const traj of local.trajectories) {
-      trajectoryMap.set(traj.id, traj);
-    }
-    for (const chk of local.checks) {
-      checkMap.set(chk.id, chk);
-    }
-    craftProgress = local.craftProgress;
-  }
-
-  const sources = [...sourceMap.values()];
-  const skills = [...skillMap.values()];
-  const trajectories = [...trajectoryMap.values()];
-  const checks = [...checkMap.values()];
+  });
 
   const graph = new DesignGraph();
-  for (const ir of sources) graph.ingestIR(ir);
-  for (const skill of skills) graph.ingestSkill(skill);
-  for (const traj of trajectories) graph.ingestTrajectory(traj);
+  for (const ir of layered.sources) graph.ingestIR(ir);
+  for (const skill of layered.skills) graph.ingestSkill(skill);
+  for (const traj of layered.trajectories) graph.ingestTrajectory(traj);
 
   return {
     repoRoot,
     storeDir,
-    isLocalStore,
-    sources,
-    skills,
-    trajectories,
-    checks,
-    craftProgress,
+    globalStoreDir: layered.globalStoreDir,
+    isLocalStore: layered.isLocalStore,
+    hasGlobalStore: layered.hasGlobalStore,
+    sources: layered.sources,
+    skills: layered.skills,
+    trajectories: layered.trajectories,
+    checks: layered.checks,
+    craftProgress: layered.craftProgress,
+    sourceOrigins: layered.provenance.sources,
+    skillOrigins: layered.provenance.skills,
+    trajectoryOrigins: layered.provenance.trajectories,
+    checkOrigins: layered.provenance.checks,
     graph
   };
 }

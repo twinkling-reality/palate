@@ -3,21 +3,23 @@
   "version": "0.3.0",
   "type": "module",
   "bin": {
-    "palate": "./src/cli.ts"
+    "palate": "./dist/cli.js"
   },
   "exports": {
     ".": {
       "types": "./src/index.ts",
-      "default": "./src/index.ts"
+      "palate-source": "./src/index.ts",
+      "default": "./dist/index.js"
     },
     "./mcp": {
       "types": "./src/mcp.ts",
-      "default": "./src/mcp.ts"
+      "palate-source": "./src/mcp.ts",
+      "default": "./dist/mcp.js"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc"
+    "build": "tsc && chmod +x dist/cli.js"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.1",

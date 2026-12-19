@@ -1,4 +1,10 @@
-import type { DesignIR, MediumKind } from "@palate/ir";
+import {
+  compareTasteRegimes,
+  inferTargetRegimeFromQuery,
+  type DesignIR,
+  type MediumKind,
+  type OriginLayer
+} from "@palate/ir";
 import type { AxiomSkillContradiction, OwnerTasteAxiom } from "@palate/graph";
 import { retrieveRelevantTrajectories, type RetrievedTrajectory } from "@palate/store";
 import type { PalateWorkspaceData, ScopedAcceptanceCheck } from "./workspace.js";
@@ -11,6 +17,9 @@ export interface BriefRequest {
   formFactor?: string;
   medium?: MediumKind;
   polarity?: "light" | "dark" | "adaptive";
+  occasion?: string;
+  densityBand?: string;
+  includeCrossRegime?: boolean;
   ontologyTags?: readonly string[];
   preferredSourceId?: string;
   limitTrajectories?: number;
@@ -170,6 +179,10 @@ export function compileDesignBrief(
   workspace: PalateWorkspaceData
 ): CompiledDesignBrief {
   const { reference, rationale } = selectNearestReference(request, workspace.sources);
+  const originLayers = new Map<string, OriginLayer>();
+  for (const [id, prov] of workspace.trajectoryOrigins.entries()) {
+    originLayers.set(id, prov.originLayer);
+  }
   const retrievedTrajectories = retrieveRelevantTrajectories(workspace.trajectories, {
     query: request.task,
     platform: request.platform,
@@ -177,13 +190,47 @@ export function compileDesignBrief(
     productType: request.productType,
     formFactor: request.formFactor,
     medium: request.medium,
+    polarity: request.polarity,
+    occasion: request.occasion,
+    densityBand: request.densityBand,
+    includeCrossRegime: request.includeCrossRegime,
     ontologyTags: request.ontologyTags,
+    originLayers,
     topK: request.limitTrajectories ?? 5
   });
   const activeChecks = selectActiveChecks(request, workspace.checks);
+  const targetRegime = inferTargetRegimeFromQuery({
+    medium: request.medium,
+    productType: request.productType,
+    polarity: request.polarity,
+    occasion: request.occasion,
+    densityBand: request.densityBand,
+    queryText: request.task
+  });
   const synthesizedAxioms = workspace.graph
     .synthesizeAxioms()
-    .filter((ax) => !request.medium || ax.medium === request.medium || ax.codeCheckId === "no_em_dash")
+    .filter((ax) => {
+      if (ax.scopeTier === "quarantined") return false;
+      if (request.medium && ax.medium !== request.medium && ax.codeCheckId !== "no_em_dash") {
+        return false;
+      }
+      if (ax.scopeTier === "global_invariant") return true;
+      if (request.includeCrossRegime) return true;
+      const parts = ax.regimeKey.split("|");
+      if (parts.length === 5) {
+        const compat = compareTasteRegimes(targetRegime, {
+          key: ax.regimeKey,
+          medium: parts[0] as MediumKind,
+          productType: parts[1]!,
+          polarity: parts[2]!,
+          occasion: parts[3]!,
+          densityBand: parts[4]!,
+          label: ax.regimeKey
+        });
+        return compat.compatible;
+      }
+      return true;
+    })
     .slice(0, 6);
   const axiomContradictions = workspace.graph.analyzeAxiomContradictions().slice(0, 6);
 

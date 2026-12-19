@@ -79,6 +79,9 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
       formFactor: z.string().optional(),
       medium: MediumKindSchema.optional(),
       polarity: z.enum(["light", "dark", "adaptive"]).optional(),
+      occasion: z.string().optional(),
+      densityBand: z.string().optional(),
+      includeCrossRegime: z.boolean().optional(),
       preferredSourceId: z.string().optional(),
       limitTrajectories: z.number().int().min(1).max(12).optional()
     },
@@ -157,6 +160,8 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
       productType: z.string().default("web_app"),
       formFactor: z.string().default("laptop"),
       occasion: z.string().default("editing"),
+      polarity: z.string().optional(),
+      densityBand: z.string().optional(),
       medium: MediumKindSchema.optional(),
       scopeLevel: z.enum(["surface", "platform", "product", "global"]).default("surface"),
       ontologyTags: z.array(z.string()).default([]),
@@ -189,7 +194,9 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
         surface: args.surface,
         formFactor: args.formFactor,
         occasion: args.occasion,
-        medium: inferredMedium
+        medium: inferredMedium,
+        ...(args.polarity ? { polarity: args.polarity } : {}),
+        ...(args.densityBand ? { densityBand: args.densityBand } : {})
       };
 
       if (args.beforePayload) {

@@ -39,6 +39,9 @@ export const MediumKindSchema = z.enum([
 ]);
 export type MediumKind = z.infer<typeof MediumKindSchema>;
 
+export const OriginLayerSchema = z.enum(["workspace", "global", "seed"]);
+export type OriginLayer = z.infer<typeof OriginLayerSchema>;
+
 export const TrajectoryContextSchema = z.object({
   productType: SafeDescriptorSchema,
   platform: SafeDescriptorSchema,
@@ -46,7 +49,10 @@ export const TrajectoryContextSchema = z.object({
   formFactor: SafeDescriptorSchema,
   occasion: SafeDescriptorSchema,
   route: SafeDescriptorSchema.optional(),
-  medium: MediumKindSchema.optional()
+  medium: MediumKindSchema.optional(),
+  polarity: SafeDescriptorSchema.optional(),
+  densityBand: SafeDescriptorSchema.optional(),
+  regimeId: SafeDescriptorSchema.optional()
 });
 export type TrajectoryContext = z.infer<typeof TrajectoryContextSchema>;
 
@@ -402,6 +408,7 @@ export const PreferenceTrajectorySchema = z.object({
   craftConceptIds: z.array(SafeDescriptorSchema).default([]),
   standing: z.enum(["active", "superseded", "record_only"]).default("active"),
   supersededBy: SafeDescriptorSchema.nullable().default(null),
+  originLayer: OriginLayerSchema.optional(),
   synthesizedChecks: z.array(AcceptanceGatedCheckSchema).default([])
 });
 export type PreferenceTrajectory = z.infer<typeof PreferenceTrajectorySchema>;

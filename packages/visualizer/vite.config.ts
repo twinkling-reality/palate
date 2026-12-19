@@ -212,6 +212,7 @@ export default defineConfig({
     }
   },
   resolve: {
+    conditions: ["palate-source"],
     alias: {
       "@fixtures": path.resolve(__dirname, "../../fixtures")
     }

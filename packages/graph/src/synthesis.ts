@@ -5,6 +5,12 @@ import {
   type PreferenceTrajectory,
   type SkillArtifact
 } from "@palate/ir";
+import {
+  classifyTrajectoryRegime,
+  extractDirectionalSignals,
+  type AxiomScopeTier,
+  type DirectionalPreferenceSignal
+} from "./regimes.js";
 
 export interface OwnerTasteAxiom {
   id: string;
@@ -13,10 +19,15 @@ export interface OwnerTasteAxiom {
   epistemic: "inferred";
   medium: MediumKind;
   clusterKey: string;
-  clusterKind: "check_kind" | "facet_theme" | "delta_direction";
+  clusterKind: "check_kind" | "facet_theme" | "delta_direction" | "regime_axis";
   ontologyNodeId: string;
   codeCheckId?: CodeCheckId;
   polarity: "do" | "dont";
+  scopeTier: AxiomScopeTier;
+  regimeKey: string;
+  corroboratingRegimes: string[];
+  surfaceScope?: string;
+  contradictingRegimes?: string[];
   supportCount: number;
   confidence: number;
   sourceTrajectoryIds: string[];
@@ -40,6 +51,7 @@ export interface AxiomSkillContradiction {
 
 export interface AxiomSynthesisOptions {
   minSupport?: number;
+  includeQuarantined?: boolean;
 }
 
 interface AxiomClusterSpec {
@@ -50,6 +62,8 @@ interface AxiomClusterSpec {
   ontologyNodeId: string;
   codeCheckId?: CodeCheckId;
   polarity: "do" | "dont";
+  directionalAxis?: DirectionalPreferenceSignal["axis"];
+  directionalPole?: string;
   conflictRegex?: RegExp;
 }
 
@@ -149,6 +163,36 @@ const CHECK_KIND_SPECS: Record<string, Omit<AxiomClusterSpec, "key" | "clusterKi
     statement: "Strip hype filler words (delighted, seamless, leverage, unlock) from prose and UI copy.",
     ontologyNodeId: "words.voice",
     polarity: "dont"
+  },
+  visual_hierarchy_separation: {
+    title: "Distinct focal hierarchy",
+    statement: "Maintain strong focal dominance and typographic contrast so primary subjects separate clearly.",
+    ontologyNodeId: "information.hierarchy",
+    polarity: "do"
+  },
+  alignment_rail_discipline: {
+    title: "Disciplined alignment rails",
+    statement: "Snap sibling edges onto shared x/y alignment rails rather than scattering blocks.",
+    ontologyNodeId: "layout.grid",
+    polarity: "do"
+  },
+  whitespace_breathing_room: {
+    title: "Calibrated whitespace breathing room",
+    statement: "Preserve balanced negative space around primary reading and control zones.",
+    ontologyNodeId: "layout.space",
+    polarity: "do"
+  },
+  typographic_measure_bounds: {
+    title: "Readable body measure",
+    statement: "Keep body paragraph line length inside the 45ch to 80ch reading band.",
+    ontologyNodeId: "look.type",
+    polarity: "do"
+  },
+  motion_zero_layout_shift: {
+    title: "Zero transition layout shift",
+    statement: "Prevent hover and focus transitions from shifting neighboring element geometry.",
+    ontologyNodeId: "motion.physics",
+    polarity: "do"
   }
 };
 
@@ -165,6 +209,8 @@ const THEME_PATTERNS: readonly ThemePattern[] = [
     ontologyNodeId: "look.depth",
     codeCheckId: "no_shadows",
     polarity: "dont",
+    directionalAxis: "elevation",
+    directionalPole: "flat_hairline",
     conflictRegex: /\b(use|add|apply|prefer)\b.*\b(drop shadow|box[- ]shadow|shadow elevation)/i,
     match: (traj, text) =>
       /(no|never|remove|drop|zero|without|avoid).{0,24}(drop )?shadow|boxshadow/i.test(text) ||
@@ -225,24 +271,55 @@ function canonicalClusterId(spec: AxiomClusterSpec): string {
   return spec.codeCheckId ? `code:${spec.codeCheckId}` : spec.key;
 }
 
+function slugify(raw: string): string {
+  return raw.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
+}
+
 /**
- * Clusters recurring active trajectories sharing check kinds, recurring facet themes,
- * or structured delta directions into synthesized Owner Taste Axioms (`epistemic: "inferred"`),
- * carrying complete provenance links back to source trajectory IDs.
+ * Clusters active trajectories into inferred Owner Taste Axioms with Bayesian anti-bleed
+ * scope promotion:
+ * - 1 edit -> `quarantined` (surface-scoped only; prevents one-off noise from poisoning global taste)
+ * - >= 2 corroborating edits in the same regime with 0 within-regime contradictions -> `regime_scoped`
+ * - >= 2 distinct corroborating regimes with 0 cross-regime contradictions -> `global_invariant`
+ * - Conflicting directional preference across regimes forks cleanly into separate `regime_scoped` axioms.
  */
 export function synthesizeOwnerTasteAxioms(
   trajectories: readonly PreferenceTrajectory[],
   options: AxiomSynthesisOptions = {}
 ): OwnerTasteAxiom[] {
-  const minSupport = Math.max(2, options.minSupport ?? 2);
+  const includeQuarantined = Boolean(options.includeQuarantined) || options.minSupport === 1;
+  const minSupport = includeQuarantined ? 1 : Math.max(2, options.minSupport ?? 2);
   const active = trajectories.filter((t) => t.standing === "active");
-  if (active.length < minSupport) return [];
+  if (active.length === 0) return [];
+
+  // Pre-compute regime and directional axis poles per trajectory for cross-regime conflict detection
+  const trajRegimeMap = new Map<string, string>();
+  const axisPoleRegimes = new Map<string, Map<string, Set<string>>>();
+
+  for (const traj of active) {
+    const regimeKey = classifyTrajectoryRegime(traj).key;
+    trajRegimeMap.set(traj.id, regimeKey);
+    for (const sig of extractDirectionalSignals(traj)) {
+      let poleMap = axisPoleRegimes.get(sig.axis);
+      if (!poleMap) {
+        poleMap = new Map();
+        axisPoleRegimes.set(sig.axis, poleMap);
+      }
+      let rSet = poleMap.get(sig.pole);
+      if (!rSet) {
+        rSet = new Set();
+        poleMap.set(sig.pole, rSet);
+      }
+      rSet.add(regimeKey);
+    }
+  }
 
   const buckets = new Map<
     string,
     {
       spec: AxiomClusterSpec;
       trajs: Map<string, PreferenceTrajectory>;
+      byRegime: Map<string, PreferenceTrajectory[]>;
       mediumCounts: Map<MediumKind, number>;
     }
   >();
@@ -254,12 +331,17 @@ export function synthesizeOwnerTasteAxioms(
       bucket = {
         spec,
         trajs: new Map(),
+        byRegime: new Map(),
         mediumCounts: new Map()
       };
       buckets.set(bucketKey, bucket);
     }
     if (!bucket.trajs.has(traj.id)) {
       bucket.trajs.set(traj.id, traj);
+      const regimeKey = trajRegimeMap.get(traj.id) ?? classifyTrajectoryRegime(traj).key;
+      const list = bucket.byRegime.get(regimeKey) ?? [];
+      list.push(traj);
+      bucket.byRegime.set(regimeKey, list);
       const medium = resolveTrajectoryMedium(traj);
       bucket.mediumCounts.set(medium, (bucket.mediumCounts.get(medium) ?? 0) + 1);
     }
@@ -291,7 +373,25 @@ export function synthesizeOwnerTasteAxioms(
       }
     }
 
-    // 3. Explicit delta-direction cluster for button row alignment when check wasn't attached
+    // 3. Cluster by directional stylistic regime axes
+    for (const sig of extractDirectionalSignals(traj)) {
+      if (sig.clusterKey === "code:no_shadows") continue; // already tracked by theme:no_shadows
+      addEvidence(
+        {
+          key: sig.clusterKey,
+          clusterKind: "regime_axis",
+          title: sig.title,
+          statement: sig.statement,
+          ontologyNodeId: sig.ontologyNodeId,
+          polarity: sig.polarity,
+          directionalAxis: sig.axis,
+          directionalPole: sig.pole
+        },
+        traj
+      );
+    }
+
+    // 4. Explicit delta-direction cluster for button row alignment when check wasn't attached
     if (
       typeof traj.diff?.mediumDeltas?.buttonRowSpreadDeltaPx === "number" &&
       traj.diff.mediumDeltas.buttonRowSpreadDeltaPx < 0
@@ -307,38 +407,171 @@ export function synthesizeOwnerTasteAxioms(
     }
   }
 
-  const axioms: OwnerTasteAxiom[] = [];
-  for (const [bucketKey, bucket] of buckets.entries()) {
-    if (bucket.trajs.size < minSupport) continue;
-
-    const list = [...bucket.trajs.values()].sort((a, b) =>
-      a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
+  const buildAxiom = (
+    bucketKey: string,
+    spec: AxiomClusterSpec,
+    list: PreferenceTrajectory[],
+    scopeTier: AxiomScopeTier,
+    regimeKey: string,
+    corroboratingRegimes: string[],
+    contradictingRegimes?: string[]
+  ): OwnerTasteAxiom => {
+    const sorted = [...list].sort(
+      (a, b) => a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id)
     );
-    const latestRecordedAt = list[list.length - 1]!.recordedAt;
-    const avgConf = list.reduce((s, t) => s + t.source.confidence, 0) / list.length;
-    const dominantMedium =
-      [...bucket.mediumCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "web_dom";
+    const latestRecordedAt = sorted[sorted.length - 1]!.recordedAt;
+    const avgConf = sorted.reduce((s, t) => s + t.source.confidence, 0) / sorted.length;
 
-    const slug = bucketKey.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase();
-    axioms.push({
-      id: `axiom:${slug}`,
-      title: bucket.spec.title,
-      statement: bucket.spec.statement,
+    const mediumCounts = new Map<MediumKind, number>();
+    for (const t of sorted) {
+      const m = resolveTrajectoryMedium(t);
+      mediumCounts.set(m, (mediumCounts.get(m) ?? 0) + 1);
+    }
+    const dominantMedium =
+      [...mediumCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "web_dom";
+
+    const idSuffix =
+      scopeTier === "global_invariant" ? slugify(bucketKey) : `${slugify(bucketKey)}:${slugify(regimeKey)}`;
+    const baseId =
+      scopeTier === "global_invariant" || corroboratingRegimes.length === 1
+        ? `axiom:${slugify(bucketKey)}`
+        : `axiom:${idSuffix}`;
+
+    return {
+      id: contradictingRegimes && contradictingRegimes.length > 0 ? `axiom:${idSuffix}` : baseId,
+      title: spec.title,
+      statement: spec.statement,
       epistemic: "inferred",
       medium: dominantMedium,
       clusterKey: bucketKey,
-      clusterKind: bucket.spec.clusterKind,
-      ontologyNodeId: bucket.spec.ontologyNodeId,
-      codeCheckId: bucket.spec.codeCheckId,
-      polarity: bucket.spec.polarity,
-      supportCount: list.length,
-      confidence: Number(Math.min(0.99, avgConf * (0.85 + Math.min(0.14, list.length * 0.03))).toFixed(3)),
-      sourceTrajectoryIds: list.map((t) => t.id),
+      clusterKind: spec.clusterKind,
+      ontologyNodeId: spec.ontologyNodeId,
+      codeCheckId: spec.codeCheckId,
+      polarity: spec.polarity,
+      scopeTier,
+      regimeKey,
+      corroboratingRegimes,
+      ...(scopeTier === "quarantined" ? { surfaceScope: sorted[0]!.context.surface } : {}),
+      ...(contradictingRegimes && contradictingRegimes.length > 0 ? { contradictingRegimes } : {}),
+      supportCount: sorted.length,
+      confidence: Number(
+        Math.min(0.99, avgConf * (0.8 + Math.min(0.19, sorted.length * 0.04))).toFixed(3)
+      ),
+      sourceTrajectoryIds: sorted.map((t) => t.id),
       latestRecordedAt
-    });
+    };
+  };
+
+  const axioms: OwnerTasteAxiom[] = [];
+
+  for (const [bucketKey, bucket] of buckets.entries()) {
+    const opposingRegimes = new Set<string>();
+    if (bucket.spec.directionalAxis && bucket.spec.directionalPole) {
+      const poleMap = axisPoleRegimes.get(bucket.spec.directionalAxis);
+      if (poleMap) {
+        for (const [otherPole, rSet] of poleMap.entries()) {
+          if (otherPole !== bucket.spec.directionalPole) {
+            for (const r of rSet) opposingRegimes.add(r);
+          }
+        }
+      }
+    }
+
+    const hasCrossRegimeConflict = opposingRegimes.size > 0;
+    const allTrajs = [...bucket.trajs.values()];
+    const distinctRegimes = [...bucket.byRegime.keys()].sort();
+
+    if (hasCrossRegimeConflict) {
+      // Fork cleanly per regime so conflicting regimes never poison global invariants
+      for (const [regimeKey, regTrajs] of bucket.byRegime.entries()) {
+        const withinRegimeConflict = opposingRegimes.has(regimeKey);
+        if (withinRegimeConflict) {
+          if (includeQuarantined) {
+            axioms.push(
+              buildAxiom(
+                bucketKey,
+                bucket.spec,
+                regTrajs,
+                "quarantined",
+                regimeKey,
+                [regimeKey],
+                [...opposingRegimes].sort()
+              )
+            );
+          }
+          continue;
+        }
+        if (regTrajs.length >= 2) {
+          axioms.push(
+            buildAxiom(
+              bucketKey,
+              bucket.spec,
+              regTrajs,
+              "regime_scoped",
+              regimeKey,
+              [regimeKey],
+              [...opposingRegimes].sort()
+            )
+          );
+        } else if (includeQuarantined && regTrajs.length === 1) {
+          axioms.push(
+            buildAxiom(
+              bucketKey,
+              bucket.spec,
+              regTrajs,
+              "quarantined",
+              regimeKey,
+              [regimeKey],
+              [...opposingRegimes].sort()
+            )
+          );
+        }
+      }
+      continue;
+    }
+
+    // No cross-regime contradiction on this cluster
+    if (allTrajs.length < minSupport) continue;
+
+    if (allTrajs.length === 1) {
+      axioms.push(
+        buildAxiom(
+          bucketKey,
+          bucket.spec,
+          allTrajs,
+          "quarantined",
+          distinctRegimes[0]!,
+          distinctRegimes
+        )
+      );
+    } else if (distinctRegimes.length >= 2) {
+      axioms.push(
+        buildAxiom(bucketKey, bucket.spec, allTrajs, "global_invariant", "global", distinctRegimes)
+      );
+    } else {
+      axioms.push(
+        buildAxiom(
+          bucketKey,
+          bucket.spec,
+          allTrajs,
+          "regime_scoped",
+          distinctRegimes[0]!,
+          distinctRegimes
+        )
+      );
+    }
   }
 
+  const tierWeight: Record<AxiomScopeTier, number> = {
+    global_invariant: 3,
+    regime_scoped: 2,
+    quarantined: 1
+  };
+
   axioms.sort((a, b) => {
+    if (tierWeight[b.scopeTier] !== tierWeight[a.scopeTier]) {
+      return tierWeight[b.scopeTier] - tierWeight[a.scopeTier];
+    }
     if (b.supportCount !== a.supportCount) return b.supportCount - a.supportCount;
     return b.latestRecordedAt.localeCompare(a.latestRecordedAt);
   });
@@ -358,6 +591,7 @@ export function detectAxiomSkillContradictions(
   const seen = new Set<string>();
 
   for (const axiom of axioms) {
+    if (axiom.scopeTier === "quarantined") continue;
     const themeSpec = THEME_PATTERNS.find((p) => p.codeCheckId && p.codeCheckId === axiom.codeCheckId);
     const checkSpec = Object.values(CHECK_KIND_SPECS).find(
       (s) => s.codeCheckId && s.codeCheckId === axiom.codeCheckId
@@ -394,7 +628,7 @@ export function detectAxiomSkillContradictions(
             ontologyNodeId: claim.ontologyNodeId,
             codeCheckId: axiom.codeCheckId,
             precedenceWinner: "owner_axiom",
-            rationale: `Owner taste axiom "${axiom.title}" (supported by ${axiom.supportCount} trajectories: ${axiom.sourceTrajectoryIds.join(", ")}) overrides ${skill.name} claim "${claim.statement}".`
+            rationale: `Owner taste axiom "${axiom.title}" (${axiom.scopeTier}, supported by ${axiom.supportCount} trajectories: ${axiom.sourceTrajectoryIds.join(", ")}) overrides ${skill.name} claim "${claim.statement}".`
           });
         }
       }

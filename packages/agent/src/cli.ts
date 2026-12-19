@@ -1,14 +1,21 @@
 #!/usr/bin/env node
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { MediumKindSchema, exportToDTCG, type DesignIR } from "@palate/ir";
-import { PalateStore, exportDpoPairsJsonl } from "@palate/store";
+import {
+  MediumKindSchema,
+  exportToDTCG,
+  parsePreferenceTrajectory,
+  type DesignIR
+} from "@palate/ir";
+import { PalateStore, exportDpoPairsJsonl, resolveGlobalStoreDir } from "@palate/store";
 import { DEFAULT_MEDIUM_REGISTRY, composeIR, evaluateRenderCheck } from "@palate/solver";
 import {
   dissectLiveUrl,
   dissectLocalFile,
   dissectRepo,
+  redactText,
   sanitizeIRForPublicExport,
   scanSessionDirectory,
   watchSessionDirectory
@@ -67,10 +74,11 @@ const HELP_TEXT = [
   "Palate CLI",
   "",
   "Commands:",
-  "  palate init [--dry-run] [--skip-agents] [--home-dir <dir>]",
+  "  palate init [--global] [--dry-run] [--skip-agents] [--home-dir <dir>]",
+  "  palate record --owner-words <text> --before <text> --after <text> [--global] [--platform web] [--surface <name>] [--polarity <p>] [--density-band <d>] [--scope-level surface|platform|product|global]",
   "  palate daemon install|status|logs|stop [--dry-run] [--interval 15] [--lines 50] [--platform darwin|linux]",
   "  palate hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]",
-  "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark]",
+  "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark] [--density-band airy|balanced|dense] [--include-cross-regime]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
   "  palate review --url <http://...> [--brief <text>] [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
@@ -93,12 +101,16 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
 
   const repoRoot = options.repoRoot ?? resolveRepoRoot();
   const storeDir = getFlag(argv, "--store-dir") ?? options.storeDir;
+  const globalStoreDir = getFlag(argv, "--global-store-dir");
+  const homeDirFlag = getFlag(argv, "--home-dir");
 
   if (cmd === "init") {
     const result = runPalateInit({
       repoRoot,
       storeDir,
-      homeDir: getFlag(argv, "--home-dir"),
+      globalStoreDir,
+      homeDir: homeDirFlag,
+      global: hasFlag(argv, "--global"),
       dryRun: hasFlag(argv, "--dry-run"),
       skipAgents: hasFlag(argv, "--skip-agents"),
       platform: getFlag(argv, "--platform")
@@ -107,6 +119,132 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       return { exitCode: 0, stdout: `${JSON.stringify(result, null, 2)}\n`, stderr: "" };
     }
     return { exitCode: 0, stdout: `${result.summary}\n`, stderr: "" };
+  }
+
+  if (cmd === "record") {
+    const ownerWords = getFlag(argv, "--owner-words");
+    const beforeSummary = getFlag(argv, "--before");
+    const afterSummary = getFlag(argv, "--after");
+    if (!ownerWords || !beforeSummary || !afterSummary) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr:
+          "Usage: palate record --owner-words <text> --before <text> --after <text> [--global] [--platform web] [--surface primary]\n"
+      };
+    }
+
+    const isGlobal = hasFlag(argv, "--global");
+    const targetStoreDir = isGlobal
+      ? resolveGlobalStoreDir({
+          globalStoreDir: globalStoreDir ?? storeDir,
+          homeDir: homeDirFlag
+        })
+      : storeDir ?? loadPalateWorkspace({ repoRoot, includeFixtures: false, includeLocalStore: false }).storeDir;
+
+    const now = new Date().toISOString();
+    const hash = createHash("sha256")
+      .update(`${now}|${ownerWords}|${beforeSummary}|${afterSummary}`)
+      .digest("hex")
+      .slice(0, 12);
+    const trajId = `traj:${hash}`;
+    const platform = getFlag(argv, "--platform") ?? "web";
+    const surface = getFlag(argv, "--surface") ?? "primary";
+    const productType = getFlag(argv, "--product-type") ?? "web_app";
+    const formFactor = getFlag(argv, "--form-factor") ?? "laptop";
+    const occasion = getFlag(argv, "--occasion") ?? "editing";
+    const polarity = getFlag(argv, "--polarity");
+    const densityBand = getFlag(argv, "--density-band");
+    const mediumRaw = getFlag(argv, "--medium");
+    const mediumParsed = mediumRaw ? MediumKindSchema.safeParse(mediumRaw) : null;
+    const scopeRaw = getFlag(argv, "--scope-level");
+    const scopeLevel: "surface" | "platform" | "product" | "global" =
+      scopeRaw === "surface" ||
+      scopeRaw === "platform" ||
+      scopeRaw === "product" ||
+      scopeRaw === "global"
+        ? scopeRaw
+        : isGlobal
+          ? "global"
+          : "surface";
+
+    const ontologyRaw = getFlag(argv, "--ontology");
+    const ontologyTags = ontologyRaw
+      ? ontologyRaw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const craftRaw = getFlag(argv, "--craft");
+    const craftConceptIds = craftRaw
+      ? craftRaw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : [];
+    const supersedesId = getFlag(argv, "--supersedes");
+
+    const traj = parsePreferenceTrajectory({
+      schemaVersion: "palate.trajectory/v1",
+      id: trajId,
+      recordedAt: now,
+      source: {
+        kind: "owner_correction",
+        sessionRef: isGlobal ? "cli:global" : "cli:workspace",
+        confidence: 1
+      },
+      context: {
+        productType,
+        platform,
+        surface,
+        formFactor,
+        occasion,
+        medium: mediumParsed?.success ? mediumParsed.data : "web_dom",
+        ...(polarity ? { polarity } : {}),
+        ...(densityBand ? { densityBand } : {})
+      },
+      beforeRejected: null,
+      afterKept: null,
+      beforeSummary: redactText(beforeSummary),
+      afterSummary: redactText(afterSummary),
+      diff: null,
+      ownerWords: redactText(ownerWords),
+      scope: {
+        level: scopeLevel,
+        platform,
+        surface,
+        productType
+      },
+      ontologyTags,
+      craftConceptIds,
+      standing: "active",
+      supersededBy: null,
+      originLayer: isGlobal ? "global" : "workspace",
+      synthesizedChecks: []
+    });
+
+    const store = new PalateStore(targetStoreDir);
+    try {
+      store.recordTrajectory(traj, "owner", supersedesId ? { supersedesId } : undefined);
+    } finally {
+      store.close();
+    }
+
+    const outPayload = {
+      trajectoryId: traj.id,
+      originLayer: isGlobal ? "global" : "workspace",
+      storeDir: targetStoreDir,
+      scopeLevel,
+      supersededId: supersedesId ?? null
+    };
+    if (hasFlag(argv, "--json")) {
+      return { exitCode: 0, stdout: `${JSON.stringify(outPayload, null, 2)}\n`, stderr: "" };
+    }
+    return {
+      exitCode: 0,
+      stdout: `Recorded ${traj.id} in ${outPayload.originLayer} store (${targetStoreDir}).\n`,
+      stderr: ""
+    };
   }
 
   if (cmd === "daemon") {
@@ -200,7 +338,12 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
     return { exitCode: 0, stdout: "", stderr: "" };
   }
 
-  const ws = loadPalateWorkspace({ repoRoot, storeDir });
+  const ws = loadPalateWorkspace({
+    repoRoot,
+    storeDir,
+    globalStoreDir,
+    homeDir: homeDirFlag
+  });
 
   if (cmd === "brief") {
     const task = getFlag(argv, "--task") ?? sub ?? "Build interface aligned with active taste";
@@ -219,6 +362,9 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
         productType: getFlag(argv, "--product-type"),
         medium: mediumParsed?.success ? mediumParsed.data : undefined,
         polarity,
+        occasion: getFlag(argv, "--occasion"),
+        densityBand: getFlag(argv, "--density-band"),
+        includeCrossRegime: hasFlag(argv, "--include-cross-regime"),
         preferredSourceId: getFlag(argv, "--source")
       },
       ws

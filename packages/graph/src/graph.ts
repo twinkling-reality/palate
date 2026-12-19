@@ -24,8 +24,10 @@ import {
   detectAxiomSkillContradictions,
   synthesizeOwnerTasteAxioms,
   type AxiomSkillContradiction,
+  type AxiomSynthesisOptions,
   type OwnerTasteAxiom
 } from "./synthesis.js";
+import { detectRegimeForks, type RegimeForkRecord } from "./regimes.js";
 import type {
   ConnectionAnalysis,
   CorrectionEvidenceInput,
@@ -662,8 +664,16 @@ export class DesignGraph {
     return [...this.trajectoriesById.values()];
   }
 
-  synthesizeAxioms(minSupport = 2): OwnerTasteAxiom[] {
-    return synthesizeOwnerTasteAxioms([...this.trajectoriesById.values()], { minSupport });
+  synthesizeAxioms(minSupportOrOptions: number | AxiomSynthesisOptions = 2): OwnerTasteAxiom[] {
+    const opts: AxiomSynthesisOptions =
+      typeof minSupportOrOptions === "number"
+        ? { minSupport: minSupportOrOptions }
+        : minSupportOrOptions;
+    return synthesizeOwnerTasteAxioms([...this.trajectoriesById.values()], opts);
+  }
+
+  detectRegimeForks(): RegimeForkRecord[] {
+    return detectRegimeForks([...this.trajectoriesById.values()]);
   }
 
   analyzeAxiomContradictions(minSupport = 2): AxiomSkillContradiction[] {

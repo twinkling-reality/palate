@@ -1,9 +1,14 @@
 import {
   ONTOLOGY_NODE_MAP,
+  classifyTrajectoryRegime,
+  compareTasteRegimes,
+  inferTargetRegimeFromQuery,
+  isTrajectoryUniversalInvariant,
   resolveOntologyAlias,
   resolveTrajectoryMedium,
   type MediumKind,
   type OntologyLayerId,
+  type OriginLayer,
   type PreferenceTrajectory
 } from "@palate/ir";
 
@@ -14,6 +19,10 @@ export interface TrajectoryRetrievalQuery {
   surface?: string;
   formFactor?: string;
   medium?: MediumKind;
+  polarity?: string;
+  occasion?: string;
+  densityBand?: string;
+  includeCrossRegime?: boolean;
   layer?: OntologyLayerId;
   topology?: string;
   register?: string;
@@ -22,6 +31,7 @@ export interface TrajectoryRetrievalQuery {
   checkKinds?: readonly string[];
   referenceTime?: string;
   recencyHalfLifeDays?: number;
+  originLayers?: ReadonlyMap<string, OriginLayer>;
   topK?: number;
 }
 
@@ -240,13 +250,64 @@ export function retrieveBrief(
     ["elevationModel", query.elevationModel]
   ];
 
-  const scored: RetrievedTrajectory[] = active.map((traj, idx) => {
+  const targetRegime = inferTargetRegimeFromQuery({
+    medium: query.medium,
+    productType: query.productType,
+    polarity: query.polarity,
+    occasion: query.occasion,
+    densityBand: query.densityBand,
+    queryText: query.query
+  });
+  const hasExplicitRegimeTarget = Boolean(
+    targetRegime.polarity || targetRegime.productType || targetRegime.densityBand
+  );
+
+  const scored: RetrievedTrajectory[] = [];
+  for (let idx = 0; idx < active.length; idx++) {
+    const traj = active[idx]!;
     let score = 0;
     const matchedSignals: string[] = [];
     const trajMedium = resolveTrajectoryMedium(traj);
     const docTokens = docTokensList[idx]!;
     const docLen = Math.max(1, docTokens.length);
     const docTextLower = extractTrajectoryDocumentText(traj).toLowerCase();
+
+    // 0. Context-conditioned taste regime anti-bleed
+    const candidateRegime = classifyTrajectoryRegime(traj);
+    const isUniversal = isTrajectoryUniversalInvariant(traj);
+    if (hasExplicitRegimeTarget) {
+      const compat = compareTasteRegimes(targetRegime, candidateRegime, { isUniversal });
+      if (isUniversal) {
+        score += 1.1;
+        matchedSignals.push("regime:global_invariant");
+      } else if (!compat.compatible) {
+        const hardStylisticBleed =
+          compat.polarityConflict || (compat.productConflict && compat.densityConflict);
+        if (!query.includeCrossRegime && (hardStylisticBleed || compat.productConflict)) {
+          continue;
+        }
+        score -= compat.polarityConflict ? 6.0 : 4.0;
+        matchedSignals.push(`regime_conflict:${compat.reason}`);
+      } else if (compat.similarity >= 0.75) {
+        score += 2.2 * compat.similarity;
+        matchedSignals.push(`regime:match:${candidateRegime.key}`);
+      }
+    }
+
+    // Layered precedence signal: workspace surface > workspace project > global > seed
+    const origin = query.originLayers?.get(traj.id) ?? traj.originLayer;
+    if (origin === "workspace") {
+      if (traj.scope.level === "surface") {
+        score += 0.9;
+        matchedSignals.push("layer:workspace_surface");
+      } else {
+        score += 0.55;
+        matchedSignals.push("layer:workspace_project");
+      }
+    } else if (origin === "global") {
+      score += 0.3;
+      matchedSignals.push("layer:global_invariant");
+    }
 
     // 1. Medium and structured context facets
     if (query.medium) {
@@ -378,12 +439,12 @@ export function retrieveBrief(
       matchedSignals.push(health.detail);
     }
 
-    return {
+    scored.push({
       trajectory: traj,
       score: Number(score.toFixed(4)),
       matchedSignals
-    };
-  });
+    });
+  }
 
   scored.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;

@@ -11,7 +11,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { DesignGraph } from "@palate/graph";
-import { PalateStore } from "@palate/store";
+import { PalateStore, resolveGlobalStoreDir } from "@palate/store";
 import {
   dissectRepo,
   dissectSkillFile,
@@ -24,7 +24,9 @@ export type CodingAgentId = "claude_code" | "cursor" | "codex" | "antigravity";
 export interface PalateInitOptions {
   repoRoot: string;
   storeDir?: string;
+  globalStoreDir?: string;
   homeDir?: string;
+  global?: boolean;
   dryRun?: boolean;
   skipAgents?: boolean;
   extraSessionDirs?: readonly string[];
@@ -461,16 +463,23 @@ export function formatInitSummary(res: PalateInitResult): string {
  */
 export function runPalateInit(options: PalateInitOptions): PalateInitResult {
   const repoRoot = resolve(options.repoRoot);
-  const storeDir = options.storeDir ? resolve(options.storeDir) : join(repoRoot, ".palate", "store");
   const homeDir = options.homeDir ? resolve(options.homeDir) : homedir();
+  const isGlobal = Boolean(options.global);
+  const storeDir = isGlobal
+    ? resolveGlobalStoreDir({ globalStoreDir: options.globalStoreDir ?? options.storeDir, homeDir })
+    : options.storeDir
+      ? resolve(options.storeDir)
+      : join(repoRoot, ".palate", "store");
   const dryRun = Boolean(options.dryRun);
   const skipAgents = Boolean(options.skipAgents);
 
-  const gitignoreRes = ensureGitignoreIgnoresStore(repoRoot, dryRun);
+  const gitignoreRes = isGlobal
+    ? { updated: false }
+    : ensureGitignoreIgnoresStore(repoRoot, dryRun);
   const agentsDetected = discoverCodingAgents(homeDir, repoRoot);
-  const skillsDiscovered = discoverWorkspaceSkillFiles(repoRoot);
+  const skillsDiscovered = isGlobal ? [] : discoverWorkspaceSkillFiles(repoRoot);
   const sessionDirsDiscovered = discoverSessionDirectories(homeDir, options.extraSessionDirs);
-  const repoTokensDetected = hasRepoDesignTokens(repoRoot);
+  const repoTokensDetected = isGlobal ? false : hasRepoDesignTokens(repoRoot);
 
   const agentActions: AgentWireAction[] = [];
   const agentsWiredSet = new Set<CodingAgentId>();
