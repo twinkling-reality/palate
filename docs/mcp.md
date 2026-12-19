@@ -1,14 +1,15 @@
 # MCP Server, Hooks, and CLI
 
-Palate ships one-command setup (`palate init`), a background watcher daemon (`palate daemon`), invisible agent hooks (`palate hook`), a 7-tool stdio Model Context Protocol (MCP) server (`palate mcp`), and a full CLI in `@palate/agent`.
+Palate ships one-command setup (`palate init [--global]`), a background watcher daemon (`palate daemon`), invisible agent hooks (`palate hook`), closed-loop Tier 0 self-repair (`palate fix`), an 8-tool stdio Model Context Protocol (MCP) server (`palate mcp`), and a standalone buildable CLI binary (`"bin": { "palate": "./dist/cli.js" }`) in `@palate/agent`.
 
 ## One-Command Onboarding (`palate init`)
 
-Run `palate init` once inside a workspace to initialize `.palate/store/palate.db`, wire detected coding agents (Claude Code, Cursor, Codex, Antigravity) idempotently with timestamped backups, ingest workspace skill/rule files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/*`, `SKILL.md`), backfill local session transcripts read-only, and dissect workspace design tokens:
+Run `palate init` once inside a workspace (or pass `--global` to initialize `~/.palate/store` / `PALATE_GLOBAL_STORE_DIR`) to initialize `.palate/store/palate.db`, wire detected coding agents (Claude Code, Cursor, Codex, Antigravity) idempotently with timestamped backups, ingest workspace skill/rule files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/*`, `SKILL.md`), backfill local session transcripts read-only, and dissect workspace design tokens:
 
 ```bash
 pnpm --filter @palate/agent exec tsx src/cli.ts init --dry-run
 pnpm --filter @palate/agent exec tsx src/cli.ts init
+pnpm --filter @palate/agent exec tsx src/cli.ts init --global
 ```
 
 Optional background daemon (`launchd` user agent on macOS, `systemd --user` unit on Linux) writing logs strictly inside gitignored `.palate/store/daemon.log`:
@@ -35,17 +36,18 @@ If you pass `--skip-agents` or configure an MCP client manually:
 }
 ```
 
-## Registered MCP Tools (7 Tools)
+## Registered MCP Tools (8 Tools)
 
 | Tool | Purpose | Key inputs |
 | --- | --- | --- |
-| `palate_get_brief` | Compile a hybrid design brief with the nearest whole reference module, multi-signal ranked `(before -> after)` trajectories across any medium, synthesized Owner Taste Axioms (`epistemic: "inferred"`), active acceptance-gated checks, and skill claims overridden by live code or axioms. | `task`, `medium`, `platform`, `surface`, `productType`, `polarity`, `limitTrajectories` |
-| `palate_verify_render` | Run deterministic verification: static IR/copy/source checks plus live headless Chromium CDP render checks (`min_hit_target`, `row_same_size`, `apca_contrast`, `no_em_dash`, `no_middle_dots`, `no_eyebrow_count`, `no_overlapping_text`, `hover_wash_only`, `reduced_motion_declared`, plus active trajectory checks). | `url` or `html`, `sourceCode`, `platform`, `surface`, `isKeptRender` |
-| `palate_record_trajectory` | Append a lossless `(beforeRejected -> afterKept)` web or cross-medium trajectory to `.palate/store/palate.db`, synthesize and acceptance-gate candidate checks via `MediumAdapterRegistry`, optionally supersede an older trajectory, and return an optional quiet one-line craft principle note. | `ownerWords`, `beforeSummary`, `afterSummary`, `medium`, `beforeUrl`/`beforeHtml`/`beforePayload`, `afterUrl`/`afterHtml`/`afterPayload`, `craftConceptIds`, `supersedesId` |
-| `palate_dissect_url` | Measure a live public URL with headless Chromium CDP (desktop + mobile + `:hover`/`:focus-visible` + CSS vars + reduced motion) into a sanitized `DesignIR`. Set `useVlm: true` to merge inferred semantic hierarchy via a configured VLM (temp screenshot deleted in `finally`). | `url`, `name`, `standing`, `saveToLocalStore`, `useVlm` |
+| `palate_get_brief` | Compile a context-conditioned hybrid design brief across layered stores (`workspace surface > workspace project > global invariant > public seed`) with 5-signal ranked cross-medium trajectories (`PerceptualVector` cosine + regime anti-bleed), Global vs Regime-scoped Owner Taste Axioms (`epistemic: "inferred"`), active checks, and overridden skill claims. | `task`, `medium`, `platform`, `surface`, `productType`, `polarity`, `occasion`, `densityBand`, `includeCrossRegime`, `limitTrajectories` |
+| `palate_verify_render` | Run deterministic verification: static IR/copy/source checks plus live headless Chromium CDP render checks (including `perceptualField`, `motionTelemetry`, `visual_hierarchy_separation`, `alignment_rail_discipline`, `whitespace_breathing_room`, `typographic_measure_bounds`, `motion_zero_layout_shift`, and active trajectory checks). | `url` or `html`, `sourceCode`, `platform`, `surface`, `isKeptRender` |
+| `palate_fix_render` | Run closed-loop Tier 0 deterministic self-repair against a live URL and local CSS/HTML/Markdown files (`apca_contrast`, `min_hit_target`, `row_same_size`, `no_em_dash`, `no_middle_dots`, `no_banned_filler`, `typographic_measure_bounds`, `reduced_motion_declared`). Defaults to `dryRun: true` unified diffs; `apply: true` creates atomic backups and re-verifies in live Chromium. | `url`, `files`, `apply`, `record`, `maxIterations`, `platform`, `surface` |
+| `palate_record_trajectory` | Append a lossless `(beforeRejected -> afterKept)` web or cross-medium trajectory to the workspace or global SQLite ledger, synthesize and acceptance-gate candidate checks via `MediumAdapterRegistry`, optionally supersede an older trajectory, and return an optional quiet one-line craft principle note. | `ownerWords`, `beforeSummary`, `afterSummary`, `medium`, `polarity`, `densityBand`, `global`, `beforeUrl`/`beforeHtml`/`beforePayload`, `afterUrl`/`afterHtml`/`afterPayload`, `craftConceptIds`, `supersedesId` |
+| `palate_dissect_url` | Measure a live public URL with headless Chromium CDP (desktop + mobile + `:hover`/`:focus-visible` + CSS vars + reduced motion + `perceptualField` + 16-float `perceptualVector` + `motionTelemetry`) into a sanitized `DesignIR`. Set `useVlm: true` to merge inferred semantic fields via a configured VLM (temp screenshot deleted in `finally`). | `url`, `name`, `standing`, `saveToLocalStore`, `useVlm` |
 | `palate_dissect_file` | Extract a cross-medium `RenderedObservation` from a local prose (`.md`, `.txt`, `.diff`), timeline (`.fcpxml`, `.edl`), or audio (`.wav`, `.mp3`, `.flac`) file and run deterministic medium checks offline. | `filePath`, `medium`, `surface` |
 | `palate_compose` | Compose whole dimension modules across real active references and reconcile cross-module seams deterministically via `@palate/solver`. | `id`, `name`, `visual`, `typography`, `layout`, `components`, `motion`, `voice`, `reconcile` |
-| `palate_list_graph` | Inspect active references, standards specs, recorded cross-medium trajectories, synthesized Owner Taste Axioms, axiom contradictions, active acceptance-gated checks, skill-vs-code contradiction counts, and craft vocabulary state. | none |
+| `palate_list_graph` | Inspect active references, standards specs, recorded cross-medium trajectories, synthesized Owner Taste Axioms (`quarantined`/`regime_scoped`/`global_invariant`), axiom contradictions, active acceptance-gated checks, skill-vs-code contradiction counts, and craft vocabulary state. | none |
 
 ## Invisible Agent Hooks (`palate hook`)
 
@@ -58,39 +60,44 @@ Agent hooks read hook JSON from stdin or `--payload`, fail open with exit code `
 ## CLI Reference
 
 ```bash
-# Onboarding and background daemon
-pnpm --filter @palate/agent exec tsx src/cli.ts init [--dry-run] [--skip-agents] [--home-dir <dir>]
+# Onboarding (workspace or --global), direct recording, and background daemon
+pnpm --filter @palate/agent exec tsx src/cli.ts init [--global] [--dry-run] [--skip-agents] [--home-dir <dir>]
+pnpm --filter @palate/agent exec tsx src/cli.ts record --owner-words "..." --before "..." --after "..." [--global] [--polarity light|dark] [--density-band airy|dense]
 pnpm --filter @palate/agent exec tsx src/cli.ts daemon install|status|logs|stop [--dry-run] [--interval 15] [--lines 50]
 
 # Fail-open agent hooks
 pnpm --filter @palate/agent exec tsx src/cli.ts hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]
 
-# Compile a hybrid brief (web or cross-medium)
-pnpm --filter @palate/agent exec tsx src/cli.ts brief --task "Build docked inspector" --platform web --surface docked_sheet --polarity light
+# Compile a context-conditioned hybrid brief (web or cross-medium)
+pnpm --filter @palate/agent exec tsx src/cli.ts brief --task "Build docked inspector" --platform web --surface docked_sheet --polarity light --density-band airy
 pnpm --filter @palate/agent exec tsx src/cli.ts brief --task "Tighten rough cut pacing" --medium timeline_cut --platform video_timeline
 
-# Deterministic live verification or automatic 4-tier smart review
+# Deterministic live verification, Tier 0 closed-loop self-repair, or automatic 4-tier smart review
 pnpm --filter @palate/agent exec tsx src/cli.ts verify --url http://127.0.0.1:4173 --platform web
+pnpm --filter @palate/agent exec tsx src/cli.ts fix --url http://127.0.0.1:4173 --files ./styles.css ./index.html [--dry-run] [--apply] [--record]
 pnpm --filter @palate/agent exec tsx src/cli.ts review --url http://127.0.0.1:4173 --platform web --surface docked_sheet
 
-# Dissect a live URL, local repo, or local prose / timeline / audio file
+# Dissect a live URL, local repo, local prose / timeline / audio file, or generate local bookmarklet
 pnpm --filter @palate/agent exec tsx src/cli.ts dissect url https://linear.app --save
 pnpm --filter @palate/agent exec tsx src/cli.ts dissect url https://linear.app --with-vlm --preset nebius-nemotron-super
 pnpm --filter @palate/agent exec tsx src/cli.ts dissect repo ./my-app --name "My App" --save
 pnpm --filter @palate/agent exec tsx src/cli.ts dissect file ./docs/architecture.md
 pnpm --filter @palate/agent exec tsx src/cli.ts dissect file ./edit/sequence.fcpxml
 pnpm --filter @palate/agent exec tsx src/cli.ts dissect file ./audio/narration.wav
+pnpm --filter @palate/agent exec tsx src/cli.ts bookmarklet [--port 4173]
 
 # Watch local coding-agent JSONL transcripts read-only (auto-discovers dirs when --dir omitted)
 pnpm --filter @palate/agent exec tsx src/cli.ts watch --once
 pnpm --filter @palate/agent exec tsx src/cli.ts watch --interval 15 --git-dir .
 
-# Zero-leakage chronological causal replay evaluation
+# Zero-leakage chronological causal replay or 64-trajectory TasteBench ablation
 pnpm --filter @palate/agent exec tsx src/cli.ts eval --markdown
-pnpm --filter @palate/agent exec tsx src/cli.ts eval --input ./benchmark.jsonl --out ./report.json
+pnpm --filter @palate/agent exec tsx src/cli.ts eval --bench --markdown
 
-# Prepare DPO + SFT distillation splits, health report, and TRL/Axolotl LoRA configs
+# Prepare subjective-only DPO + SFT splits and plan/run gated local MLX or Nebius training
 pnpm --filter @palate/agent exec tsx src/cli.ts distill prepare --out-dir .palate/store/distill
+pnpm --filter @palate/agent exec tsx src/cli.ts distill train --backend local-mlx --bundle-dir .palate/store/distill [--dry-run] [--run]
+pnpm --filter @palate/agent exec tsx src/cli.ts distill train --backend nebius-script --bundle-dir .palate/store/distill [--dry-run] [--run]
 
 # Export W3C DTCG 2025.10 tokens or flat DPO JSONL pairs
 pnpm --filter @palate/agent exec tsx src/cli.ts export-dtcg src:linear
@@ -111,6 +118,7 @@ All deterministic core operations run offline at `$0`. When a local loopback run
 
 Environment variables:
 
+- `PALATE_GLOBAL_STORE_DIR`: Override default global owner store path (`~/.palate/store`).
 - `PALATE_MODEL_PRESET`: Override preset selection explicitly when desired.
 - `PALATE_NEBIUS_API_KEY` or `PALATE_MODEL_API_KEY`: Bearer token for remote endpoints.
 - `PALATE_MODEL_BASE_URL` and `PALATE_MODEL_NAME`: Override preset endpoint or model ID for any OpenAI-compatible server.
@@ -118,4 +126,4 @@ Environment variables:
 
 Before sending any prompt to a worker, Palate strips local filesystem paths, secrets/API tokens, email addresses, and em dashes via `redactText`. Pairwise critiques run both A/B presentation orders and abstain cleanly on disagreement.
 
-See [docs/distillation.md](docs/distillation.md) for DPO/LoRA fine-tuning on Nebius GPU instances and local MLX/Ollama export.
+See [docs/distillation.md](docs/distillation.md) for subjective-only DPO/LoRA fine-tuning, gated local MLX / Nebius training, and adapter promotion checks.

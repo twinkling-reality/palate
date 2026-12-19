@@ -1,16 +1,19 @@
-# Personal Taste Distillation (DPO & LoRA)
+# Personal Taste Distillation (Subjective-Only DPO & Gated LoRA)
 
-Palate runs all core deterministic operations offline at `$0`. When you have accumulated enough verified `(beforeRejected -> afterKept)` trajectories in your local ledger (`.palate/store/palate.db`), you can distill your personal taste into a compact LoRA adapter targeting NVIDIA Nemotron models on Nebius GPU instances and run the resulting adapter locally via MLX or Ollama.
+Palate runs all core deterministic operations offline at `$0`. When you have accumulated enough verified `(beforeRejected -> afterKept)` trajectories in your local ledger (`.palate/store/palate.db`), Palate filters out defects already caught by deterministic Tier 0 math so future fine-tuning spends 100% of LoRA capacity strictly on **subjective taste boundaries** without cross-regime bleed.
 
-## 1. Zero-CLI Visualizer Readiness & One-Click Export
+## 1. Living-Instrument Visualizer Readiness & Adaptive Active Calibration
 
-Open `pnpm dev:visualizer` (`http://localhost:4173`) and switch to `History -> Trajectories`. The docked sheet tracks your passive progress toward the 500-pair distillation threshold, lists your synthesized Owner Taste Axioms (`epistemic: "inferred"`), and exposes a one-click **`Export DPO`** button (`POST /api/palate/distill`) that writes the complete chronological DPO/SFT dataset, health report, and TRL/Axolotl configs directly to `.palate/store/distill/`.
+Open `pnpm dev:visualizer` (`http://localhost:4173`) and switch to `History -> Trajectories`. The docked sheet tracks your passive progress toward the 500-pair distillation threshold, groups synthesized Owner Taste Axioms (`epistemic: "inferred"`) into **Global invariants** vs **Regime-scoped** with a regime filter, and exposes a one-click **`Export DPO`** button (`POST /api/palate/distill`) writing chronological splits and health telemetry directly to `.palate/store/distill/`.
 
-Before you reach 500 verified pairs, Palate keeps hybrid retrieval, synthesized axioms, and acceptance-gated checks active at `$0` (and you can seed your first 8 pairs in 60 seconds using the `Calibrate` tab inside the same sheet).
+Switch to the **`Calibrate`** tab to run uncertainty-driven Bradley-Terry **Active Calibration** across 8 continuous taste axes (`surfaceSeparation`, `spatialDensity`, `chromaticRestraint`, `typographicContrast`, `cornerGeometry`, `hierarchySharpness`, `motionPhysics`, `voiceTerseness`). Every selection updates the Gaussian posterior persisted in SQLite `taste_posterior` (`GET /api/palate/calibration/next`, `POST /api/palate/calibrate`) and records a lossless trajectory carrying a computed 16-float `PerceptualVector`.
 
-## 2. CLI Bundle Preparation and Tier 3 Teacher Enrichment
+## 2. Subjective-Only Hard-Pair Partitioning (`palate distill prepare`)
 
-Run `palate distill prepare` from the terminal to export chronological train/validation splits for both DPO preference optimization and SFT structured critique, run dataset health checks, and emit ready-to-run TRL and Axolotl configs:
+`prepareDistillationBundle` (`packages/agent/src/distill.ts`) evaluates Tier 0 deterministic checks (`DEFAULT_MEDIUM_REGISTRY`) across candidate trajectories and partitions every active unique pair into:
+
+- **`deterministic_fixed`**: Pairs where at least one Tier 0 deterministic check already fails on `beforeRejected` and passes on `afterKept`. These remain enforced deterministically at `$0` by `palate verify` and `palate fix` rather than consuming LoRA capacity.
+- **`subjective_boundary`**: Pairs where deterministic Tier 0 checks do not separate the choice (true subjective visual, compositional, typographic, or tonal boundaries). Written chronologically into `subjective_dpo_train.jsonl` and `subjective_dpo_val.jsonl`.
 
 ```bash
 pnpm --filter @palate/agent exec tsx src/cli.ts distill prepare \
@@ -19,7 +22,7 @@ pnpm --filter @palate/agent exec tsx src/cli.ts distill prepare \
   --base-model nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B
 ```
 
-Passing `--enrich` automatically routes through Tier 3 (`resolveTier3TeacherWorker`, defaulting to `nebius-nemotron-ultra` on Nebius Token Factory) while strictly enforcing cumulative `PALATE_MAX_SPEND_USD` against SQLite `model_usage`:
+Passing `--enrich` routes through Tier 3 (`resolveTier3TeacherWorker`, defaulting to `nebius-nemotron-ultra` on Nebius Token Factory) while strictly enforcing cumulative `PALATE_MAX_SPEND_USD` against SQLite `model_usage`:
 
 ```bash
 PALATE_NEBIUS_API_KEY=... \
@@ -33,84 +36,51 @@ Generated files inside `.palate/store/distill/` (gitignored on your machine):
 
 | File | Purpose |
 | --- | --- |
-| `dpo_train.jsonl` | Chronologically earlier active unique DPO preference pairs (`prompt`, `chosen`, `rejected`, `metadata`). |
-| `dpo_val.jsonl` | Latest chronological held-out validation pairs (zero future leakage: `max(train.recordedAt) <= min(val.recordedAt)`). |
+| `subjective_dpo_train.jsonl` | Chronologically earlier subjective-boundary DPO pairs (`pairBucket: "subjective_boundary"`), excluding Tier 0 deterministic defects. |
+| `subjective_dpo_val.jsonl` | Latest chronological held-out subjective-boundary validation pairs (`max(train.recordedAt) <= min(val.recordedAt)`). |
+| `dpo_train.jsonl` / `dpo_val.jsonl` | Full chronological active unique DPO splits (annotated with `regimeKey`, `pairBucket`, and `separatingTier0Checks`). |
 | `sft_train.jsonl` / `sft_val.jsonl` | Structured critique chat examples (`system`, `user`, `assistant`) for optional SFT warmup. |
-| `dataset_health.json` | Pair counts, duplicate/superseded/record_only filter stats, medium/platform/surface breakdown, and dataset health warnings. |
-| `trl_dpo_config.yaml` | Ready-to-run TRL `DPOTrainer` LoRA config (`bf16`, `lora_r=16`, `lora_alpha=32`, `beta=0.1`). |
+| `dataset_health.json` | Pair counts, `deterministicFixedCount`, `subjectiveBoundaryCount`, `subjectivePairRatio`, `byRegime` / `subjectiveByRegime` balance distribution, and anti-bleed coverage warnings. |
+| `trl_dpo_config.yaml` | Ready-to-run TRL `DPOTrainer` LoRA config targeting `subjective_dpo_train.jsonl` / `subjective_dpo_val.jsonl`. |
 | `axolotl_lora_config.yaml` | Ready-to-run Axolotl DPO LoRA config targeting Nebius GPU nodes. |
 
 ## 3. Dataset Health Gates Before Training
 
 Inspect `dataset_health.json` before spending GPU hours:
 
-- **Minimum pair threshold**: Palate warns whenever `totalActiveUniquePairs < 500`. Below 500 verified trajectories, hybrid retrieval plus acceptance-gated checks outperform fine-tuning and cost `$0`.
-- **Chronological split**: `chronologicalSplitVerified` must be `true`. Palate never shuffles future taste into the training split.
-- **Deduplication and standing**: `superseded` and `record_only` trajectories and duplicate `(prompt, chosen, rejected)` fingerprints are excluded automatically.
-- **Redaction**: All exported prompts and summaries pass through `redactText`, stripping local filesystem paths, emails, API tokens, and em dashes.
+- **Minimum pair threshold**: Palate warns whenever `totalActiveUniquePairs < 500`. Below 500 verified trajectories, 5-signal hybrid retrieval plus acceptance-gated checks and `palate fix` run locally at `$0`.
+- **Subjective ratio**: Warns when 100% of pairs are `deterministic_fixed` or when `subjectivePairRatio < 0.25`.
+- **Regime anti-bleed coverage**: Warns when a dataset covers only a single taste regime or when one regime exceeds `80%` of total pairs, risking cross-regime preference bleed.
+- **Chronological split & redaction**: `chronologicalSplitVerified` and `subjectiveChronologicalSplitVerified` enforce zero future leakage, and `redactText` strips local filesystem paths, emails, API tokens, and em dashes.
 
-## 4. Fine-Tune LoRA on Nebius GPU Instances
+## 4. Gated Local MLX & Nebius GPU Trainer (`palate distill train`)
 
-Copy the generated `.palate/store/distill/` directory to your Nebius GPU instance (for example 1x H100/H200 or B200 node), install TRL or Axolotl, and launch training:
-
-### Option A: TRL `DPOTrainer`
+`palate distill train` (`packages/agent/src/train.ts`) defaults to `--dry-run` (zero file writes and zero subprocess launches unless `--run` is explicitly passed):
 
 ```bash
-pip install -U torch transformers peft trl datasets accelerate bitsandbytes
-accelerate launch -m trl.scripts.dpo --config trl_dpo_config.yaml
+# Preview exact python3 -m mlx_lm.lora arguments (invoked via execFile, never shell strings)
+pnpm --filter @palate/agent exec tsx src/cli.ts distill train \
+  --backend local-mlx \
+  --bundle-dir .palate/store/distill
+
+# Execute local Apple Silicon MLX LoRA training over subjective_dpo_train.jsonl
+pnpm --filter @palate/agent exec tsx src/cli.ts distill train \
+  --backend local-mlx \
+  --bundle-dir .palate/store/distill \
+  --run
+
+# Generate executable Nebius GPU TRL DPO launch script (nebius_train_dpo.sh + manifest)
+pnpm --filter @palate/agent exec tsx src/cli.ts distill train \
+  --backend nebius-script \
+  --bundle-dir .palate/store/distill \
+  --run
 ```
 
-### Option B: Axolotl
+## 5. Mandatory Both-Orders Adapter Promotion Gate (`evaluateAndGateAdapterPromotion`)
 
-```bash
-pip install -U axolotl
-accelerate launch -m axolotl.cli.train axolotl_lora_config.yaml
-```
+Before adopting any fine-tuned adapter, `evaluateAndGateAdapterPromotion` (`packages/agent/src/train.ts`) evaluates **Base vs Candidate Adapter** through `runCausalReplayEval` (`palate eval`) on the chronological validation split in both A/B presentation orders (`evaluateSubjectivePairwise`) AND runs cross-regime anti-bleed probes across incompatible taste regimes:
 
-After training completes, evaluate the tuned checkpoint against the held-out `dpo_val.jsonl` split using Palate's zero-leakage causal replay harness (`palate eval`) in both A/B presentation orders before adopting it.
+- **Promotion requirement 1**: Candidate held-out accuracy strictly improves over the base model (`accuracyDelta > 0`).
+- **Promotion requirement 2**: Cross-regime bleed regression is strictly `0` (`candidateBleedCount <= baseBleedCount`).
 
-## 5. Export to Local MLX or Ollama ($0 Local Inference)
-
-Once the adapter passes causal replay validation, merge the LoRA weights and run your personal taste critic completely offline. `runSmartTasteReview` detects local loopback Ollama or MLX servers automatically as Tier 1 (`$0`).
-
-### Apple Silicon MLX (`mlx-lm`)
-
-```bash
-pip install -U mlx-lm
-
-# Convert and quantize merged checkpoint to 4-bit MLX format
-mlx_lm.convert \
-  --hf-path ./outputs/palate-taste-dpo-merged \
-  --mlx-path ./outputs/palate-taste-mlx-4bit \
-  -q --q-bits 4
-
-# Serve locally on loopback (http://127.0.0.1:8080/v1)
-mlx_lm.server --model ./outputs/palate-taste-mlx-4bit --port 8080
-```
-
-Point Palate at the local MLX server:
-
-```bash
-export PALATE_MODEL_PRESET=local-mlx
-export PALATE_MODEL_NAME=palate-taste-mlx-4bit
-```
-
-### Ollama (`GGUF`)
-
-Convert the merged Hugging Face weights to GGUF (`llama.cpp/convert_hf_to_gguf.py` + `llama-quantize` to `Q4_K_M`), create a `Modelfile`:
-
-```dockerfile
-FROM ./palate-taste-q4_k_m.gguf
-PARAMETER temperature 0
-PARAMETER num_ctx 8192
-```
-
-Register and wire into Palate:
-
-```bash
-ollama create palate-taste -f Modelfile
-export PALATE_MODEL_PRESET=local-ollama
-export PALATE_MODEL_NAME=palate-taste
-```
-
-Both `local-mlx` and `local-ollama` bind to `127.0.0.1` loopback hosts and run at `$0` external API spend.
+If either check fails, promotion is rejected automatically with explicit diagnostic reasons. Only passing adapters write a `promoted_adapter.json` manifest and can be served locally on `127.0.0.1` via MLX (`PALATE_MODEL_PRESET=local-mlx`) or Ollama (`PALATE_MODEL_PRESET=local-ollama`) at `$0` external API spend.

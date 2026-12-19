@@ -1,6 +1,6 @@
-# Verification & Acceptance-Gated Checks
+# Verification, Self-Repair, and Acceptance-Gated Checks
 
-Palate verifies outputs before they reach the human across deterministic static constraints, pluggable cross-medium checks (including live headless Chrome probes and local file extractors), acceptance-gated trajectory checks, zero-leakage causal replay, and an automatic 4-tier escalation router.
+Palate verifies and deterministically repairs outputs before they reach the human across static token math, live Chromium perceptual and motion telemetry, pluggable cross-medium checks, acceptance-gated trajectory checks, closed-loop Tier 0 self-repair, 64-trajectory longitudinal `TasteBench` ablation, and an automatic 4-tier escalation router.
 
 ## Tier 1: Static IR, Token, Motion, and Voice Constraints (`@palate/solver`)
 
@@ -10,17 +10,32 @@ Palate verifies outputs before they reach the human across deterministic static 
 - **Motion Kinematics**: Bernstein cubic-bezier velocity, acceleration, and overshoot analysis, spring damping ratio `zeta`, rejection of linear UI state transitions, and cross-modal energy congruence with restrained voice registers.
 - **Voice Slot Grammar**: Per-slot casing (`title_case`, `sentence_case`, `uppercase`, `lowercase`, `bracketed_lower`), word ceilings, zero em dashes (`U+2014`), zero exclamation marks, and banned filler checks.
 
-## Tier 2: Pluggable Cross-Medium Checks, Live Chromium Probes, and Local File Extractors (`@palate/solver` + `@palate/dissect`)
+## Tier 2: Perceptual Field Math, Runtime Motion Physics & Cross-Medium Checks (`@palate/solver` + `@palate/dissect`)
+
+`computePerceptualField` (`packages/solver/src/perceptual.ts`) computes deterministic Gestalt and information-theoretic DOM metrics (`whitespaceRatio`, `quadtreeDensityEntropy`, `xRailCount`, `yRailCount`, `railSnapRatio`, `focalDominanceRatio`, `rmsSalienceContrast`, `typeScaleSpread`, `chromaticAreaRatio`, `bodyMeasureCh`, `lineHeightRatio`) and a normalized 16-float `PerceptualVector`. Live Chromium capture (`packages/dissect/src/cdp.ts`) also records runtime `motionTelemetry` via `document.getAnimations()` and `:hover`/`:focus-visible` layout shift deltas.
 
 `MediumAdapterRegistry` provides deterministic checks and structured diffing across all supported observation mediums:
 
 | Medium | Local Extractor Inputs | Built-In Deterministic Checks |
 | --- | --- | --- |
-| `web_dom` | Live URLs / HTML via headless Chromium CDP (desktop `1440x900`, mobile `390x844`, `:hover`/`:focus-visible` via `CSS.forcePseudoState`, `--*` CSS vars, reduced motion) | `actions_on_one_axis`, `row_same_size`, `min_hit_target` (`>= 24x24` px), `one_surface`, `sections_start_closed`, `opens_beside`, `opens_on_controls`, `no_em_dash`, `no_middle_dots`, `no_eyebrow_count`, `apca_contrast`, `no_overlapping_text`, `hover_wash_only`, `reduced_motion_declared`. |
+| `web_dom` | Live URLs / HTML via headless Chromium CDP (desktop `1440x900`, mobile `390x844`, `:hover`/`:focus-visible` via `CSS.forcePseudoState`, `--*` CSS vars, reduced motion, `motionTelemetry`, `perceptualField`) | `actions_on_one_axis`, `row_same_size`, `min_hit_target` (`>= 24x24` px), `one_surface`, `sections_start_closed`, `opens_beside`, `opens_on_controls`, `no_em_dash`, `no_middle_dots`, `no_eyebrow_count`, `apca_contrast`, `no_overlapping_text`, `hover_wash_only`, `reduced_motion_declared`, `visual_hierarchy_separation`, `alignment_rail_discipline`, `whitespace_breathing_room`, `typographic_measure_bounds`, `motion_zero_layout_shift`. |
 | `timeline_cut` | `.fcpxml` (Final Cut Pro XML) and `.edl` (CMX 3600 EDL) | `max_held_frame_ms`, `shot_duration_bounds`, `cut_pacing_variance`. |
 | `audio_mix` | `.wav`, `.mp3`, `.flac`, `.m4a`, `.aac`, `.ogg` via `ffmpeg` (`ebur128` + `silencedetect` via `execFile`, with structured fallback) | `integrated_loudness_lufs`, `true_peak_ceiling_db`, `speech_music_ducking_db`. |
 | `prose_doc` | `.md`, `.txt`, `.diff`, `.patch`, READMEs | `no_em_dash`, `max_avg_sentence_words`, `no_banned_filler`. |
 | `custom` | Open typed JSON key-value metrics | `metric_bounds` plus any caller-registered custom `MediumAdapter`. |
+
+## Closed-Loop Tier 0 Deterministic Self-Repair (`palate fix` & `palate_fix_render`)
+
+`synthesizeDeterministicPatches` (`packages/solver/src/repair.ts`) and `runPalateFix` (`packages/agent/src/fix.ts`) move verification from reporting violations to provably fixing Tier 0 defects at `$0`:
+
+- **Supported deterministic repairs**:
+  - `apca_contrast`: hue-preserving OKLCH lightness binary search via `solveIR`.
+  - `min_hit_target`: raises interactive targets to `>= 24x24` px.
+  - `row_same_size`: equalizes sibling toolbar control heights.
+  - `no_em_dash`, `no_middle_dots`, `no_banned_filler`: deterministic copy cleanup.
+  - `typographic_measure_bounds`: constrains wide body copy to `max-width: 68ch` and readable line-height.
+  - `reduced_motion_declared`: injects `@media (prefers-reduced-motion: reduce)` fallback rules.
+- **Safe default loop**: `palate fix` and `palate_fix_render` default to `--dry-run` (`apply: false`), outputting exact unified diffs without mutating disk files. Passing `--apply` creates atomic backups before patching and re-verifies in live Chromium for up to 2 iterations; passing `--record` appends the verified `(before_rejected, after_kept)` trajectory to `.palate/store/palate.db`.
 
 ## Tier 3: Acceptance-Gated Trajectory Checks
 
@@ -43,12 +58,14 @@ To keep default operations `$0` and avoid manual model switching, `runSmartTaste
 
 Every model call records tokens, latency, and estimated USD cost in SQLite `model_usage`. Before invoking any non-loopback tier, Palate checks cumulative recorded spend against `PALATE_MAX_SPEND_USD` (default `0`). Whenever budget is `0` or reached, Palate degrades cleanly to Tier 0 offline without network errors.
 
-## Hybrid Retrieval & Zero-Leakage Causal Replay Benchmark (`palate eval`)
+## Longitudinal `TasteBench` & Zero-Leakage Causal Replay (`palate eval --bench`)
 
-`retrieveBrief` (`packages/store/src/store.ts`) ranks historical trajectories deterministically without network calls by combining Okapi BM25/IDF lexical relevance, ontology/facet proximity, exponential recency decay, and check-health weighting.
+`retrieveBrief` (`packages/store/src/store.ts`) ranks historical trajectories deterministically without network calls by combining 5 signals: Okapi BM25/IDF lexical relevance, ontology/facet proximity, exponential recency decay, check-health weighting, and 16-float `PerceptualVector` cosine similarity, governed by context-conditioned regime anti-bleed and layered store precedence.
 
-`runCausalReplayEval` (`palate eval`) replays active trajectories from `.palate/store/palate.db` (or the 19-trajectory multi-domain public fixture corpus spanning `web_dom`, `prose_doc`, `timeline_cut`, and `audio_mix` with superseded taste shifts) in strict chronological order (`recordedAt < t` strictly enforced at every step, reporting `leakageViolations`):
+`palate eval --bench --markdown` replays the 64-trajectory longitudinal `fixtures/bench/tastebench.json` corpus spanning 4 mediums (`web_dom`, `prose_doc`, `timeline_cut`, `audio_mix`) and 3 distinct web taste regimes (`editorial_gallery`, `pro_workbench`, `consumer_warm`) including `supersededBy` taste drift chains, 1-edit quarantine outliers, and zero-lexical-overlap visual-similarity pairs with strict temporal ordering (`recordedAt < t`, `0` leakage violations). It outputs a side-by-side ablation table comparing:
 
-- Retrieval `Hit@K` and Mean Reciprocal Rank (`MRR`)
-- Acceptance-gated check separation: True Positive Rate on rejected observations (`tprRejected`) vs False Positive Rate on later kept observations (`fprKept`), plus simulated auto-narrowed and auto-detached lifecycle counts
-- Optional multi-arm both-orders ablations (`raw` vs `rules` vs `palate_hybrid`, or cross-model comparisons across Nemotron Nano, Super, and Ultra) with token, latency, and USD cost telemetry
+- `Lexical-only` (BM25 baseline)
+- `Hybrid (v0.3)` (BM25 + ontology/facets + recency + check health)
+- `Full Foundation (Hybrid + Perceptual Vector + Regime Anti-Bleed)`
+
+Measured metrics reported directly from deterministic execution: `Hit@5`, `MRR`, **Cross-Regime Anti-Bleed Rate**, **Check TPR (Rejected)**, **Check FPR (Kept)**, and **Tier 0 Self-Repair Recovery Rate**.
