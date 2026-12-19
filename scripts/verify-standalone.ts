@@ -43,6 +43,18 @@ export async function runStandaloneCliVerification(
     ":root { --bg: #ffffff; --ink: #050505; }\nbody { background: var(--bg); color: var(--ink); }\n",
     "utf8"
   );
+  const beforeProse = join(outsideWorkspace, "before.md");
+  const afterProse = join(outsideWorkspace, "after.md");
+  writeFileSync(
+    beforeProse,
+    "# Notes\n\nWe are delighted to seamlessly ship \u2014 fast.\n",
+    "utf8"
+  );
+  writeFileSync(
+    afterProse,
+    "# Notes\n\nChecks run offline and verify contrast.\n",
+    "utf8"
+  );
 
   // Strip VITEST so the child behaves identically to a real standalone user CLI process
   const cleanEnv: NodeJS.ProcessEnv = { ...process.env };
@@ -96,6 +108,8 @@ export async function runStandaloneCliVerification(
           r.exitCode === 0 &&
           r.stdout.includes("Palate CLI") &&
           r.stdout.includes("palate doctor") &&
+          r.stdout.includes("palate tokens") &&
+          r.stdout.includes("palate diff") &&
           r.stdout.includes("palate export-rules") &&
           !r.stdout.includes("\u2014")
       },
@@ -188,6 +202,24 @@ export async function runStandaloneCliVerification(
             json.trajectories.length >= 1
           );
         }
+      },
+      {
+        label: "palate tokens --format css",
+        args: ["tokens", "--format", "css", "--polarity", "light", "--accent", "#386a34"],
+        validate: (r) =>
+          r.exitCode === 0 &&
+          r.stdout.includes("--palate-ground:") &&
+          r.stdout.includes("@media (prefers-reduced-motion: reduce)") &&
+          !r.stdout.includes("\u2014")
+      },
+      {
+        label: "palate diff",
+        args: ["diff", "--before", beforeProse, "--after", afterProse, "--fail-on-regression", "--markdown"],
+        validate: (r) =>
+          r.exitCode === 0 &&
+          r.stdout.includes("# Palate Perceptual Diff") &&
+          r.stdout.includes("no_em_dash") &&
+          !r.stdout.includes("\u2014")
       },
       {
         label: "palate bookmarklet",

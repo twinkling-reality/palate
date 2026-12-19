@@ -38,6 +38,16 @@ Palate verifies and deterministically repairs outputs before they reach the huma
   - `reduced_motion_declared`: injects `@media (prefers-reduced-motion: reduce)` fallback rules.
 - **Safe default loop**: `palate fix` and `palate_fix_render` default to `--dry-run` (`apply: false`), outputting exact unified diffs without mutating disk files. Passing `--apply` creates atomic backups before patching and re-verifies in live Chromium for up to 2 iterations; passing `--record` appends the verified `(before_rejected, after_kept)` trajectory to `.palate/store/palate.db`. Exposed as CLI `palate fix` and MCP tool `palate_fix_render`.
 
+## Live Perceptual Diff, Regression Telemetry & `$0` Posterior Alignment (`palate diff` & `palate_diff_renders`)
+
+`projectObservationToTasteAxes` and `scorePairWithPosterior` (`packages/solver/src/posteriorScore.ts`) project measurable DOM, perceptual, motion, and copy signals onto the 8 continuous taste axes and evaluate Bradley-Terry alignment probability `P(after > before | posterior)` deterministically at `$0` (reporting `verdict: "uncalibrated"` when `totalComparisons === 0` to separate uncalibrated priors from inferred alignment).
+
+`runPalateDiff` (`packages/agent/src/diff.ts`, CLI `palate diff`, MCP tool `palate_diff_renders`) compares before and after live URLs, HTML files, observation JSONs, or cross-medium local files:
+
+- **Measured deltas**: Computes 16-float `PerceptualVector` cosine similarity, per-metric `PerceptualField` deltas, runtime `:hover` layout-shift deltas (`transitionLayoutShiftPx`), and deterministic check classification (`regressions`, `improvements`, `stillFailing`, `stillPassingCount`).
+- **CI regression gate**: Passing `--fail-on-regression` exits non-zero whenever `regressions.length > 0` or hover layout shift regresses.
+- **Trajectory capture**: Passing `--record --owner-words "..."` persists the lossless `(beforeRejected, afterKept)` pair into the workspace or `--global` SQLite store and acceptance-gates checks for every check in `improvements`.
+
 ## Tier 3: Acceptance-Gated Trajectory Checks
 
 Rules written in prose drift when agents ignore them or when over-broad rules false-alarm on later work. Palate gates every synthesized check uniformly across all `MediumAdapter` implementations on empirical separation:
@@ -78,4 +88,4 @@ Every push to `main` and every pull request runs automated regression gates on U
 - `pnpm typecheck`, `pnpm build`, `pnpm test`, and `pnpm hygiene`.
 - **Bundle Size Guard (`pnpm check:bundle` / `scripts/check-bundle-size.ts`)**: Fails fast if any JS or CSS asset in `packages/visualizer/dist/assets` exceeds `500 kB`.
 - **Automated `TasteBench` Regression Gates (`palate eval --bench --markdown --assert-gates`)**: Exits non-zero if `leakageViolations > 0`, `full_foundation.crossRegimeAntiBleedRate < 0.95`, `full_foundation.meanReciprocalRank <= lexical_only.meanReciprocalRank`, `checks.fprKept >= 0.01`, or `selfRepair.recoveryRate < 0.95`.
-- **Out-of-Repo Standalone CLI Smoke Verification (`pnpm verify:standalone` / `packages/agent/test/standalone-cli.test.ts`)**: Spawns built `packages/agent/dist/cli.js` directly from an isolated temp directory outside the repository to verify `palate --help`, `init --global`, `init --skip-agents`, `record --global`, `doctor --json`, `export-rules`, `bundle export`, and `bookmarklet`.
+- **Out-of-Repo Standalone CLI Smoke Verification (`pnpm verify:standalone` / `packages/agent/test/standalone-cli.test.ts`)**: Spawns built `packages/agent/dist/cli.js` directly from an isolated temp directory outside the repository to verify 10 commands (`palate --help`, `init --global`, `init --skip-agents`, `record --global`, `doctor --json`, `export-rules`, `bundle export`, `tokens --format css`, `diff`, and `bookmarklet`).

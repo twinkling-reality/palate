@@ -816,7 +816,7 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                     <span className="sheet-row-meta">
                       {activeCalState.totalObservations === 0
                         ? "Default prior"
-                        : `${activeCalState.totalObservations} comparisons`}
+                        : `${activeCalState.totalObservations} ${activeCalState.totalObservations === 1 ? "comparison" : "comparisons"}`}
                     </span>
                     <button
                       type="button"

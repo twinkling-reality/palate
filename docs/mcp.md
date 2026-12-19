@@ -1,6 +1,6 @@
 # MCP Server, Hooks, and CLI
 
-Palate ships one-command setup (`palate init [--global]`), read-only diagnostics (`palate doctor`), portable sanitized taste bundles (`palate bundle`), a context-conditioned rule compiler (`palate export-rules`), a background watcher daemon (`palate daemon`), invisible agent hooks (`palate hook`), closed-loop Tier 0 self-repair (`palate fix`), a 9-tool stdio Model Context Protocol (MCP) server (`palate mcp`), and a standalone buildable CLI binary (`"bin": { "palate": "./dist/cli.js" }`) verified outside the monorepo in `@palate/agent`.
+Palate ships one-command setup (`palate init [--global]`), read-only diagnostics (`palate doctor`), posterior-driven token synthesis (`palate tokens`), live perceptual diff and `$0` alignment scoring (`palate diff`), portable sanitized taste bundles (`palate bundle`), a context-conditioned rule compiler (`palate export-rules`), a background watcher daemon (`palate daemon`), invisible agent hooks (`palate hook`), closed-loop Tier 0 self-repair (`palate fix`), an 11-tool stdio Model Context Protocol (MCP) server (`palate mcp`), and a standalone buildable CLI binary (`"bin": { "palate": "./dist/cli.js" }`) verified outside the monorepo in `@palate/agent`.
 
 ## One-Command Onboarding (`palate init`)
 
@@ -36,13 +36,15 @@ If you pass `--skip-agents` or configure an MCP client manually:
 }
 ```
 
-## Registered MCP Tools (9 Tools)
+## Registered MCP Tools (11 Tools)
 
 | Tool | Purpose | Key inputs |
 | --- | --- | --- |
-| `palate_get_brief` | Compile a context-conditioned hybrid design brief across layered stores (`workspace surface > workspace project > global invariant > public seed`) with 5-signal ranked cross-medium trajectories (`PerceptualVector` cosine + regime anti-bleed), Global vs Regime-scoped Owner Taste Axioms (`epistemic: "inferred"`), active checks, and overridden skill claims. | `task`, `medium`, `platform`, `surface`, `productType`, `polarity`, `occasion`, `densityBand`, `includeCrossRegime`, `limitTrajectories` |
+| `palate_get_brief` | Compile a context-conditioned hybrid design brief across layered stores (`workspace surface > workspace project > global invariant > public seed`) with 5-signal ranked cross-medium trajectories (`PerceptualVector` cosine + regime anti-bleed), Global vs Regime-scoped Owner Taste Axioms (`epistemic: "inferred"`), learned 8-axis posterior signature (`[inferred]` when calibrated), active checks, and overridden skill claims. | `task`, `medium`, `platform`, `surface`, `productType`, `polarity`, `occasion`, `densityBand`, `includeCrossRegime`, `limitTrajectories` |
 | `palate_verify_render` | Run deterministic verification: static IR/copy/source checks plus live headless Chromium CDP render checks (including `perceptualField`, `motionTelemetry`, `visual_hierarchy_separation`, `alignment_rail_discipline`, `whitespace_breathing_room`, `typographic_measure_bounds`, `motion_zero_layout_shift`, and active trajectory checks). | `url` or `html`, `sourceCode`, `platform`, `surface`, `isKeptRender` |
+| `palate_diff_renders` | Compare before and after live URLs, HTML snippets, observation JSONs, or cross-medium files deterministically at `$0`: returns `PerceptualVector` cosine similarity, `PerceptualField` and hover-shift deltas, check regressions vs improvements, and Bradley-Terry posterior alignment probability (`record: true` persists verified improvements). | `before`/`beforeHtml`, `after`/`afterHtml`, `platform`, `surface`, `record`, `ownerWords` |
 | `palate_fix_render` | Run closed-loop Tier 0 deterministic self-repair against a live URL and local CSS/Tailwind/HTML/Markdown files (`apca_contrast` including CSS custom properties and Tailwind utilities, `min_hit_target`, `row_same_size`, `motion_zero_layout_shift`, `hover_wash_only`, `no_em_dash`, `no_middle_dots`, `no_banned_filler`, `typographic_measure_bounds`, `reduced_motion_declared`). Defaults to `dryRun: true` unified diffs; `apply: true` creates atomic backups and re-verifies in live Chromium. | `url`, `files`, `apply`, `record`, `maxIterations`, `platform`, `surface` |
+| `palate_export_tokens` | Synthesize APCA-reconciled design tokens from the calibrated 8-axis `TastePosteriorState` (falling back to the neutral prior when uncalibrated) as CSS custom properties, Tailwind v4 `@theme`, W3C DTCG `2025.10`, or full JSON. | `format`, `polarity`, `sourceId`, `accentHex`, `name` |
 | `palate_record_trajectory` | Append a lossless `(beforeRejected -> afterKept)` web or cross-medium trajectory to the workspace or global SQLite ledger, synthesize and acceptance-gate candidate checks via `MediumAdapterRegistry`, optionally supersede an older trajectory, and return an optional quiet one-line craft principle note. | `ownerWords`, `beforeSummary`, `afterSummary`, `medium`, `polarity`, `densityBand`, `global`, `beforeUrl`/`beforeHtml`/`beforePayload`, `afterUrl`/`afterHtml`/`afterPayload`, `craftConceptIds`, `supersedesId` |
 | `palate_dissect_url` | Measure a live public URL with headless Chromium CDP (desktop + mobile + `:hover`/`:focus-visible` + CSS vars + reduced motion + `perceptualField` + 16-float `perceptualVector` + `motionTelemetry`) into a sanitized `DesignIR`. Set `useVlm: true` to merge inferred semantic fields via a configured VLM (temp screenshot deleted in `finally`). | `url`, `name`, `standing`, `saveToLocalStore`, `useVlm` |
 | `palate_dissect_file` | Extract a cross-medium `RenderedObservation` from a local prose (`.md`, `.txt`, `.diff`), timeline (`.fcpxml`, `.edl`), or audio (`.wav`, `.mp3`, `.flac`) file and run deterministic medium checks offline. | `filePath`, `medium`, `surface` |
@@ -74,8 +76,9 @@ pnpm --filter @palate/agent exec tsx src/cli.ts hook pre-edit|post-edit|prompt [
 pnpm --filter @palate/agent exec tsx src/cli.ts brief --task "Build docked inspector" --platform web --surface docked_sheet --polarity light --density-band airy
 pnpm --filter @palate/agent exec tsx src/cli.ts brief --task "Tighten rough cut pacing" --medium timeline_cut --platform video_timeline
 
-# Deterministic live verification, Tier 0 closed-loop self-repair, or automatic 4-tier smart review
+# Deterministic live verification, perceptual diff, Tier 0 closed-loop self-repair, or automatic 4-tier smart review
 pnpm --filter @palate/agent exec tsx src/cli.ts verify --url http://127.0.0.1:4173 --platform web
+pnpm --filter @palate/agent exec tsx src/cli.ts diff --before ./before.html --after ./after.html [--fail-on-regression] [--record --owner-words "..."] [--json] [--markdown]
 pnpm --filter @palate/agent exec tsx src/cli.ts fix --url http://127.0.0.1:4173 --files ./styles.css ./index.html [--dry-run] [--apply] [--record]
 pnpm --filter @palate/agent exec tsx src/cli.ts review --url http://127.0.0.1:4173 --platform web --surface docked_sheet
 
@@ -101,7 +104,8 @@ pnpm --filter @palate/agent exec tsx src/cli.ts distill prepare --out-dir .palat
 pnpm --filter @palate/agent exec tsx src/cli.ts distill train --backend local-mlx --bundle-dir .palate/store/distill [--dry-run] [--run]
 pnpm --filter @palate/agent exec tsx src/cli.ts distill train --backend nebius-script --bundle-dir .palate/store/distill [--dry-run] [--run]
 
-# Export W3C DTCG 2025.10 tokens, flat DPO pairs, context-conditioned rules, or portable sanitized bundles
+# Export posterior-synthesized tokens, W3C DTCG 2025.10 tokens, flat DPO pairs, context-conditioned rules, or portable sanitized bundles
+pnpm --filter @palate/agent exec tsx src/cli.ts tokens --format css|tailwind-v4|dtcg|json [--polarity light|dark] [--source <srcId>] [--accent <#hex>] [--out <path>]
 pnpm --filter @palate/agent exec tsx src/cli.ts export-dtcg src:linear
 pnpm --filter @palate/agent exec tsx src/cli.ts export-dpo --out .palate/store/dpo-pairs.jsonl
 pnpm --filter @palate/agent exec tsx src/cli.ts export-rules --format agents-md|cursor-mdc|claude-md|markdown [--regime <key>] [--polarity light|dark] [--density-band airy|dense] [--out <path>]

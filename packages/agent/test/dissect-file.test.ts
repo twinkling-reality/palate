@@ -68,7 +68,7 @@ describe("Track D: palate dissect file CLI and palate_dissect_file MCP tool", ()
     expect(registeredTools).toContain("palate_dissect_file");
 
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "palate-file-client", version: "0.4.0" });
+    const client = new Client({ name: "palate-file-client", version: "0.5.0" });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
     const res = await client.callTool({
