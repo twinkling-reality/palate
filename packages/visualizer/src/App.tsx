@@ -1,0 +1,347 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  branchIdOf,
+  getInitialGraphModel,
+  loadWithLocalStore,
+  shortSourceName,
+  type RealGraphModel
+} from "./graph/realStore.js";
+import { buildManifoldScene, type ContinuumTopology } from "./graph/manifoldLayout.js";
+import { ManifoldCanvas } from "./canvas/ManifoldCanvas.js";
+import { InspectStage } from "./stage/InspectStage.js";
+import { InspectDrawer, type DrawerSelection } from "./components/InspectDrawer.js";
+import { CommandCapsule } from "./components/CommandCapsule.js";
+
+export const App: React.FC = () => {
+  const [model, setModel] = useState<RealGraphModel>(() => getInitialGraphModel());
+  const [topology, setTopology] = useState<ContinuumTopology>("cloud");
+  const [focusedSourceId, setFocusedSourceId] = useState<string | null>(null);
+  const [exploded, setExploded] = useState(false);
+  const [drawer, setDrawer] = useState<DrawerSelection>(null);
+  const [hoveredSocketOntologyId, setHoveredSocketOntologyId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [mixSourceIds, setMixSourceIds] = useState<string[]>([]);
+  const [mixOpen, setMixOpen] = useState(false);
+  const [resetTick, setResetTick] = useState(0);
+
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    loadWithLocalStore().then((loaded) => {
+      if (active) setModel(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const scene = useMemo(() => buildManifoldScene(model), [model]);
+
+  const searchMatches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) {
+      return {
+        sourceIds: null as Set<string> | null,
+        ontologyIds: null as Set<string> | null,
+        skillIds: null as Set<string> | null
+      };
+    }
+
+    const isCombine = q.includes("+");
+    const terms = q
+      .split(/[\s+]+/)
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    const matchText = (haystack: string) =>
+      terms.length === 0 ||
+      (isCombine
+        ? terms.some((t) => haystack.includes(t))
+        : terms.every((t) => haystack.includes(t)));
+
+    const sourceIds = new Set<string>();
+    for (const [id, text] of model.searchIndex.sources.entries()) {
+      if (matchText(text)) sourceIds.add(id);
+    }
+
+    const ontologyIds = new Set<string>();
+    for (const [id, text] of model.searchIndex.ontology.entries()) {
+      if (matchText(text)) ontologyIds.add(branchIdOf(id));
+    }
+
+    const skillIds = new Set<string>();
+    for (const [id, text] of model.searchIndex.skills.entries()) {
+      if (matchText(text)) skillIds.add(id);
+    }
+
+    return { sourceIds, ontologyIds, skillIds };
+  }, [model.searchIndex, query]);
+
+  const handleSelectSource = useCallback((sourceId: string) => {
+    setFocusedSourceId(sourceId);
+    setExploded(false);
+    setMixOpen(false);
+    setDrawer(null);
+  }, []);
+
+  const handleSelectOntology = useCallback(
+    (nodeId: string) => {
+      const branch = branchIdOf(nodeId);
+      setDrawer({ kind: "ontology", nodeId });
+      if (!focusedSourceId) {
+        setTopology("ontology");
+      }
+      setHoveredSocketOntologyId(branch);
+    },
+    [focusedSourceId]
+  );
+
+  const handleSelectSkill = useCallback((skillId: string) => {
+    setDrawer({ kind: "skill", skillId });
+  }, []);
+
+  const handleToggleHistory = useCallback(() => {
+    setDrawer((prev) =>
+      prev && (prev.kind === "trajectories" || prev.kind === "craft")
+        ? null
+        : { kind: "trajectories" }
+    );
+  }, []);
+
+  const handleStepSource = useCallback(
+    (delta: -1 | 1) => {
+      if (model.irs.length === 0) return;
+      const curIdx = focusedSourceId
+        ? model.irs.findIndex((ir) => ir.source.id === focusedSourceId)
+        : 0;
+      const nextIdx = (curIdx + delta + model.irs.length) % model.irs.length;
+      setFocusedSourceId(model.irs[nextIdx]!.source.id);
+      setExploded(false);
+      setMixOpen(false);
+      setDrawer(null);
+    },
+    [model.irs, focusedSourceId]
+  );
+
+  const handleToggleMixSource = useCallback((sourceId: string) => {
+    setMixSourceIds((prev) => {
+      if (prev.includes(sourceId)) {
+        const next = prev.filter((id) => id !== sourceId);
+        if (next.length < 2) setMixOpen(false);
+        return next;
+      }
+      const next = [...prev.slice(-2), sourceId];
+      if (next.length >= 2) {
+        setFocusedSourceId(next[0]!);
+        setExploded(false);
+        setMixOpen(true);
+        setDrawer(null);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleSubmitQuery = useCallback(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return;
+
+    if (q.includes("+")) {
+      const parts = q
+        .split("+")
+        .map((p) => p.trim())
+        .filter(Boolean);
+      const hits: string[] = [];
+      for (const p of parts) {
+        const found = model.irs.find(
+          (ir) =>
+            shortSourceName(ir).toLowerCase().includes(p) ||
+            ir.name.toLowerCase().includes(p) ||
+            ir.source.id.toLowerCase().includes(p)
+        );
+        if (found && !hits.includes(found.source.id)) hits.push(found.source.id);
+      }
+      if (hits.length >= 2) {
+        setMixSourceIds(hits.slice(0, 3));
+        setFocusedSourceId(hits[0]!);
+        setMixOpen(true);
+        setExploded(false);
+        setDrawer(null);
+        setQuery("");
+        return;
+      }
+    }
+
+    if (searchMatches.sourceIds && searchMatches.sourceIds.size > 0) {
+      const firstId = [...searchMatches.sourceIds][0]!;
+      handleSelectSource(firstId);
+      setQuery("");
+      return;
+    }
+
+    if (searchMatches.ontologyIds && searchMatches.ontologyIds.size > 0) {
+      const firstNode = [...searchMatches.ontologyIds][0]!;
+      setFocusedSourceId(null);
+      setTopology("ontology");
+      setDrawer({ kind: "ontology", nodeId: firstNode });
+      setQuery("");
+      return;
+    }
+
+    if (searchMatches.skillIds && searchMatches.skillIds.size > 0) {
+      const firstSkill = [...searchMatches.skillIds][0]!;
+      setDrawer({ kind: "skill", skillId: firstSkill });
+      setQuery("");
+    }
+  }, [query, model.irs, searchMatches, handleSelectSource]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping = target?.tagName === "INPUT" || target?.tagName === "TEXTAREA";
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        inputRef.current?.focus();
+      } else if (!isTyping && e.key === "[" && focusedSourceId) {
+        handleStepSource(-1);
+      } else if (!isTyping && e.key === "]" && focusedSourceId) {
+        handleStepSource(1);
+      } else if (!isTyping && e.key.toLowerCase() === "e" && focusedSourceId) {
+        setExploded((v) => !v);
+      } else if (!isTyping && !focusedSourceId && e.key === "1") {
+        setTopology("cloud");
+      } else if (!isTyping && !focusedSourceId && e.key === "2") {
+        setTopology("mosaic");
+      } else if (!isTyping && !focusedSourceId && e.key === "3") {
+        setTopology("ontology");
+      } else if (!isTyping && !focusedSourceId && e.key === "4") {
+        handleToggleHistory();
+      } else if (e.key === "Escape") {
+        if (drawer) {
+          setDrawer(null);
+          setHoveredSocketOntologyId(null);
+        } else if (mixOpen) {
+          setMixOpen(false);
+        } else if (exploded) {
+          setExploded(false);
+        } else if (focusedSourceId) {
+          setFocusedSourceId(null);
+        } else if (query) {
+          setQuery("");
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawer, mixOpen, exploded, focusedSourceId, query, handleStepSource, handleToggleHistory]);
+
+  const selectedOntologyBranch =
+    drawer?.kind === "ontology" ? branchIdOf(drawer.nodeId) : null;
+  const historyOpen = Boolean(
+    drawer && (drawer.kind === "trajectories" || drawer.kind === "craft")
+  );
+
+  return (
+    <div className="palate-world">
+      <ManifoldCanvas
+        scene={scene}
+        topology={topology}
+        focusedSourceId={focusedSourceId}
+        selectedOntologyId={selectedOntologyBranch}
+        highlightedOntologyId={hoveredSocketOntologyId}
+        matchedSourceIds={searchMatches.sourceIds}
+        matchedOntologyIds={searchMatches.ontologyIds}
+        resetTick={resetTick}
+        onSelectSource={handleSelectSource}
+        onSelectOntology={(nodeId) => setDrawer({ kind: "ontology", nodeId })}
+        onDismissFocus={() => {
+          setDrawer(null);
+          setFocusedSourceId(null);
+          setExploded(false);
+          setHoveredSocketOntologyId(null);
+        }}
+      />
+
+      {/* Top-left Palate wordmark in Newsreader regular, zero subtitle, zero eyebrow, zero box */}
+      {!focusedSourceId && (
+        <header className="palate-mark">
+          <span>Palate</span>
+        </header>
+      )}
+
+      {focusedSourceId && (
+        <InspectStage
+          model={model}
+          scene={scene}
+          sourceId={focusedSourceId}
+          exploded={exploded}
+          mixSourceIds={mixSourceIds}
+          mixModeOpen={mixOpen}
+          hasDrawer={Boolean(drawer)}
+          activeSocketOntologyId={selectedOntologyBranch}
+          onSetExploded={setExploded}
+          onHoverOntology={setHoveredSocketOntologyId}
+          onInspectOntology={handleSelectOntology}
+          onSelectSource={handleSelectSource}
+          onToggleMixSource={handleToggleMixSource}
+          onClearMix={() => {
+            setMixSourceIds([]);
+            setMixOpen(false);
+          }}
+          onReturnToManifold={() => {
+            setFocusedSourceId(null);
+            setExploded(false);
+            setMixOpen(false);
+            setDrawer(null);
+            setHoveredSocketOntologyId(null);
+          }}
+        />
+      )}
+
+      <InspectDrawer
+        model={model}
+        selection={drawer}
+        onSelectOntology={(nodeId) => setDrawer({ kind: "ontology", nodeId })}
+        onSelectSource={handleSelectSource}
+        onSelectSkill={handleSelectSkill}
+        onSelectTrajectories={(trajectoryId) => setDrawer({ kind: "trajectories", trajectoryId })}
+        onSelectCraft={(conceptId) => setDrawer({ kind: "craft", conceptId })}
+        onClose={() => {
+          setDrawer(null);
+          setHoveredSocketOntologyId(null);
+        }}
+      />
+
+      <CommandCapsule
+        model={model}
+        topology={topology}
+        focusedSourceId={focusedSourceId}
+        historyOpen={historyOpen}
+        query={query}
+        inputRef={inputRef}
+        onTopologyChange={(next) => {
+          setTopology(next);
+          setFocusedSourceId(null);
+          setExploded(false);
+        }}
+        onToggleHistory={handleToggleHistory}
+        onQueryChange={setQuery}
+        onSubmitQuery={handleSubmitQuery}
+        onSelectSource={handleSelectSource}
+        onSelectOntology={handleSelectOntology}
+        onSelectSkill={handleSelectSkill}
+        onStepSource={handleStepSource}
+        onResetView={() => {
+          setQuery("");
+          setDrawer(null);
+          setFocusedSourceId(null);
+          setExploded(false);
+          setMixOpen(false);
+          setHoveredSocketOntologyId(null);
+          setResetTick((t) => t + 1);
+        }}
+      />
+    </div>
+  );
+};
