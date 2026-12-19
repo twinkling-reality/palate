@@ -13,7 +13,8 @@ import {
 } from "@palate/dissect";
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
-import { isModelProviderPresetId } from "./critic.js";
+import { isModelProviderPresetId, resolveConfiguredModelWorker } from "./critic.js";
+import { prepareDistillationBundle } from "./distill.js";
 import {
   formatCausalReplayMarkdown,
   loadBenchmarkTrajectories,
@@ -57,6 +58,7 @@ const HELP_TEXT = [
   "  palate export-dpo [--out <path>]",
   "  palate watch --dir <sessionDir> [--once] [--interval-ms <ms>] [--git-dir <repoDir>]",
   "  palate eval [--input <file.json|jsonl>] [--top-k <n>] [--out <path>] [--markdown]",
+  "  palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich] [--preset <preset>]",
   "  palate mcp"
 ].join("\n");
 
@@ -286,6 +288,43 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       return { exitCode: 0, stdout: `${formatCausalReplayMarkdown(report)}\n`, stderr: "" };
     }
     return { exitCode: 0, stdout: `${JSON.stringify(report, null, 2)}\n`, stderr: "" };
+  }
+
+  if (cmd === "distill") {
+    if (sub !== "prepare") {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: "Usage: palate distill prepare --out-dir <dir> [--val-ratio 0.15] [--base-model <id>] [--enrich]\n"
+      };
+    }
+    const outDir = getFlag(argv, "--out-dir");
+    if (!outDir) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: "Missing --out-dir <dir> for palate distill prepare.\n"
+      };
+    }
+    const valRatioRaw = getFlag(argv, "--val-ratio");
+    const valRatio = valRatioRaw ? Number(valRatioRaw) : 0.15;
+    const baseModel = getFlag(argv, "--base-model");
+    const enrich = hasFlag(argv, "--enrich");
+    const presetRaw = getFlag(argv, "--preset");
+    const preset = presetRaw && isModelProviderPresetId(presetRaw) ? presetRaw : undefined;
+    const teacherWorker = enrich ? resolveConfiguredModelWorker({ preset }) : null;
+
+    const bundle = await prepareDistillationBundle(ws.trajectories, {
+      outDir,
+      valRatio: Number.isFinite(valRatio) ? valRatio : 0.15,
+      baseModel,
+      teacherWorker
+    });
+    return {
+      exitCode: 0,
+      stdout: `${JSON.stringify({ outDir: bundle.outDir, files: bundle.files, health: bundle.health }, null, 2)}\n`,
+      stderr: ""
+    };
   }
 
   return { exitCode: 1, stdout: "", stderr: `Unknown command '${cmd}'.\n\n${HELP_TEXT}\n` };
