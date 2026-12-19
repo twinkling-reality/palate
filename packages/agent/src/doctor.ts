@@ -13,6 +13,7 @@ import {
 import { findChromeBinary } from "@palate/dissect";
 import { MODEL_PROVIDER_PRESETS } from "./critic.js";
 import { discoverCodingAgents, type CodingAgentId } from "./init.js";
+import { isOpenAICompatEndpointReachable, resolveSpendCap } from "./router.js";
 import { resolveRepoRoot } from "./workspace.js";
 
 const execFileAsync = promisify(execFile);
@@ -87,22 +88,6 @@ export interface PalateDoctorReport {
     withinBudget: boolean;
   };
   remediations: string[];
-}
-
-async function defaultProbeLoopback(baseUrl: string, timeoutMs: number): Promise<boolean> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/models`, {
-      method: "GET",
-      signal: controller.signal
-    });
-    return res.ok;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function defaultExecFile(
@@ -228,11 +213,6 @@ function inspectAgentsReadOnly(homeDir: string, repoRoot: string): DoctorAgentSt
   return results;
 }
 
-function resolveSpendCap(env: NodeJS.ProcessEnv): number {
-  const raw = Number(env.PALATE_MAX_SPEND_USD ?? "0");
-  return Number.isFinite(raw) ? Math.max(0, raw) : 0;
-}
-
 function shouldInspectRealHomeGlobal(options: PalateDoctorOptions, env: NodeJS.ProcessEnv): boolean {
   if (options.globalStoreDir || options.homeDir) return true;
   if (env.PALATE_GLOBAL_STORE_DIR && env.PALATE_GLOBAL_STORE_DIR.trim().length > 0) return true;
@@ -280,7 +260,7 @@ export async function runPalateDoctor(
   }
 
   const timeoutMs = Math.max(40, Math.min(500, options.localProbeTimeoutMs ?? 150));
-  const probeLoopback = options.probeLoopback ?? defaultProbeLoopback;
+  const probeLoopback = options.probeLoopback ?? isOpenAICompatEndpointReachable;
   const ollamaUrl = MODEL_PROVIDER_PRESETS["local-ollama"].baseUrl;
   const mlxUrl = MODEL_PROVIDER_PRESETS["local-mlx"].baseUrl;
 
@@ -324,7 +304,7 @@ export async function runPalateDoctor(
         : globalStore.modelUsage.remoteSpendUsd)
     ).toFixed(6)
   );
-  const maxSpendUsd = resolveSpendCap(env);
+  const maxSpendUsd = resolveSpendCap(undefined, env);
   const remainingUsd = Number(Math.max(0, maxSpendUsd - remoteSpendUsd).toFixed(6));
   const withinBudget = maxSpendUsd === 0 ? remoteSpendUsd === 0 : remoteSpendUsd <= maxSpendUsd;
 

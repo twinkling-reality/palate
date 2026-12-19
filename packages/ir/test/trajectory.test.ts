@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseTasteRegimeKey } from "../src/regime.js";
 import {
   ObservationPayloadSchema,
   computeRenderedDiff,
@@ -395,5 +396,31 @@ describe("@palate/ir lossless trajectory primitives", () => {
         registerCues: []
       })
     ).toThrow();
+  });
+
+  it("parses canonical and partial TasteRegime keys deterministically", () => {
+    const full = parseTasteRegimeKey("web_dom|pro_workbench|dark|coding|dense");
+    expect(full.key).toBe("web_dom|pro_workbench|dark|coding|dense");
+    expect(full.medium).toBe("web_dom");
+    expect(full.productType).toBe("pro_workbench");
+    expect(full.polarity).toBe("dark");
+    expect(full.occasion).toBe("coding");
+    expect(full.densityBand).toBe("dense");
+    expect(full.label).toBe("Pro Workbench / Dark / Dense");
+
+    const partial = parseTasteRegimeKey(" AUDIO_MIX | Podcast Master | Light ");
+    expect(partial.key).toBe("audio_mix|podcast_master|light|general|balanced");
+    expect(partial.medium).toBe("audio_mix");
+    expect(partial.productType).toBe("podcast_master");
+    expect(partial.polarity).toBe("light");
+    expect(partial.occasion).toBe("general");
+    expect(partial.densityBand).toBe("balanced");
+    expect(partial.label).toBe("Podcast Master / Light / Audio Mix");
+
+    const fallback = parseTasteRegimeKey("unknown_medium||");
+    expect(fallback.medium).toBe("web_dom");
+    expect(fallback.productType).toBe("general");
+    expect(fallback.polarity).toBe("unspecified");
+    expect(fallback.key).toBe("web_dom|general|unspecified|general|balanced");
   });
 });

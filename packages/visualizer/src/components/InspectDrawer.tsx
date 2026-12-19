@@ -9,7 +9,6 @@ import {
   type TastePosteriorState
 } from "@palate/ir";
 import type { ActiveCalibrationPair } from "@palate/solver";
-import type { CalibrationPairSpec } from "../data/calibrationPairs.js";
 import type {
   ParametricSpecimenOption,
   ParametricSpecimenPair
@@ -54,10 +53,6 @@ export interface InspectDrawerProps {
   onSelectCraft: (conceptId?: string) => void;
   onToggleSourceStanding?: (ir: DesignIR) => void;
   onSupersedeTrajectory?: (traj: PreferenceTrajectory) => void;
-  onCalibrateSelect?: (
-    pair: CalibrationPairSpec,
-    keptOption: "A" | "B"
-  ) => Promise<{ ok: boolean; activatedChecks?: string[]; error?: string }>;
   activePosterior?: TastePosteriorState;
   activePairOverride?: ActiveCalibrationPair | null;
   onActiveCalibrateSelect?: (

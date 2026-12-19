@@ -58,11 +58,11 @@ export interface SmartTasteReviewReport {
   totalUsage: ModelUsage;
 }
 
-function resolveSpendCap(explicit?: number): number {
+export function resolveSpendCap(explicit?: number, env: NodeJS.ProcessEnv = process.env): number {
   if (explicit !== undefined && Number.isFinite(explicit)) {
     return Math.max(0, explicit);
   }
-  const envCap = Number(process.env.PALATE_MAX_SPEND_USD ?? "0");
+  const envCap = Number(env.PALATE_MAX_SPEND_USD ?? "0");
   return Number.isFinite(envCap) ? Math.max(0, envCap) : 0;
 }
 
@@ -108,7 +108,10 @@ function persistModelUsage(
   }
 }
 
-async function isOpenAICompatEndpointReachable(baseUrl: string, timeoutMs: number): Promise<boolean> {
+export async function isOpenAICompatEndpointReachable(
+  baseUrl: string,
+  timeoutMs: number
+): Promise<boolean> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

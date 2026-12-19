@@ -37,10 +37,6 @@ import {
 } from "@palate/solver";
 import type { PublicFixtureBundle } from "./fixturesData.js";
 import {
-  buildCalibrationTrajectoryPayload,
-  type CalibrationPairSpec
-} from "../data/calibrationPairs.js";
-import {
   buildActiveCalibrationTrajectoryPayload,
   type ParametricSpecimenPair
 } from "../data/parametricSpecimens.js";
@@ -628,44 +624,6 @@ export async function dissectUrlInLocalStore(url: string): Promise<{
       ok: true,
       sourceId: data.sourceId,
       name: data.name,
-      model: await buildModelFromSnapshot(data.snapshot)
-    };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Network error." };
-  }
-}
-
-export async function recordCalibrationChoice(
-  pair: CalibrationPairSpec,
-  keptOption: "A" | "B"
-): Promise<{
-  ok: boolean;
-  trajectoryId?: string;
-  activatedChecks?: string[];
-  error?: string;
-  model?: RealGraphModel;
-}> {
-  try {
-    const payload = buildCalibrationTrajectoryPayload(pair, keptOption);
-    const res = await fetch("/api/palate/calibrate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const data = (await res.json()) as {
-      ok?: boolean;
-      trajectoryId?: string;
-      activatedChecks?: string[];
-      error?: string;
-      snapshot?: RemoteStoreSnapshot;
-    };
-    if (!res.ok || !data.ok || !data.snapshot) {
-      return { ok: false, error: data.error ?? "Calibration save failed." };
-    }
-    return {
-      ok: true,
-      trajectoryId: data.trajectoryId,
-      activatedChecks: data.activatedChecks ?? [],
       model: await buildModelFromSnapshot(data.snapshot)
     };
   } catch (err) {

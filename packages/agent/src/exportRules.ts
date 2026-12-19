@@ -5,6 +5,7 @@ import {
   compareTasteRegimes,
   exportToDTCG,
   inferTargetRegimeFromQuery,
+  parseTasteRegimeKey,
   resolveDensityFamily,
   resolvePolarityFamily,
   type DesignIR,
@@ -37,31 +38,6 @@ export interface CompiledExportRules {
   dtcgHighlights: Record<string, string | number>;
   content: string;
   outPath: string | null;
-}
-
-function parseRegimeKey(raw: string): TasteRegime {
-  const parts = raw.split("|").map((p) => p.trim().toLowerCase());
-  const medium: MediumKind =
-    parts[0] === "web_dom" ||
-    parts[0] === "timeline_cut" ||
-    parts[0] === "audio_mix" ||
-    parts[0] === "prose_doc" ||
-    parts[0] === "custom"
-      ? parts[0]
-      : "web_dom";
-  const productType = parts[1] || "general";
-  const polarity = parts[2] || "unspecified";
-  const occasion = parts[3] || "general";
-  const densityBand = parts[4] || "balanced";
-  return {
-    key: `${medium}|${productType}|${polarity}|${occasion}|${densityBand}`,
-    medium,
-    productType,
-    polarity,
-    occasion,
-    densityBand,
-    label: `${productType} (${polarity}, ${densityBand})`
-  };
 }
 
 function cleanLine(text: string): string {
@@ -113,7 +89,7 @@ export function compileExportRules(
 ): CompiledExportRules {
   let targetRegime: TasteRegime;
   if (options.regime) {
-    targetRegime = parseRegimeKey(options.regime);
+    targetRegime = parseTasteRegimeKey(options.regime);
   } else {
     const inferred = inferTargetRegimeFromQuery({
       medium: options.medium ?? "web_dom",
@@ -151,7 +127,7 @@ export function compileExportRules(
     if (ax.scopeTier !== "regime_scoped") return false;
     if (options.medium && ax.medium !== options.medium) return false;
 
-    const axRegime = parseRegimeKey(ax.regimeKey);
+    const axRegime = parseTasteRegimeKey(ax.regimeKey);
     const compat = compareTasteRegimes(targetRegime, axRegime, { isUniversal: false });
     if (!compat.compatible) return false;
 

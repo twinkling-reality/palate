@@ -12,12 +12,12 @@ import {
   isTrajectoryUniversalInvariant,
   parseDesignIR,
   parsePreferenceTrajectory,
+  parseTasteRegimeKey,
   type DesignIR,
   type PreferenceTrajectory,
   type TasteAxisId,
   type TasteAxisPosterior,
-  type TastePosteriorState,
-  type TasteRegime
+  type TastePosteriorState
 } from "@palate/ir";
 import { synthesizeOwnerTasteAxioms, type OwnerTasteAxiom } from "@palate/graph";
 import { PalateStore, resolveGlobalStoreDir } from "@palate/store";
@@ -164,31 +164,6 @@ export function computeBundleDigest(payload: TasteBundlePayload): string {
   return createHash("sha256").update(canonical).digest("hex");
 }
 
-function parseRegimeKeyString(raw: string): TasteRegime {
-  const parts = raw.split("|").map((s) => s.trim().toLowerCase());
-  const medium =
-    parts[0] === "web_dom" ||
-    parts[0] === "timeline_cut" ||
-    parts[0] === "audio_mix" ||
-    parts[0] === "prose_doc" ||
-    parts[0] === "custom"
-      ? parts[0]
-      : "web_dom";
-  const productType = parts[1] || "general";
-  const polarity = parts[2] || "unspecified";
-  const occasion = parts[3] || "general";
-  const densityBand = parts[4] || "balanced";
-  return {
-    key: `${medium}|${productType}|${polarity}|${occasion}|${densityBand}`,
-    medium,
-    productType,
-    polarity,
-    occasion,
-    densityBand,
-    label: raw
-  };
-}
-
 function readPosteriorFromStore(storeDir: string | null | undefined): TastePosteriorState | null {
   if (!storeDir) return null;
   if (!existsSync(resolve(storeDir, "palate.db"))) return null;
@@ -223,7 +198,7 @@ export function exportTasteBundle(
 ): ExportTasteBundleResult {
   const includeSeed = Boolean(options.includeSeed);
   const regimeFilter = options.regime?.trim() || null;
-  const targetRegime = regimeFilter ? parseRegimeKeyString(regimeFilter) : null;
+  const targetRegime = regimeFilter ? parseTasteRegimeKey(regimeFilter) : null;
 
   const rawSources = workspace.sources.filter((ir) => {
     if (ir.source.standing === "superseded") return false;

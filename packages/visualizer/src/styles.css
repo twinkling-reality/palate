@@ -1792,33 +1792,8 @@ button.sheet-item:hover {
   color: var(--ink-muted);
 }
 
-.dock-history-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 28px;
-  padding: 0 11px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 12px;
-  cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-}
-
-.dock-history-btn:hover {
-  background: var(--wash-hover);
-  color: var(--ink);
-}
-
-.dock-history-btn.is-active {
-  background: var(--ink);
-  color: var(--paper);
-}
-
 /* ==========================================================================
-   V3 ZERO-CLI DISTILLATION STRIP, OWNER AXIOMS, AND COLD-START CALIBRATION
+   V3 ZERO-CLI DISTILLATION STRIP, OWNER AXIOMS, AND ACTIVE CALIBRATION
    Zero drop shadows, zero nested cards, zero colored side stripes
    ========================================================================== */
 
@@ -2023,84 +1998,10 @@ button.sheet-item:hover {
   font-size: 12px;
 }
 
-.cal-sheet-hairline {
-  border: 1px solid var(--hairline-mid);
-}
-
-.cal-sheet-heavy {
-  border: 3px solid var(--ink);
-}
-
 .cal-mini-meta {
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--ink-muted);
-}
-
-.cal-mini-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.cal-mini-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10px;
-  border: 1px solid var(--hairline-mid);
-  border-radius: 999px;
-  font-size: 11px;
-  color: var(--ink);
-  background: var(--paper);
-}
-
-.cal-mini-pill.is-solid {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.cal-mini-pill.is-38 {
-  height: 38px;
-}
-
-.cal-mini-pill.is-32 {
-  height: 32px;
-}
-
-.cal-mini-pill.is-28 {
-  height: 28px;
-}
-
-.cal-mini-pill.is-26 {
-  height: 26px;
-}
-
-.cal-mini-pill.is-22 {
-  height: 22px;
-}
-
-.cal-axis-box {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 68px;
-}
-
-.cal-axis-spacer {
-  height: 18px;
-}
-
-.cal-axis-top {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.cal-axis-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
 }
 
 .cal-copy-crisp {
@@ -2110,82 +2011,10 @@ button.sheet-item:hover {
   color: var(--ink);
 }
 
-.cal-copy-washed {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: #9b9b9b;
-}
-
-.cal-head-direct {
-  font-family: var(--font-display);
-  font-size: 20px;
-  line-height: 1.1;
-  color: var(--ink);
-}
-
-.cal-head-eyebrow-sample {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.08em;
-  color: var(--ink-muted);
-  margin-bottom: 3px;
-}
-
-.cal-timeline {
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  height: 24px;
-}
-
-.cal-clip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--hairline-mid);
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--ink);
-  background: var(--field);
-}
-
-.cal-clip.is-tight-a {
-  flex: 24;
-}
-
-.cal-clip.is-tight-b {
-  flex: 19;
-}
-
-.cal-clip.is-tight-c {
-  flex: 22;
-}
-
-.cal-clip.is-stalled {
-  flex: 68;
-  border-color: rgba(181, 58, 42, 0.35);
-  color: var(--tension-red);
-}
-
-.cal-clip.is-flash {
-  flex: 16;
-  border-color: rgba(181, 58, 42, 0.35);
-  color: var(--tension-red);
-}
-
 .cal-status {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 11px;
-}
-
-.cal-done {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding-top: 8px;
 }
 
 /* ==========================================================================

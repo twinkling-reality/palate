@@ -178,6 +178,38 @@ export function formatRegimeLabel(parts: {
   return pieces.join(" / ");
 }
 
+const VALID_MEDIUM_KINDS = new Set<MediumKind>([
+  "web_dom",
+  "timeline_cut",
+  "audio_mix",
+  "prose_doc",
+  "custom"
+]);
+
+/**
+ * Parses a canonical pipe-delimited TasteRegime key
+ * (`medium|productType|polarity|occasion|densityBand`) into a normalized TasteRegime.
+ */
+export function parseTasteRegimeKey(raw: string): TasteRegime {
+  const parts = raw.split("|").map((segment) => segment.trim());
+  const rawMedium = (parts[0] ?? "").toLowerCase() as MediumKind;
+  const medium: MediumKind = VALID_MEDIUM_KINDS.has(rawMedium) ? rawMedium : "web_dom";
+  const productType = normalizeDescriptor(parts[1], "general");
+  const polarity = normalizeDescriptor(parts[2], "unspecified");
+  const occasion = normalizeDescriptor(parts[3], "general");
+  const densityBand = normalizeDescriptor(parts[4], "balanced");
+  const key = buildRegimeKey({ medium, productType, polarity, occasion, densityBand });
+  return {
+    key,
+    medium,
+    productType,
+    polarity,
+    occasion,
+    densityBand,
+    label: formatRegimeLabel({ medium, productType, polarity, densityBand })
+  };
+}
+
 export function classifyObservationRegime(obs: RenderedObservation): TasteRegime {
   const medium = getObservationMedium(obs);
   const productType = normalizeDescriptor(obs.context.productType, "general");

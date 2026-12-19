@@ -9,14 +9,12 @@ import {
   fetchNextActiveCalibration,
   loadWithLocalStore,
   recordActiveCalibrationChoice,
-  recordCalibrationChoice,
   shortSourceName,
   supersedeLocalTrajectory,
   updateLocalSourceStanding,
   type RealGraphModel
 } from "./graph/realStore.js";
 import { extractDissectUrlFromSearch } from "./graph/livingInstrument.js";
-import type { CalibrationPairSpec } from "./data/calibrationPairs.js";
 import type { ParametricSpecimenPair } from "./data/parametricSpecimens.js";
 import { buildManifoldScene, type ContinuumTopology } from "./graph/manifoldLayout.js";
 import type { DrawerSelection } from "./components/InspectDrawer.js";
@@ -180,17 +178,6 @@ export const App: React.FC = () => {
       active = false;
     };
   }, [drawer?.kind]);
-
-  const handleCalibrateSelect = useCallback(
-    async (pair: CalibrationPairSpec, keptOption: "A" | "B") => {
-      const res = await recordCalibrationChoice(pair, keptOption);
-      if (res.ok && res.model) {
-        setModel(res.model);
-      }
-      return { ok: res.ok, activatedChecks: res.activatedChecks, error: res.error };
-    },
-    []
-  );
 
   const handleActiveCalibrateSelect = useCallback(
     async (pair: ParametricSpecimenPair, keptOption: "A" | "B") => {
@@ -454,7 +441,6 @@ export const App: React.FC = () => {
             onSelectCraft={(conceptId) => setDrawer({ kind: "craft", conceptId })}
             onToggleSourceStanding={handleToggleSourceStanding}
             onSupersedeTrajectory={handleSupersedeTrajectory}
-            onCalibrateSelect={handleCalibrateSelect}
             activePosterior={activePosterior}
             activePairOverride={activePairOverride}
             onActiveCalibrateSelect={handleActiveCalibrateSelect}
