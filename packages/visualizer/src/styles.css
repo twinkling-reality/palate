@@ -1594,6 +1594,85 @@ button.sheet-item:hover {
   color: var(--tension-red);
 }
 
+.gate-pill.is-detached {
+  border-color: var(--hairline);
+  color: var(--ink-muted);
+}
+
+.sheet-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.sheet-filter-btn {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.sheet-filter-btn:hover {
+  background: var(--wash-hover);
+  color: var(--ink);
+}
+
+.sheet-filter-btn.is-active {
+  background: var(--wash-active);
+  border-color: var(--hairline-mid);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.traj-head-left,
+.traj-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.traj-medium {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-quiet);
+}
+
+.sheet-row-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sheet-row-wrap .sheet-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-inline-action {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--hairline-mid);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 11px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.sheet-inline-action:hover {
+  background: var(--wash-hover);
+  color: var(--ink);
+}
+
 .craft-row {
   display: flex;
   flex-direction: column;

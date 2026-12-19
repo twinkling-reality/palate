@@ -2,17 +2,19 @@ import {
   CANONICAL_ONTOLOGY_LINKS,
   CANONICAL_ONTOLOGY_NODES,
   ONTOLOGY_NODE_MAP,
-  PreferenceTrajectorySchema,
   resolveOntologyAlias,
+  resolveTrajectoryMedium,
   type AcceptanceGatedCheck,
   type DesignIR,
   type EvidenceStatus,
+  type MediumKind,
   type OntologyLayerId,
   type OntologyLinkType,
   type OntologyNodeSpec,
   type PreferenceTrajectory,
   type RuleNode,
-  type SkillArtifact
+  type SkillArtifact,
+  type Standing
 } from "@palate/ir";
 import {
   DesignGraph,
@@ -23,24 +25,9 @@ import {
   type OntologyEvidenceStats
 } from "@palate/graph";
 import { solveIR, type SolveReport } from "@palate/solver";
-import genesisAiJson from "@fixtures/dissections/genesis-ai.ir.json";
-import chaiDiscoveryJson from "@fixtures/dissections/chai-discovery.ir.json";
-import supermemoryJson from "@fixtures/dissections/supermemory.ir.json";
-import exaJson from "@fixtures/dissections/exa.ir.json";
-import physicalIntelligenceJson from "@fixtures/dissections/physical-intelligence.ir.json";
-import thinkingMachinesJson from "@fixtures/dissections/thinking-machines.ir.json";
-import linearJson from "@fixtures/dissections/linear.ir.json";
-import cursorJson from "@fixtures/dissections/cursor.ir.json";
-import mercuryJson from "@fixtures/dissections/mercury.ir.json";
-import granolaJson from "@fixtures/dissections/granola.ir.json";
-import teenageEngineeringJson from "@fixtures/dissections/teenage-engineering.ir.json";
-import vercelJson from "@fixtures/dissections/vercel.ir.json";
-import aevionJson from "@fixtures/dissections/aevion.ir.json";
-import anatomyJson from "@fixtures/dissections/anatomy.ir.json";
-import wcagSkillJson from "@fixtures/skills/w3c-wcag-22.skill.json";
-import swissTypeSkillJson from "@fixtures/skills/swiss-editorial-type.skill.json";
-import surfaceRestraintSkillJson from "@fixtures/skills/surface-restraint.skill.json";
-import sampleTrajectoriesJson from "@fixtures/trajectories/sample-trajectories.json";
+import type { PublicFixtureBundle } from "./fixturesData.js";
+
+export type MediumFilterValue = "all" | "web_dom" | "timeline_cut" | "audio_mix" | "prose_doc";
 
 export interface EnrichedOntologyEvidence extends OntologyEvidenceStats {
   densityScore: number;
@@ -66,6 +53,7 @@ export interface RealGraphModel {
   trajectories: PreferenceTrajectory[];
   trajectoryMap: Map<string, PreferenceTrajectory>;
   checks: AcceptanceGatedCheck[];
+  checkMap: Map<string, AcceptanceGatedCheck>;
   craftSummary: CraftConceptState[];
   corrections: CorrectionEvidenceInput[];
   connections: ConnectionAnalysis;
@@ -74,6 +62,7 @@ export interface RealGraphModel {
   ontologyEvidence: Map<string, EnrichedOntologyEvidence>;
   ontologyLinks: OntologyGraphLink[];
   isLocalHydrated: boolean;
+  isLocalWritable: boolean;
   searchIndex: {
     sources: Map<string, string>;
     skills: Map<string, string>;
@@ -82,40 +71,23 @@ export interface RealGraphModel {
   };
 }
 
-interface RemoteStoreSnapshot {
+export interface RemoteStoreSnapshot {
   isLocalStore: boolean;
+  writable?: boolean;
   sources: DesignIR[];
   skills: SkillArtifact[];
   trajectories: PreferenceTrajectory[];
   checks: AcceptanceGatedCheck[];
 }
 
-const DEFAULT_FIXTURE_IRS: DesignIR[] = [
-  genesisAiJson as unknown as DesignIR,
-  chaiDiscoveryJson as unknown as DesignIR,
-  supermemoryJson as unknown as DesignIR,
-  exaJson as unknown as DesignIR,
-  physicalIntelligenceJson as unknown as DesignIR,
-  thinkingMachinesJson as unknown as DesignIR,
-  linearJson as unknown as DesignIR,
-  cursorJson as unknown as DesignIR,
-  mercuryJson as unknown as DesignIR,
-  granolaJson as unknown as DesignIR,
-  teenageEngineeringJson as unknown as DesignIR,
-  vercelJson as unknown as DesignIR,
-  aevionJson as unknown as DesignIR,
-  anatomyJson as unknown as DesignIR
-];
+let cachedFixturesPromise: Promise<PublicFixtureBundle> | null = null;
 
-const DEFAULT_FIXTURE_SKILLS: SkillArtifact[] = [
-  wcagSkillJson as unknown as SkillArtifact,
-  swissTypeSkillJson as unknown as SkillArtifact,
-  surfaceRestraintSkillJson as unknown as SkillArtifact
-];
-
-const DEFAULT_FIXTURE_TRAJECTORIES: PreferenceTrajectory[] = (
-  sampleTrajectoriesJson as unknown[]
-).map((item) => PreferenceTrajectorySchema.parse(item));
+export function loadPublicFixtures(): Promise<PublicFixtureBundle> {
+  if (!cachedFixturesPromise) {
+    cachedFixturesPromise = import("./fixturesData.js").then((m) => m.getPublicFixtureBundle());
+  }
+  return cachedFixturesPromise;
+}
 
 const SECTOR_BY_SOURCE: Record<string, string> = {
   "src:genesis-ai": "Robotics",
@@ -171,6 +143,29 @@ export function formatEnum(v: string): string {
     .join(" ");
 }
 
+export function mediumLabel(medium: MediumKind): string {
+  switch (medium) {
+    case "web_dom":
+      return "Web";
+    case "timeline_cut":
+      return "Timeline";
+    case "audio_mix":
+      return "Audio";
+    case "prose_doc":
+      return "Prose";
+    case "custom":
+      return "Custom";
+  }
+}
+
+export function filterTrajectoriesByMedium(
+  trajectories: readonly PreferenceTrajectory[],
+  filter: MediumFilterValue
+): PreferenceTrajectory[] {
+  if (filter === "all") return [...trajectories];
+  return trajectories.filter((t) => resolveTrajectoryMedium(t) === filter);
+}
+
 export function resolveCanonicalNodeId(rawId: string): string {
   let cur = resolveOntologyAlias(rawId);
   while (cur && !ONTOLOGY_NODE_MAP.has(cur) && cur.includes(".")) {
@@ -210,10 +205,11 @@ export function layerLabel(layer: OntologyLayerId): string {
 
 export function buildRealGraphModel(
   irs: DesignIR[],
-  skills: SkillArtifact[] = DEFAULT_FIXTURE_SKILLS,
-  trajectories: PreferenceTrajectory[] = DEFAULT_FIXTURE_TRAJECTORIES,
+  skills: SkillArtifact[] = [],
+  trajectories: PreferenceTrajectory[] = [],
   extraChecks: AcceptanceGatedCheck[] = [],
-  isLocalHydrated = false
+  isLocalHydrated = false,
+  isLocalWritable = false
 ): RealGraphModel {
   const uniqueIRs: DesignIR[] = [];
   const seenIRs = new Set<string>();
@@ -411,7 +407,7 @@ export function buildRealGraphModel(
   for (const t of uniqueTrajs) {
     trajectorySearch.set(
       t.id,
-      `${t.ownerWords} ${t.beforeSummary} ${t.afterSummary} ${t.context.surface} ${t.ontologyTags.join(" ")}`.toLowerCase()
+      `${t.ownerWords} ${t.beforeSummary} ${t.afterSummary} ${t.context.surface} ${resolveTrajectoryMedium(t)} ${t.ontologyTags.join(" ")}`.toLowerCase()
     );
   }
 
@@ -424,6 +420,7 @@ export function buildRealGraphModel(
     trajectories: uniqueTrajs,
     trajectoryMap,
     checks: [...checkMap.values()],
+    checkMap,
     craftSummary,
     corrections: [],
     connections,
@@ -432,6 +429,7 @@ export function buildRealGraphModel(
     ontologyEvidence,
     ontologyLinks,
     isLocalHydrated,
+    isLocalWritable,
     searchIndex: {
       sources: sourceSearch,
       skills: skillSearch,
@@ -441,36 +439,100 @@ export function buildRealGraphModel(
   };
 }
 
-export function getInitialGraphModel(): RealGraphModel {
+export function createEmptyGraphModel(): RealGraphModel {
+  return buildRealGraphModel([], [], [], [], false, false);
+}
+
+export async function loadInitialGraphModel(): Promise<RealGraphModel> {
+  const fixtures = await loadPublicFixtures();
   return buildRealGraphModel(
-    DEFAULT_FIXTURE_IRS,
-    DEFAULT_FIXTURE_SKILLS,
-    DEFAULT_FIXTURE_TRAJECTORIES,
+    fixtures.irs,
+    fixtures.skills,
+    fixtures.trajectories,
     [],
+    false,
     false
+  );
+}
+
+export async function buildModelFromSnapshot(
+  snap: RemoteStoreSnapshot | null
+): Promise<RealGraphModel> {
+  const fixtures = await loadPublicFixtures();
+  if (!snap || !snap.isLocalStore) {
+    return buildRealGraphModel(
+      fixtures.irs,
+      fixtures.skills,
+      fixtures.trajectories,
+      [],
+      false,
+      false
+    );
+  }
+
+  const mergedIrs = [...(snap.sources ?? []), ...fixtures.irs];
+  const mergedSkills = [...(snap.skills ?? []), ...fixtures.skills];
+  const mergedTrajs = [...(snap.trajectories ?? []), ...fixtures.trajectories];
+
+  return buildRealGraphModel(
+    mergedIrs,
+    mergedSkills,
+    mergedTrajs,
+    snap.checks ?? [],
+    true,
+    Boolean(snap.writable ?? true)
   );
 }
 
 export async function loadWithLocalStore(): Promise<RealGraphModel> {
   try {
     const res = await fetch("/api/palate/snapshot").catch(() => null);
-    if (!res || !res.ok) return getInitialGraphModel();
+    if (!res || !res.ok) return loadInitialGraphModel();
     const snap = (await res.json()) as RemoteStoreSnapshot;
-    if (!snap || !snap.isLocalStore) return getInitialGraphModel();
-
-    const mergedIrs = [...(snap.sources ?? []), ...DEFAULT_FIXTURE_IRS];
-    const mergedSkills = [...(snap.skills ?? []), ...DEFAULT_FIXTURE_SKILLS];
-    const mergedTrajs = [...(snap.trajectories ?? []), ...DEFAULT_FIXTURE_TRAJECTORIES];
-
-    return buildRealGraphModel(
-      mergedIrs,
-      mergedSkills,
-      mergedTrajs,
-      snap.checks ?? [],
-      true
-    );
+    return buildModelFromSnapshot(snap);
   } catch {
-    return getInitialGraphModel();
+    return loadInitialGraphModel();
+  }
+}
+
+export async function updateLocalSourceStanding(
+  ir: DesignIR,
+  standing: Extract<Standing, "taste" | "record_only">
+): Promise<{ ok: boolean; model?: RealGraphModel }> {
+  try {
+    const res = await fetch("/api/palate/standing", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceId: ir.source.id, standing, ir })
+    });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as { ok?: boolean; snapshot?: RemoteStoreSnapshot };
+    if (!data.ok || !data.snapshot) return { ok: false };
+    return { ok: true, model: await buildModelFromSnapshot(data.snapshot) };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function supersedeLocalTrajectory(
+  trajectory: PreferenceTrajectory
+): Promise<{ ok: boolean; model?: RealGraphModel }> {
+  try {
+    const res = await fetch("/api/palate/supersede", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        trajectoryId: trajectory.id,
+        supersededBy: "owner:manual-supersede",
+        trajectory
+      })
+    });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as { ok?: boolean; snapshot?: RemoteStoreSnapshot };
+    if (!data.ok || !data.snapshot) return { ok: false };
+    return { ok: true, model: await buildModelFromSnapshot(data.snapshot) };
+  } catch {
+    return { ok: false };
   }
 }
 

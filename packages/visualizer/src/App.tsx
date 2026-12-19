@@ -1,19 +1,30 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DesignIR, PreferenceTrajectory } from "@palate/ir";
 import {
   branchIdOf,
-  getInitialGraphModel,
+  createEmptyGraphModel,
   loadWithLocalStore,
   shortSourceName,
+  supersedeLocalTrajectory,
+  updateLocalSourceStanding,
   type RealGraphModel
 } from "./graph/realStore.js";
 import { buildManifoldScene, type ContinuumTopology } from "./graph/manifoldLayout.js";
-import { ManifoldCanvas } from "./canvas/ManifoldCanvas.js";
-import { InspectStage } from "./stage/InspectStage.js";
-import { InspectDrawer, type DrawerSelection } from "./components/InspectDrawer.js";
+import type { DrawerSelection } from "./components/InspectDrawer.js";
 import { CommandCapsule } from "./components/CommandCapsule.js";
 
+const ManifoldCanvas = lazy(() =>
+  import("./canvas/ManifoldCanvas.js").then((m) => ({ default: m.ManifoldCanvas }))
+);
+const InspectStage = lazy(() =>
+  import("./stage/InspectStage.js").then((m) => ({ default: m.InspectStage }))
+);
+const InspectDrawer = lazy(() =>
+  import("./components/InspectDrawer.js").then((m) => ({ default: m.InspectDrawer }))
+);
+
 export const App: React.FC = () => {
-  const [model, setModel] = useState<RealGraphModel>(() => getInitialGraphModel());
+  const [model, setModel] = useState<RealGraphModel>(() => createEmptyGraphModel());
   const [topology, setTopology] = useState<ContinuumTopology>("cloud");
   const [focusedSourceId, setFocusedSourceId] = useState<string | null>(null);
   const [exploded, setExploded] = useState(false);
@@ -107,6 +118,21 @@ export const App: React.FC = () => {
         ? null
         : { kind: "trajectories" }
     );
+  }, []);
+
+  const handleToggleSourceStanding = useCallback(async (ir: DesignIR) => {
+    const nextStanding = ir.source.standing === "taste" ? "record_only" : "taste";
+    const res = await updateLocalSourceStanding(ir, nextStanding);
+    if (res.ok && res.model) {
+      setModel(res.model);
+    }
+  }, []);
+
+  const handleSupersedeTrajectory = useCallback(async (traj: PreferenceTrajectory) => {
+    const res = await supersedeLocalTrajectory(traj);
+    if (res.ok && res.model) {
+      setModel(res.model);
+    }
   }, []);
 
   const handleStepSource = useCallback(
@@ -244,26 +270,27 @@ export const App: React.FC = () => {
 
   return (
     <div className="palate-world">
-      <ManifoldCanvas
-        scene={scene}
-        topology={topology}
-        focusedSourceId={focusedSourceId}
-        selectedOntologyId={selectedOntologyBranch}
-        highlightedOntologyId={hoveredSocketOntologyId}
-        matchedSourceIds={searchMatches.sourceIds}
-        matchedOntologyIds={searchMatches.ontologyIds}
-        resetTick={resetTick}
-        onSelectSource={handleSelectSource}
-        onSelectOntology={(nodeId) => setDrawer({ kind: "ontology", nodeId })}
-        onDismissFocus={() => {
-          setDrawer(null);
-          setFocusedSourceId(null);
-          setExploded(false);
-          setHoveredSocketOntologyId(null);
-        }}
-      />
+      <Suspense fallback={null}>
+        <ManifoldCanvas
+          scene={scene}
+          topology={topology}
+          focusedSourceId={focusedSourceId}
+          selectedOntologyId={selectedOntologyBranch}
+          highlightedOntologyId={hoveredSocketOntologyId}
+          matchedSourceIds={searchMatches.sourceIds}
+          matchedOntologyIds={searchMatches.ontologyIds}
+          resetTick={resetTick}
+          onSelectSource={handleSelectSource}
+          onSelectOntology={(nodeId) => setDrawer({ kind: "ontology", nodeId })}
+          onDismissFocus={() => {
+            setDrawer(null);
+            setFocusedSourceId(null);
+            setExploded(false);
+            setHoveredSocketOntologyId(null);
+          }}
+        />
+      </Suspense>
 
-      {/* Top-left Palate wordmark in Newsreader regular, zero subtitle, zero eyebrow, zero box */}
       {!focusedSourceId && (
         <header className="palate-mark">
           <span>Palate</span>
@@ -271,47 +298,56 @@ export const App: React.FC = () => {
       )}
 
       {focusedSourceId && (
-        <InspectStage
-          model={model}
-          scene={scene}
-          sourceId={focusedSourceId}
-          exploded={exploded}
-          mixSourceIds={mixSourceIds}
-          mixModeOpen={mixOpen}
-          hasDrawer={Boolean(drawer)}
-          activeSocketOntologyId={selectedOntologyBranch}
-          onSetExploded={setExploded}
-          onHoverOntology={setHoveredSocketOntologyId}
-          onInspectOntology={handleSelectOntology}
-          onSelectSource={handleSelectSource}
-          onToggleMixSource={handleToggleMixSource}
-          onClearMix={() => {
-            setMixSourceIds([]);
-            setMixOpen(false);
-          }}
-          onReturnToManifold={() => {
-            setFocusedSourceId(null);
-            setExploded(false);
-            setMixOpen(false);
-            setDrawer(null);
-            setHoveredSocketOntologyId(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <InspectStage
+            model={model}
+            scene={scene}
+            sourceId={focusedSourceId}
+            exploded={exploded}
+            mixSourceIds={mixSourceIds}
+            mixModeOpen={mixOpen}
+            hasDrawer={Boolean(drawer)}
+            activeSocketOntologyId={selectedOntologyBranch}
+            onSetExploded={setExploded}
+            onHoverOntology={setHoveredSocketOntologyId}
+            onInspectOntology={handleSelectOntology}
+            onSelectSource={handleSelectSource}
+            onToggleSourceStanding={handleToggleSourceStanding}
+            onToggleMixSource={handleToggleMixSource}
+            onClearMix={() => {
+              setMixSourceIds([]);
+              setMixOpen(false);
+            }}
+            onReturnToManifold={() => {
+              setFocusedSourceId(null);
+              setExploded(false);
+              setMixOpen(false);
+              setDrawer(null);
+              setHoveredSocketOntologyId(null);
+            }}
+          />
+        </Suspense>
       )}
 
-      <InspectDrawer
-        model={model}
-        selection={drawer}
-        onSelectOntology={(nodeId) => setDrawer({ kind: "ontology", nodeId })}
-        onSelectSource={handleSelectSource}
-        onSelectSkill={handleSelectSkill}
-        onSelectTrajectories={(trajectoryId) => setDrawer({ kind: "trajectories", trajectoryId })}
-        onSelectCraft={(conceptId) => setDrawer({ kind: "craft", conceptId })}
-        onClose={() => {
-          setDrawer(null);
-          setHoveredSocketOntologyId(null);
-        }}
-      />
+      {drawer && (
+        <Suspense fallback={null}>
+          <InspectDrawer
+            model={model}
+            selection={drawer}
+            onSelectOntology={(nodeId) => setDrawer({ kind: "ontology", nodeId })}
+            onSelectSource={handleSelectSource}
+            onSelectSkill={handleSelectSkill}
+            onSelectTrajectories={(trajectoryId) => setDrawer({ kind: "trajectories", trajectoryId })}
+            onSelectCraft={(conceptId) => setDrawer({ kind: "craft", conceptId })}
+            onToggleSourceStanding={handleToggleSourceStanding}
+            onSupersedeTrajectory={handleSupersedeTrajectory}
+            onClose={() => {
+              setDrawer(null);
+              setHoveredSocketOntologyId(null);
+            }}
+          />
+        </Suspense>
+      )}
 
       <CommandCapsule
         model={model}

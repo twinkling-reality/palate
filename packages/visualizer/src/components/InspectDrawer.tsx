@@ -1,14 +1,23 @@
 import React, { useMemo, useState } from "react";
-import { CRAFT_VOCABULARY_MAP, ONTOLOGY_NODE_MAP } from "@palate/ir";
+import {
+  CRAFT_VOCABULARY_MAP,
+  ONTOLOGY_NODE_MAP,
+  resolveTrajectoryMedium,
+  type DesignIR,
+  type PreferenceTrajectory
+} from "@palate/ir";
 import {
   branchIdOf,
+  filterTrajectoriesByMedium,
   formatEnum,
   getRulesForOntologyNode,
   getTrajectoriesForOntologyNode,
   getVerdictsForOntologyNode,
   layerLabel,
+  mediumLabel,
   resolveCanonicalNodeId,
   shortSourceName,
+  type MediumFilterValue,
   type RealGraphModel
 } from "../graph/realStore.js";
 
@@ -27,10 +36,20 @@ export interface InspectDrawerProps {
   onSelectSkill: (skillId: string) => void;
   onSelectTrajectories: (trajectoryId?: string) => void;
   onSelectCraft: (conceptId?: string) => void;
+  onToggleSourceStanding?: (ir: DesignIR) => void;
+  onSupersedeTrajectory?: (traj: PreferenceTrajectory) => void;
   onClose: () => void;
 }
 
 type DrawerTab = "overview" | "links" | "tensions" | "rules" | "history";
+
+const MEDIUM_FILTERS: ReadonlyArray<{ id: MediumFilterValue; label: string }> = [
+  { id: "all", label: "All" },
+  { id: "web_dom", label: "Web" },
+  { id: "timeline_cut", label: "Timeline" },
+  { id: "audio_mix", label: "Audio" },
+  { id: "prose_doc", label: "Prose" }
+];
 
 function cleanSentence(raw: string): string {
   return raw
@@ -50,9 +69,17 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
   onSelectSkill,
   onSelectTrajectories,
   onSelectCraft,
+  onToggleSourceStanding,
+  onSupersedeTrajectory,
   onClose
 }) => {
   const [tab, setTab] = useState<DrawerTab>("overview");
+  const [mediumFilter, setMediumFilter] = useState<MediumFilterValue>("all");
+
+  const filteredTrajectories = useMemo(
+    () => filterTrajectoriesByMedium(model.trajectories, mediumFilter),
+    [model.trajectories, mediumFilter]
+  );
 
   const ontologyView = useMemo(() => {
     if (!selection || selection.kind !== "ontology") return null;
@@ -164,73 +191,107 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
           <div className="sheet-body">
             {selection.kind === "trajectories" && (
               <div className="sheet-list">
-                {model.trajectories.length === 0 ? (
-                  <p className="sheet-empty">No preference trajectories recorded yet.</p>
+                <div className="sheet-filter-row" role="group" aria-label="Filter trajectories by medium">
+                  {MEDIUM_FILTERS.map((mf) => (
+                    <button
+                      key={mf.id}
+                      type="button"
+                      className={`sheet-filter-btn ${mediumFilter === mf.id ? "is-active" : ""}`}
+                      onClick={() => setMediumFilter(mf.id)}
+                    >
+                      {mf.label}
+                    </button>
+                  ))}
+                </div>
+
+                {filteredTrajectories.length === 0 ? (
+                  <p className="sheet-empty">No preference trajectories in this medium yet.</p>
                 ) : (
-                  model.trajectories.map((traj) => (
-                    <article key={traj.id} className="traj-entry">
-                      <div className="traj-head">
-                        <span>{formatEnum(traj.context.surface)}</span>
-                        <span
-                          className={
-                            traj.standing === "active"
-                              ? "is-taste"
-                              : traj.standing === "superseded"
-                                ? "is-tension"
-                                : ""
-                          }
-                        >
-                          {formatEnum(traj.standing)}
-                        </span>
-                      </div>
-                      <p className="traj-quote">{cleanSentence(traj.ownerWords)}</p>
-                      <div className="traj-pair">
-                        <div className="traj-state">
-                          <span className="traj-state-label is-rejected">Before rejected</span>
-                          <p>{cleanSentence(traj.beforeSummary)}</p>
-                        </div>
-                        <div className="traj-state">
-                          <span className="traj-state-label is-kept">After kept</span>
-                          <p>{cleanSentence(traj.afterSummary)}</p>
-                        </div>
-                      </div>
-                      {traj.synthesizedChecks.length > 0 && (
-                        <div className="traj-checks">
-                          {traj.synthesizedChecks.map((chk) => (
+                  filteredTrajectories.map((traj) => {
+                    const trajMedium = resolveTrajectoryMedium(traj);
+                    return (
+                      <article key={traj.id} className="traj-entry">
+                        <div className="traj-head">
+                          <div className="traj-head-left">
+                            <span>{formatEnum(traj.context.surface)}</span>
+                            <span className="traj-medium">{mediumLabel(trajMedium)}</span>
+                          </div>
+                          <div className="traj-head-right">
                             <span
-                              key={chk.id}
-                              className={`gate-pill ${
-                                chk.gateState === "active"
-                                  ? "is-active"
-                                  : chk.gateState === "narrowed"
-                                    ? "is-narrowed"
+                              className={
+                                traj.standing === "active"
+                                  ? "is-taste"
+                                  : traj.standing === "superseded"
+                                    ? "is-tension"
                                     : ""
-                              }`}
+                              }
                             >
-                              {chk.kind} ({chk.gateState})
+                              {formatEnum(traj.standing)}
                             </span>
-                          ))}
+                            {model.isLocalWritable &&
+                              traj.standing === "active" &&
+                              onSupersedeTrajectory && (
+                                <button
+                                  type="button"
+                                  className="sheet-inline-action"
+                                  onClick={() => onSupersedeTrajectory(traj)}
+                                >
+                                  Supersede
+                                </button>
+                              )}
+                          </div>
                         </div>
-                      )}
-                      {traj.craftConceptIds.length > 0 && (
-                        <div className="sheet-tag-row">
-                          {traj.craftConceptIds.map((cid) => {
-                            const spec = CRAFT_VOCABULARY_MAP.get(cid);
-                            return (
-                              <button
-                                key={cid}
-                                type="button"
-                                className="sheet-tag"
-                                onClick={() => onSelectCraft(cid)}
-                              >
-                                {spec?.name ?? cid}
-                              </button>
-                            );
-                          })}
+                        <p className="traj-quote">{cleanSentence(traj.ownerWords)}</p>
+                        <div className="traj-pair">
+                          <div className="traj-state">
+                            <span className="traj-state-label is-rejected">Before rejected</span>
+                            <p>{cleanSentence(traj.beforeSummary)}</p>
+                          </div>
+                          <div className="traj-state">
+                            <span className="traj-state-label is-kept">After kept</span>
+                            <p>{cleanSentence(traj.afterSummary)}</p>
+                          </div>
                         </div>
-                      )}
-                    </article>
-                  ))
+                        {traj.synthesizedChecks.length > 0 && (
+                          <div className="traj-checks">
+                            {traj.synthesizedChecks.map((chk) => {
+                              const liveState = model.checkMap.get(chk.id)?.gateState ?? chk.gateState;
+                              const stateClass =
+                                liveState === "active"
+                                  ? "is-active"
+                                  : liveState === "narrowed"
+                                    ? "is-narrowed"
+                                    : liveState === "detached"
+                                      ? "is-detached"
+                                      : "";
+                              return (
+                                <span key={chk.id} className={`gate-pill ${stateClass}`}>
+                                  {chk.kind} {liveState}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {traj.craftConceptIds.length > 0 && (
+                          <div className="sheet-tag-row">
+                            {traj.craftConceptIds.map((cid) => {
+                              const spec = CRAFT_VOCABULARY_MAP.get(cid);
+                              return (
+                                <button
+                                  key={cid}
+                                  type="button"
+                                  className="sheet-tag"
+                                  onClick={() => onSelectCraft(cid)}
+                                >
+                                  {spec?.name ?? cid}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })
                 )}
               </div>
             )}
@@ -347,19 +408,32 @@ export const InspectDrawer: React.FC<InspectDrawerProps> = ({
                     <span className="sheet-group-title">Systems</span>
                     <div className="sheet-list">
                       {ontologyView.touchingSources.slice(0, 10).map((ir) => (
-                        <button
-                          key={ir.source.id}
-                          type="button"
-                          className="sheet-row"
-                          onClick={() => onSelectSource(ir.source.id)}
-                        >
-                          <i
-                            className="sheet-dot"
-                            style={{ backgroundColor: ir.visual.palette.accent.hex }}
-                          />
-                          <span className="sheet-row-name">{shortSourceName(ir)}</span>
-                          <span className="sheet-row-meta">Inspect</span>
-                        </button>
+                        <div key={ir.source.id} className="sheet-row-wrap">
+                          <button
+                            type="button"
+                            className="sheet-row"
+                            onClick={() => onSelectSource(ir.source.id)}
+                          >
+                            <i
+                              className="sheet-dot"
+                              style={{ backgroundColor: ir.visual.palette.accent.hex }}
+                            />
+                            <span className="sheet-row-name">{shortSourceName(ir)}</span>
+                            <span className="sheet-row-meta">
+                              {ir.source.standing === "taste" ? "Taste" : "Record only"}
+                            </span>
+                          </button>
+                          {model.isLocalWritable && onToggleSourceStanding && (
+                            <button
+                              type="button"
+                              className="sheet-inline-action"
+                              onClick={() => onToggleSourceStanding(ir)}
+                              title="Toggle taste vs record_only standing in local store"
+                            >
+                              {ir.source.standing === "taste" ? "Archive" : "Use"}
+                            </button>
+                          )}
+                        </div>
                       ))}
                     </div>
                   </div>

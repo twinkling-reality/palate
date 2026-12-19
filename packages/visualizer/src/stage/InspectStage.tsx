@@ -27,6 +27,7 @@ export interface InspectStageProps {
   onHoverOntology: (nodeId: string | null) => void;
   onInspectOntology: (nodeId: string) => void;
   onSelectSource: (sourceId: string) => void;
+  onToggleSourceStanding?: (ir: DesignIR) => void;
   onToggleMixSource: (sourceId: string) => void;
   onClearMix: () => void;
   onReturnToManifold: () => void;
@@ -121,6 +122,7 @@ export const InspectStage: React.FC<InspectStageProps> = ({
   onHoverOntology,
   onInspectOntology,
   onSelectSource,
+  onToggleSourceStanding,
   onToggleMixSource,
   onClearMix,
   onReturnToManifold
@@ -924,7 +926,27 @@ export const InspectStage: React.FC<InspectStageProps> = ({
               }
             }}
           >
-            <span className="margin-label">Standards</span>
+            <div className="margin-row-head">
+              <span className="margin-label">Standards</span>
+              {!mixReport && (
+                model.isLocalWritable && onToggleSourceStanding ? (
+                  <button
+                    type="button"
+                    className="sheet-inline-action"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleSourceStanding(displayIR);
+                    }}
+                  >
+                    {displayIR.source.standing === "taste" ? "Taste" : "Record only"}
+                  </button>
+                ) : (
+                  <span className="margin-figure">
+                    {displayIR.source.standing === "taste" ? "Taste" : "Record only"}
+                  </span>
+                )
+              )}
+            </div>
             <div className="margin-verdict-line">
               <span className="is-taste">{agreements.length} aligned</span>
               {contradictions.length > 0 && (
