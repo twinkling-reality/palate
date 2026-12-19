@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { SafeDescriptorSchema } from "./trajectory.js";
+import {
+  MotionTelemetrySchema,
+  PerceptualFieldMetricsSchema,
+  PerceptualVectorSchema,
+  SafeDescriptorSchema
+} from "./trajectory.js";
 
 const LOCAL_PATH_PATTERN = /(^\/Users\/|^\/home\/|^\/var\/|^[A-Za-z]:\\)/;
 
@@ -873,6 +878,9 @@ export const DesignIRSchema = z.object({
   practice: PracticeLayerSchema.optional(),
   facets: FacetsSchema.optional(),
   codeTraits: CodeTraitsSchema.optional(),
+  perceptualField: PerceptualFieldMetricsSchema.optional(),
+  perceptualVector: PerceptualVectorSchema.optional(),
+  motionTelemetry: MotionTelemetrySchema.optional(),
   exemplars: z.array(ExemplarNodeSchema),
   rules: z.array(RuleNodeSchema)
 });

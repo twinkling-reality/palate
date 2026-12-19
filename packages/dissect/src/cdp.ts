@@ -8,11 +8,16 @@ import {
   type DesignIR,
   type InteractiveStateProbe,
   type MobileViewportSnapshot,
+  type MotionTelemetry,
   type RenderedObservation,
   type Standing,
   type TrajectoryContext
 } from "@palate/ir";
-import type { CopySlotSample } from "@palate/solver";
+import {
+  computePerceptualField,
+  computePerceptualVector,
+  type CopySlotSample
+} from "@palate/solver";
 import { dissectWebSnapshot } from "./web.js";
 import { redactText } from "./sanitize.js";
 
@@ -184,6 +189,7 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
   const fontCounts = new Map();
   const radiiSet = new Set();
   const durationsSet = new Set();
+  const easingCurvesSet = new Set();
   const beziers = [];
   const headingSizes = {};
   const idMap = new Map();
@@ -218,7 +224,12 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
 
     const durMs = Math.round((parseFloat(cs.transitionDuration) || 0) * 1000);
     if (durMs > 0 && durMs < 4000) durationsSet.add(durMs);
-    const bezMatch = cs.transitionTimingFunction.match(/cubic-bezier\\(([^)]+)\\)/);
+    const animDurMs = Math.round((parseFloat(cs.animationDuration) || 0) * 1000);
+    if (animDurMs > 0 && animDurMs < 4000) durationsSet.add(animDurMs);
+    const ttf = (cs.transitionTimingFunction || '').trim();
+    if (ttf && ttf !== 'ease' && durMs > 0) easingCurvesSet.add(ttf);
+    else if (ttf && durMs > 0) easingCurvesSet.add(ttf);
+    const bezMatch = ttf.match(/cubic-bezier\\(([^)]+)\\)/);
     if (bezMatch) {
       const nums = bezMatch[1].split(',').map((v) => parseFloat(v.trim()));
       if (nums.length === 4 && nums.every(Number.isFinite)) beziers.push(nums);
@@ -272,7 +283,10 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
       font: {
         family: fam || 'sans-serif',
         sizePx: Math.max(1, parseFloat(cs.fontSize) || 14),
-        weight: Math.max(100, Math.min(900, parseInt(cs.fontWeight, 10) || 400))
+        weight: Math.max(100, Math.min(900, parseInt(cs.fontWeight, 10) || 400)),
+        ...(Number.isFinite(parseFloat(cs.lineHeight)) && parseFloat(cs.lineHeight) > 0
+          ? { lineHeightPx: +parseFloat(cs.lineHeight).toFixed(1) }
+          : {})
       },
       radiusPx: Math.max(0, parseFloat(cs.borderTopLeftRadius) || 0),
       paddingPx: [
@@ -333,6 +347,20 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
     }
   }
 
+  const liveAnims = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
+  let initialMaxAnimDur = 0;
+  let initialMaxSettle = 0;
+  for (const anim of liveAnims) {
+    try {
+      const timing = anim.effect && typeof anim.effect.getTiming === 'function' ? anim.effect.getTiming() : null;
+      const d = timing && typeof timing.duration === 'number' && Number.isFinite(timing.duration) ? timing.duration : 0;
+      const delay = timing && typeof timing.delay === 'number' && Number.isFinite(timing.delay) ? Math.max(0, timing.delay) : 0;
+      if (d > initialMaxAnimDur) initialMaxAnimDur = d;
+      if (d + delay > initialMaxSettle) initialMaxSettle = d + delay;
+      if (timing && typeof timing.easing === 'string' && timing.easing) easingCurvesSet.add(timing.easing);
+    } catch {}
+  }
+
   return {
     title: document.title || '',
     viewport: { widthPx: innerWidth, heightPx: innerHeight, dpr: devicePixelRatio || 1 },
@@ -349,6 +377,12 @@ const IN_PAGE_PROBE_SCRIPT = `(() => {
     topFonts: [...fontCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k]) => k),
     radiiPx: [...radiiSet].sort((a, b) => a - b).slice(0, 8),
     durationsMs: [...durationsSet].sort((a, b) => a - b).slice(0, 8),
+    easingCurves: [...easingCurvesSet].slice(0, 8),
+    initialAnimationStats: {
+      count: liveAnims.length,
+      maxDurationMs: Math.round(initialMaxAnimDur),
+      maxSettleMs: Math.round(initialMaxSettle)
+    },
     beziers: beziers.slice(0, 4),
     cssCustomProperties,
     reducedMotionDeclared,
@@ -437,6 +471,8 @@ interface RawProbeResult {
   topFonts: string[];
   radiiPx: number[];
   durationsMs: number[];
+  easingCurves: string[];
+  initialAnimationStats: { count: number; maxDurationMs: number; maxSettleMs: number };
   beziers: Array<[number, number, number, number]>;
   cssCustomProperties: Record<string, string>;
   reducedMotionDeclared: boolean;
@@ -481,6 +517,7 @@ async function runChromeProbeOnce(
 ): Promise<{
   probe: RawProbeResult;
   interactiveStates: InteractiveStateProbe[];
+  motionTelemetry: MotionTelemetry;
   mobileSnapshot?: MobileViewportSnapshot;
   frameHash?: string;
 }> {
@@ -538,7 +575,7 @@ async function runChromeProbeOnce(
     await session.send("Emulation.setEmulatedMedia", {
       features: [
         { name: "prefers-color-scheme", value: options.colorScheme ?? "light" },
-        { name: "prefers-reduced-motion", value: "reduce" }
+        { name: "prefers-reduced-motion", value: "no-preference" }
       ]
     });
 
@@ -577,8 +614,74 @@ async function runChromeProbeOnce(
     const probe = evalRes.result.value;
 
     const interactiveStates: InteractiveStateProbe[] = [];
+    const easingSet = new Set<string>(probe.easingCurves ?? []);
+    let activeAnimationCount = probe.initialAnimationStats?.count ?? 0;
+    let maxTransitionDurationMs = Math.max(
+      0,
+      probe.initialAnimationStats?.maxDurationMs ?? 0,
+      ...(probe.durationsMs ?? [])
+    );
+    let motionSettleMs = Math.max(
+      maxTransitionDurationMs,
+      probe.initialAnimationStats?.maxSettleMs ?? 0
+    );
+    let transitionLayoutShiftPx = 0;
+
     if (probeInteractive && probe.probeTargets.length > 0) {
       try {
+        const doc = await session.send<{ root: { nodeId: number } }>("DOM.getDocument", { depth: -1 });
+        const rootNodeId = doc.root.nodeId;
+
+        // Live runtime motion pass: inspect document.getAnimations() during forced :hover / :focus-visible
+        for (const item of probe.probeTargets.slice(0, 4)) {
+          const queried = await session.send<{ nodeId: number }>("DOM.querySelector", {
+            nodeId: rootNodeId,
+            selector: `[data-palate-probe="${item.idx}"]`
+          });
+          if (!queried.nodeId) continue;
+
+          for (const pseudo of [["hover"], ["focus-visible", "focus"]] as const) {
+            await session.send("CSS.forcePseudoState", {
+              nodeId: queried.nodeId,
+              forcedPseudoClasses: [...pseudo]
+            });
+            const animEval = await session.send<{
+              result?: {
+                value?: { count: number; maxDur: number; maxSettle: number; easings: string[] };
+              };
+            }>("Runtime.evaluate", {
+              expression: `(() => {
+                const anims = typeof document.getAnimations === 'function' ? document.getAnimations() : [];
+                let maxDur = 0, maxSettle = 0;
+                const easings = [];
+                for (const a of anims) {
+                  try {
+                    const t = a.effect && typeof a.effect.getTiming === 'function' ? a.effect.getTiming() : null;
+                    const d = t && typeof t.duration === 'number' && Number.isFinite(t.duration) ? t.duration : 0;
+                    const del = t && typeof t.delay === 'number' && Number.isFinite(t.delay) ? Math.max(0, t.delay) : 0;
+                    if (d > maxDur) maxDur = d;
+                    if (d + del > maxSettle) maxSettle = d + del;
+                    if (t && typeof t.easing === 'string' && t.easing) easings.push(t.easing);
+                  } catch {}
+                }
+                return { count: anims.length, maxDur: Math.round(maxDur), maxSettle: Math.round(maxSettle), easings };
+              })()`,
+              returnByValue: true
+            });
+            const av = animEval.result?.value;
+            if (av) {
+              activeAnimationCount = Math.max(activeAnimationCount, av.count);
+              maxTransitionDurationMs = Math.max(maxTransitionDurationMs, av.maxDur);
+              motionSettleMs = Math.max(motionSettleMs, av.maxSettle);
+              for (const e of av.easings) easingSet.add(e);
+            }
+          }
+          await session.send("CSS.forcePseudoState", {
+            nodeId: queried.nodeId,
+            forcedPseudoClasses: []
+          });
+        }
+
         // Temporarily disable transitions during pseudo-state sampling so final hover/focus styles resolve immediately
         await session.send("Runtime.evaluate", {
           expression: `(() => {
@@ -589,8 +692,6 @@ async function runChromeProbeOnce(
           })()`,
           returnByValue: true
         });
-        const doc = await session.send<{ root: { nodeId: number } }>("DOM.getDocument", { depth: -1 });
-        const rootNodeId = doc.root.nodeId;
 
         for (const item of probe.probeTargets) {
           const queried = await session.send<{ nodeId: number }>("DOM.querySelector", {
@@ -648,6 +749,8 @@ async function runChromeProbeOnce(
             ) * 10
           ) / 10;
 
+          transitionLayoutShiftPx = Math.max(transitionLayoutShiftPx, hoverShift, focusShift);
+
           const borderPopped =
             hovered.borderHex !== rest.borderHex ||
             Math.abs(hovered.borderWidthPx - rest.borderWidthPx) > 0.5;
@@ -682,6 +785,14 @@ async function runChromeProbeOnce(
       }
     }
 
+    const motionTelemetry: MotionTelemetry = {
+      activeAnimationCount,
+      maxTransitionDurationMs: Math.round(maxTransitionDurationMs),
+      settleMs: Math.round(motionSettleMs),
+      easingCurves: [...easingSet].slice(0, 8).map((c) => redactText(c)),
+      transitionLayoutShiftPx: Math.round(transitionLayoutShiftPx * 10) / 10
+    };
+
     let frameHash: string | undefined;
     if (options.screenshotPath) {
       const shot = await session.send<{ data: string }>("Page.captureScreenshot", { format: "png" });
@@ -710,7 +821,7 @@ async function runChromeProbeOnce(
       }
     }
 
-    return { probe, interactiveStates, mobileSnapshot, frameHash };
+    return { probe, interactiveStates, motionTelemetry, mobileSnapshot, frameHash };
   } finally {
     if (session) {
       try {
@@ -736,6 +847,7 @@ async function runChromeProbe(
 ): Promise<{
   probe: RawProbeResult;
   interactiveStates: InteractiveStateProbe[];
+  motionTelemetry: MotionTelemetry;
   mobileSnapshot?: MobileViewportSnapshot;
   frameHash?: string;
 }> {
@@ -766,7 +878,8 @@ export async function captureRenderedObservation(
   target: { url?: string; html?: string },
   options: CaptureOptions = {}
 ): Promise<RenderedObservation> {
-  const { probe, interactiveStates, mobileSnapshot, frameHash } = await runChromeProbe(target, options);
+  const { probe, interactiveStates, motionTelemetry, mobileSnapshot, frameHash } =
+    await runChromeProbe(target, options);
   const now = new Date().toISOString();
   const idHash = createHash("sha256")
     .update(`${target.url ?? "html"}|${now}|${probe.boxes.length}`)
@@ -788,7 +901,7 @@ export async function captureRenderedObservation(
     durationsMs: probe.durationsMs
   };
 
-  return parseRenderedObservation({
+  const baseObs = parseRenderedObservation({
     schemaVersion: "palate.observation/v1",
     id: `obs:${idHash}`,
     capturedAt: now,
@@ -813,7 +926,8 @@ export async function captureRenderedObservation(
       interactiveStates,
       cssCustomProperties: sanitizedCssVars,
       reducedMotionDeclared: probe.reducedMotionDeclared,
-      mobileSnapshot
+      mobileSnapshot,
+      motionTelemetry
     },
     viewport: probe.viewport,
     scroll: probe.scroll,
@@ -825,7 +939,25 @@ export async function captureRenderedObservation(
     cssCustomProperties: sanitizedCssVars,
     reducedMotionDeclared: probe.reducedMotionDeclared,
     mobileSnapshot,
+    motionTelemetry,
     localFrameHash: frameHash
+  });
+
+  const perceptualField = computePerceptualField(baseObs);
+  const perceptualVector = computePerceptualVector(baseObs, perceptualField);
+
+  return parseRenderedObservation({
+    ...baseObs,
+    perceptualField,
+    perceptualVector,
+    payload:
+      baseObs.payload && baseObs.payload.medium === "web_dom"
+        ? {
+            ...baseObs.payload,
+            perceptualField,
+            perceptualVector
+          }
+        : baseObs.payload
   });
 }
 
@@ -847,7 +979,32 @@ export async function dissectLiveUrl(
 ): Promise<DesignIR> {
   const parsedUrl = new URL(url);
   const slug = parsedUrl.hostname.replace(/^www\./, "").replace(/[^a-z0-9]+/gi, "-").toLowerCase();
-  const { probe, interactiveStates, mobileSnapshot } = await runChromeProbe({ url }, options);
+  const { probe, interactiveStates, motionTelemetry, mobileSnapshot } = await runChromeProbe(
+    { url },
+    options
+  );
+  const obsForMetrics = parseRenderedObservation({
+    schemaVersion: "palate.observation/v1",
+    id: `obs:${slug}`,
+    capturedAt: new Date().toISOString(),
+    context: {
+      productType: "general",
+      platform: "web",
+      surface: "primary",
+      formFactor: "laptop",
+      occasion: "inspect",
+      medium: "web_dom"
+    },
+    viewport: probe.viewport,
+    scroll: probe.scroll,
+    pageBackgroundHex: probe.pageBackgroundHex,
+    boxes: probe.boxes,
+    copyLines: probe.copyLines,
+    interactiveStates,
+    motionTelemetry
+  });
+  const perceptualField = computePerceptualField(obsForMetrics);
+  const perceptualVector = computePerceptualVector(obsForMetrics, perceptualField);
 
   const primaryAccent =
     probe.topAccents.find((hex) => hex !== probe.pageBackgroundHex && hex !== probe.bodyInkHex) ??
@@ -974,6 +1131,9 @@ export async function dissectLiveUrl(
         supported: supportedFormFactors
       }
     },
+    perceptualField,
+    perceptualVector,
+    motionTelemetry,
     uiStrings
   });
 }

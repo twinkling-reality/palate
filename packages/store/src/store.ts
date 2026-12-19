@@ -32,6 +32,7 @@ export interface TrajectoryRetrievalQuery {
   referenceTime?: string;
   recencyHalfLifeDays?: number;
   originLayers?: ReadonlyMap<string, OriginLayer>;
+  perceptualVector?: readonly number[];
   topK?: number;
 }
 
@@ -185,12 +186,32 @@ function computeCheckHealthScore(traj: PreferenceTrajectory): { score: number; d
   return { score: clamped, detail };
 }
 
+function computeVectorCosineSimilarity(a: readonly number[], b: readonly number[]): number {
+  const len = Math.min(a.length, b.length);
+  if (len === 0) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < len; i++) {
+    const va = a[i]!;
+    const vb = b[i]!;
+    dot += va * vb;
+    normA += va * va;
+    normB += vb * vb;
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  if (denom <= 1e-9) return 0;
+  return Math.max(-1, Math.min(1, dot / denom));
+}
+
 /**
- * Deterministic, zero-network hybrid multi-signal retrieval ranker combining:
+ * Deterministic, zero-network 5-signal hybrid multi-signal retrieval ranker combining:
  * 1. Okapi BM25 / IDF lexical scoring across scope, owner notes, check kinds, and structured diff deltas
  * 2. Ontology hierarchy and open-facet proximity (medium, branch/layer, topology, register, elevationModel, productType)
  * 3. Exponential recency decay anchored causally at `referenceTime` (newer non-superseded taste outranks stale records)
  * 4. Acceptance-gated check-health weighting (zero-false-alarm active checks > narrowed > detached)
+ * 5. Structural PerceptualVector cosine similarity (matches visually similar past rejections even with zero lexical overlap)
+ * Plus context-conditioned taste regime anti-bleed and global/workspace layered precedence.
  */
 export function retrieveBrief(
   trajectories: readonly PreferenceTrajectory[],
@@ -437,6 +458,37 @@ export function retrieveBrief(
     score += health.score;
     if (health.detail) {
       matchedSignals.push(health.detail);
+    }
+
+    // 6. Structural PerceptualVector cosine similarity (5th retrieval signal)
+    if (query.perceptualVector && query.perceptualVector.length > 0) {
+      const beforeVec =
+        traj.beforeRejected?.perceptualVector ??
+        (traj.beforeRejected?.payload?.medium === "web_dom"
+          ? traj.beforeRejected.payload.perceptualVector
+          : undefined);
+      const afterVec =
+        traj.afterKept?.perceptualVector ??
+        (traj.afterKept?.payload?.medium === "web_dom"
+          ? traj.afterKept.payload.perceptualVector
+          : undefined);
+
+      let bestCos = -1;
+      if (beforeVec && beforeVec.length > 0) {
+        bestCos = Math.max(bestCos, computeVectorCosineSimilarity(query.perceptualVector, beforeVec));
+      }
+      if (afterVec && afterVec.length > 0) {
+        bestCos = Math.max(
+          bestCos,
+          computeVectorCosineSimilarity(query.perceptualVector, afterVec) * 0.96
+        );
+      }
+
+      if (bestCos > 0) {
+        const highMatchBoost = bestCos > 0.85 ? (bestCos - 0.85) * 8.0 : 0;
+        score += bestCos * 5.2 + highMatchBoost;
+        matchedSignals.push(`perceptual_cos:${bestCos.toFixed(3)}`);
+      }
     }
 
     scored.push({

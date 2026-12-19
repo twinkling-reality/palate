@@ -81,6 +81,7 @@ export const RenderedBoxSchema = z.object({
     family: z.string().min(1),
     sizePx: z.number().positive(),
     weight: z.number().int().min(100).max(900),
+    lineHeightPx: z.number().positive().optional(),
     letterSpacingEm: z.number().finite().optional()
   }),
   radiusPx: z.number().min(0),
@@ -154,6 +155,35 @@ export const MobileViewportSnapshotSchema = z.object({
 });
 export type MobileViewportSnapshot = z.infer<typeof MobileViewportSnapshotSchema>;
 
+export const PerceptualFieldMetricsSchema = z.object({
+  whitespaceRatio: z.number().min(0).max(1),
+  quadtreeDensityEntropy: z.number().min(0).max(1),
+  quadtreeDensityEntropy4x4: z.number().min(0).max(1).optional(),
+  quadtreeDensityEntropy8x8: z.number().min(0).max(1).optional(),
+  xRailCount: z.number().int().nonnegative(),
+  yRailCount: z.number().int().nonnegative(),
+  railSnapRatio: z.number().min(0).max(1),
+  focalDominanceRatio: z.number().min(0),
+  rmsSalienceContrast: z.number().min(0),
+  typeScaleSpread: z.number().min(1),
+  chromaticAreaRatio: z.number().min(0).max(1),
+  bodyMeasureCh: z.number().min(0),
+  lineHeightRatio: z.number().min(0)
+});
+export type PerceptualFieldMetrics = z.infer<typeof PerceptualFieldMetricsSchema>;
+
+export const PerceptualVectorSchema = z.array(z.number().finite()).length(16);
+export type PerceptualVector = z.infer<typeof PerceptualVectorSchema>;
+
+export const MotionTelemetrySchema = z.object({
+  activeAnimationCount: z.number().int().nonnegative().default(0),
+  maxTransitionDurationMs: z.number().min(0).default(0),
+  settleMs: z.number().min(0).default(0),
+  easingCurves: z.array(SafeTextSchema).default([]),
+  transitionLayoutShiftPx: z.number().min(0).default(0)
+});
+export type MotionTelemetry = z.infer<typeof MotionTelemetrySchema>;
+
 export const WebDomPayloadSchema = z.object({
   medium: z.literal("web_dom"),
   viewport: z.object({
@@ -173,7 +203,10 @@ export const WebDomPayloadSchema = z.object({
   interactiveStates: z.array(InteractiveStateProbeSchema).default([]),
   cssCustomProperties: z.record(z.string(), SafeTextSchema).default({}),
   reducedMotionDeclared: z.boolean().optional(),
-  mobileSnapshot: MobileViewportSnapshotSchema.optional()
+  mobileSnapshot: MobileViewportSnapshotSchema.optional(),
+  motionTelemetry: MotionTelemetrySchema.optional(),
+  perceptualField: PerceptualFieldMetricsSchema.optional(),
+  perceptualVector: PerceptualVectorSchema.optional()
 });
 export type WebDomPayload = z.infer<typeof WebDomPayloadSchema>;
 
@@ -278,6 +311,9 @@ export const RenderedObservationSchema = z.object({
   cssCustomProperties: z.record(z.string(), SafeTextSchema).optional(),
   reducedMotionDeclared: z.boolean().optional(),
   mobileSnapshot: MobileViewportSnapshotSchema.optional(),
+  motionTelemetry: MotionTelemetrySchema.optional(),
+  perceptualField: PerceptualFieldMetricsSchema.optional(),
+  perceptualVector: PerceptualVectorSchema.optional(),
   codeDiff: CodeDiffSummarySchema.optional(),
   localFrameHash: z.string().min(8).max(128).optional()
 });
@@ -441,7 +477,10 @@ export function getObservationPayload(obs: RenderedObservation): ObservationPayl
     interactiveStates: obs.interactiveStates ?? [],
     cssCustomProperties: obs.cssCustomProperties ?? {},
     reducedMotionDeclared: obs.reducedMotionDeclared,
-    mobileSnapshot: obs.mobileSnapshot
+    mobileSnapshot: obs.mobileSnapshot,
+    motionTelemetry: obs.motionTelemetry,
+    perceptualField: obs.perceptualField,
+    perceptualVector: obs.perceptualVector
   };
 }
 

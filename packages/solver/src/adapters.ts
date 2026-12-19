@@ -54,7 +54,12 @@ export const WEB_DOM_CHECK_KINDS = [
   "apca_contrast",
   "no_overlapping_text",
   "hover_wash_only",
-  "reduced_motion_declared"
+  "reduced_motion_declared",
+  "visual_hierarchy_separation",
+  "alignment_rail_discipline",
+  "whitespace_breathing_room",
+  "typographic_measure_bounds",
+  "motion_zero_layout_shift"
 ] as const;
 
 export const TIMELINE_CUT_CHECK_KINDS = [

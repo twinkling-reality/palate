@@ -7,6 +7,7 @@ import {
   type RenderedObservation
 } from "@palate/ir";
 import { computeApcaLc } from "./color.js";
+import { computePerceptualField } from "./perceptual.js";
 import { DEFAULT_MEDIUM_REGISTRY, type MediumAdapterRegistry } from "./adapters.js";
 
 export const RENDER_CHECK_PARAMS = Object.freeze({
@@ -417,6 +418,130 @@ export function evaluateWebDomRenderCheck(
         message: pass
           ? "Stylesheets declare @media (prefers-reduced-motion) support."
           : "Missing @media (prefers-reduced-motion) rule in document stylesheets."
+      };
+    }
+
+    case "visual_hierarchy_separation": {
+      const minFocal = Number(check.params.minFocalDominance ?? 1.45);
+      const minScale = Number(check.params.minTypeScaleSpread ?? 1.25);
+      const minRms = Number(check.params.minRmsSalience ?? 0.14);
+      const field = obs.perceptualField ?? computePerceptualField(obs);
+      const enoughElements = vis.length >= 2;
+      const pass =
+        !enoughElements ||
+        (field.focalDominanceRatio >= minFocal &&
+          (field.typeScaleSpread >= minScale || field.rmsSalienceContrast >= minRms));
+      return {
+        kind: check.kind,
+        pass,
+        measured: {
+          focalDominanceRatio: field.focalDominanceRatio,
+          rmsSalienceContrast: field.rmsSalienceContrast,
+          typeScaleSpread: field.typeScaleSpread,
+          chromaticAreaRatio: field.chromaticAreaRatio
+        },
+        failingBoxKeys: pass ? [] : ["perceptual:hierarchy"],
+        message: pass
+          ? `Visual hierarchy separates clearly (focal=${field.focalDominanceRatio}x, scale=${field.typeScaleSpread}x, rms=${field.rmsSalienceContrast}).`
+          : `Flat visual hierarchy detected (focal=${field.focalDominanceRatio}x < ${minFocal}x or typeScale=${field.typeScaleSpread}x < ${minScale}x).`
+      };
+    }
+
+    case "alignment_rail_discipline": {
+      const minSnap = Number(check.params.minRailSnapRatio ?? 0.65);
+      const maxXRails = Number(check.params.maxXRails ?? 10);
+      const field = obs.perceptualField ?? computePerceptualField(obs);
+      const pass =
+        vis.length < 3 || (field.railSnapRatio >= minSnap && field.xRailCount <= maxXRails);
+      return {
+        kind: check.kind,
+        pass,
+        measured: {
+          railSnapRatio: field.railSnapRatio,
+          xRailCount: field.xRailCount,
+          yRailCount: field.yRailCount
+        },
+        failingBoxKeys: pass ? [] : ["perceptual:rails"],
+        message: pass
+          ? `Alignment discipline passes (snap=${(field.railSnapRatio * 100).toFixed(0)}%, xRails=${field.xRailCount}, yRails=${field.yRailCount}).`
+          : `Scattered alignment detected (snap=${(field.railSnapRatio * 100).toFixed(0)}% < ${(minSnap * 100).toFixed(0)}%, xRails=${field.xRailCount}).`
+      };
+    }
+
+    case "whitespace_breathing_room": {
+      const minWhitespace = Number(check.params.minWhitespaceRatio ?? 0.25);
+      const maxEntropy = Number(check.params.maxDensityEntropy ?? 0.92);
+      const field = obs.perceptualField ?? computePerceptualField(obs);
+      const pass =
+        field.whitespaceRatio >= minWhitespace && field.quadtreeDensityEntropy <= maxEntropy;
+      return {
+        kind: check.kind,
+        pass,
+        measured: {
+          whitespaceRatio: field.whitespaceRatio,
+          quadtreeDensityEntropy: field.quadtreeDensityEntropy
+        },
+        failingBoxKeys: pass ? [] : ["perceptual:whitespace"],
+        message: pass
+          ? `Whitespace breathing room passes (whitespace=${(field.whitespaceRatio * 100).toFixed(1)}%, entropy=${field.quadtreeDensityEntropy}).`
+          : `Overcrowded viewport detected (whitespace=${(field.whitespaceRatio * 100).toFixed(1)}% < ${(minWhitespace * 100).toFixed(0)}%, entropy=${field.quadtreeDensityEntropy}).`
+      };
+    }
+
+    case "typographic_measure_bounds": {
+      const minCh = Number(check.params.minCh ?? 35);
+      const maxCh = Number(check.params.maxCh ?? 85);
+      const minLineHeight = Number(check.params.minLineHeightRatio ?? 1.2);
+      const field = obs.perceptualField ?? computePerceptualField(obs);
+      const hasBody = field.bodyMeasureCh > 0;
+      const measureOk = !hasBody || (field.bodyMeasureCh >= minCh && field.bodyMeasureCh <= maxCh);
+      const lhOk =
+        !hasBody || field.lineHeightRatio === 0 || field.lineHeightRatio >= minLineHeight;
+      const pass = measureOk && lhOk;
+      return {
+        kind: check.kind,
+        pass,
+        measured: {
+          bodyMeasureCh: field.bodyMeasureCh,
+          lineHeightRatio: field.lineHeightRatio,
+          minCh,
+          maxCh
+        },
+        failingBoxKeys: pass ? [] : ["perceptual:measure"],
+        message: pass
+          ? `Body measure (${field.bodyMeasureCh}ch) and line-height (${field.lineHeightRatio}) stay within readable bounds.`
+          : `Body measure (${field.bodyMeasureCh}ch, target ${minCh}-${maxCh}ch) or line-height (${field.lineHeightRatio}) out of bounds.`
+      };
+    }
+
+    case "motion_zero_layout_shift": {
+      const maxShiftPx = Number(check.params.maxShiftPx ?? 0.5);
+      const telemetryShift =
+        (payload.medium === "web_dom"
+          ? (payload.motionTelemetry?.transitionLayoutShiftPx ?? obs.motionTelemetry?.transitionLayoutShiftPx)
+          : obs.motionTelemetry?.transitionLayoutShiftPx) ?? 0;
+      const probeShift = interactiveStates.reduce(
+        (maxVal, p) => Math.max(maxVal, p.hoverLayoutShiftPx, p.focusLayoutShiftPx),
+        0
+      );
+      const maxObserved = r1(Math.max(telemetryShift, probeShift));
+      const pass = maxObserved <= maxShiftPx;
+      return {
+        kind: check.kind,
+        pass,
+        measured: {
+          transitionLayoutShiftPx: maxObserved,
+          maxAllowedShiftPx: maxShiftPx
+        },
+        failingBoxKeys: pass
+          ? []
+          : interactiveStates
+              .filter((p) => Math.max(p.hoverLayoutShiftPx, p.focusLayoutShiftPx) > maxShiftPx)
+              .map((p) => p.boxKey)
+              .concat(telemetryShift > maxShiftPx && probeShift <= maxShiftPx ? ["document:motion"] : []),
+        message: pass
+          ? `Runtime transitions hold ${maxObserved}px layout shift (<= ${maxShiftPx}px).`
+          : `Runtime hover/focus transition caused ${maxObserved}px layout shift (limit ${maxShiftPx}px).`
       };
     }
 

@@ -15,6 +15,9 @@ import {
   type LayoutDimension,
   type License,
   type MotionDimension,
+  type MotionTelemetry,
+  type PerceptualFieldMetrics,
+  type PerceptualVector,
   type PracticeLayer,
   type QualityLayer,
   type RuleNode,
@@ -104,6 +107,9 @@ export interface WebDissectionInput {
   practice?: PracticeLayer;
   facets?: Facets;
   codeTraits?: CodeTraits;
+  perceptualField?: PerceptualFieldMetrics;
+  perceptualVector?: PerceptualVector;
+  motionTelemetry?: MotionTelemetry;
 }
 
 function makeColor(hex: string, epistemic: "measured" | "inferred"): ColorToken {
@@ -358,6 +364,9 @@ export function dissectWebSnapshot(input: WebDissectionInput): DesignIR {
       }
     },
     codeTraits: input.codeTraits,
+    perceptualField: input.perceptualField,
+    perceptualVector: input.perceptualVector,
+    motionTelemetry: input.motionTelemetry,
     exemplars: input.exemplars ?? [],
     rules: input.rules ?? []
   });
