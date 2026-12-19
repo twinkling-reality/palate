@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
-import { writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -991,8 +991,14 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
   return { exitCode: 1, stdout: "", stderr: `Unknown command '${cmd}'.\n\n${HELP_TEXT}\n` };
 }
 
-const isDirectEntry =
-  process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+const isDirectEntry = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href;
+  }
+})();
 
 async function readPipedStdinBounded(timeoutMs = 120): Promise<string | undefined> {
   if (process.stdin.isTTY) return undefined;
