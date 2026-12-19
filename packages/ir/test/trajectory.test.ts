@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  ObservationPayloadSchema,
   computeRenderedDiff,
+  getObservationMedium,
+  getObservationPayload,
   parsePreferenceTrajectory,
   parseRenderedObservation,
+  resolveTrajectoryMedium,
   type RenderedObservation
 } from "../src/trajectory.js";
 
@@ -252,5 +256,144 @@ describe("@palate/ir lossless trajectory primitives", () => {
         ]
       })
     ).toThrow(/failedBefore/);
+  });
+
+  it("supports discriminated cross-medium ObservationPayload union while preserving palate.observation/v1 compatibility", () => {
+    const legacyWeb = makeObservation({ id: "obs:legacy-v1" });
+    expect(getObservationMedium(legacyWeb)).toBe("web_dom");
+    const legacyPayload = getObservationPayload(legacyWeb);
+    expect(legacyPayload.medium).toBe("web_dom");
+    if (legacyPayload.medium === "web_dom") {
+      expect(legacyPayload.boxes).toHaveLength(3);
+      expect(legacyPayload.viewport.widthPx).toBe(1440);
+    }
+
+    const timelineObs = parseRenderedObservation({
+      schemaVersion: "palate.observation/v1",
+      id: "obs:timeline-1",
+      capturedAt: "2026-12-18T12:10:00.000Z",
+      context: {
+        productType: "film_editor",
+        platform: "video_timeline",
+        surface: "rough_cut",
+        formFactor: "monitor",
+        occasion: "pacing_review",
+        medium: "timeline_cut"
+      },
+      payload: {
+        medium: "timeline_cut",
+        shots: [
+          {
+            id: "shot:1",
+            label: "Establishing wide",
+            durationMs: 2400,
+            heldFrameMs: 420,
+            transitionKind: "hard_cut",
+            jCutOffsetMs: -180
+          },
+          {
+            id: "shot:2",
+            label: "Hands on hardware",
+            durationMs: 1850,
+            heldFrameMs: 310,
+            transitionKind: "j_cut",
+            jCutOffsetMs: -240
+          }
+        ],
+        pacingVariance: 0.18,
+        fps: 24
+      }
+    });
+    expect(getObservationMedium(timelineObs)).toBe("timeline_cut");
+    expect(getObservationPayload(timelineObs).medium).toBe("timeline_cut");
+
+    const audioObs = parseRenderedObservation({
+      schemaVersion: "palate.observation/v1",
+      id: "obs:audio-1",
+      capturedAt: "2026-12-18T12:12:00.000Z",
+      context: {
+        productType: "podcast_master",
+        platform: "audio_daw",
+        surface: "master_bus",
+        formFactor: "monitor",
+        occasion: "loudness_pass",
+        medium: "audio_mix"
+      },
+      payload: {
+        medium: "audio_mix",
+        lufs: -16.2,
+        truePeakDb: -1.4,
+        speechToMusicDb: 14.5,
+        silenceGapMs: 380,
+        stemBalance: { speech: 0, music: -14.5, ambience: -24 }
+      }
+    });
+    expect(getObservationMedium(audioObs)).toBe("audio_mix");
+
+    const proseObs = parseRenderedObservation({
+      schemaVersion: "palate.observation/v1",
+      id: "obs:prose-1",
+      capturedAt: "2026-12-18T12:14:00.000Z",
+      context: {
+        productType: "technical_docs",
+        platform: "docs_prose",
+        surface: "release_notes",
+        formFactor: "laptop",
+        occasion: "editing",
+        medium: "prose_doc"
+      },
+      payload: {
+        medium: "prose_doc",
+        blocks: [
+          { id: "blk:1", kind: "heading", text: "Local Ledger Verification" },
+          { id: "blk:2", kind: "paragraph", text: "Each event links to the prior hash. Verification runs offline." }
+        ],
+        sentenceLengths: [8, 3],
+        punctuationCounts: { emDash: 0, exclamation: 0, middleDot: 0, semicolon: 0 },
+        registerCues: ["plain_english", "outcome_first"]
+      }
+    });
+    expect(getObservationMedium(proseObs)).toBe("prose_doc");
+
+    const customPayload = ObservationPayloadSchema.parse({
+      medium: "custom",
+      mediumName: "industrial_cad_housing",
+      metrics: { filletMm: 1.5, wallThicknessMm: 2.2, matteFinish: true },
+      notes: "Bead-blasted aluminum enclosure"
+    });
+    expect(customPayload.medium).toBe("custom");
+
+    const audioTraj = parsePreferenceTrajectory({
+      schemaVersion: "palate.trajectory/v1",
+      id: "traj:audio-1",
+      recordedAt: "2026-12-18T12:15:00.000Z",
+      source: { kind: "owner_correction", confidence: 0.95 },
+      context: audioObs.context,
+      beforeRejected: audioObs,
+      afterKept: audioObs,
+      beforeSummary: "Music sat 5 dB under dialogue.",
+      afterSummary: "Ducked music 14.5 dB under dialogue at -16.2 LUFS.",
+      diff: null,
+      ownerWords: "Keep dialogue clear above background music.",
+      scope: { level: "platform", platform: "audio_daw", surface: "master_bus" },
+      ontologyTags: ["sound"],
+      craftConceptIds: [],
+      standing: "active",
+      supersededBy: null,
+      synthesizedChecks: []
+    });
+    expect(resolveTrajectoryMedium(audioTraj)).toBe("audio_mix");
+
+    // Local filesystem paths must still be rejected inside cross-medium payloads
+    const badPath = ["", "Users", "editor", "clip.mov"].join("/");
+    expect(() =>
+      ObservationPayloadSchema.parse({
+        medium: "prose_doc",
+        blocks: [{ id: "blk:bad", kind: "paragraph", text: `Open ${badPath}` }],
+        sentenceLengths: [2],
+        punctuationCounts: { emDash: 0, exclamation: 0, middleDot: 0, semicolon: 0 },
+        registerCues: []
+      })
+    ).toThrow();
   });
 });

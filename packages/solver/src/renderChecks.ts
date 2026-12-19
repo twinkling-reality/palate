@@ -1,5 +1,13 @@
-import type { AcceptanceGatedCheck, Rect, RenderedBox, RenderedObservation } from "@palate/ir";
+import {
+  getObservationMedium,
+  getObservationPayload,
+  type AcceptanceGatedCheck,
+  type Rect,
+  type RenderedBox,
+  type RenderedObservation
+} from "@palate/ir";
 import { computeApcaLc } from "./color.js";
+import { DEFAULT_MEDIUM_REGISTRY, type MediumAdapterRegistry } from "./adapters.js";
 
 export const RENDER_CHECK_PARAMS = Object.freeze({
   ALIGN_TOL_PX: 2,
@@ -58,12 +66,26 @@ export interface RenderCheckResult {
   message: string;
 }
 
-export function evaluateRenderCheck(
+export function evaluateWebDomRenderCheck(
   check: RenderCheckSpec,
   obs: RenderedObservation,
   baselineRest?: RenderedObservation
 ): RenderCheckResult {
-  const vis = obs.boxes.filter(isVisible);
+  const payload = getObservationPayload(obs);
+  const boxes = payload.medium === "web_dom" ? payload.boxes : obs.boxes;
+  const copyLines = payload.medium === "web_dom" ? payload.copyLines : obs.copyLines;
+  const pageBg = payload.medium === "web_dom" ? payload.pageBackgroundHex : obs.pageBackgroundHex;
+  const interactiveStates =
+    payload.medium === "web_dom"
+      ? payload.interactiveStates.length > 0
+        ? payload.interactiveStates
+        : (obs.interactiveStates ?? [])
+      : (obs.interactiveStates ?? []);
+  const reducedMotionDeclared =
+    payload.medium === "web_dom"
+      ? (payload.reducedMotionDeclared ?? obs.reducedMotionDeclared)
+      : obs.reducedMotionDeclared;
+  const vis = boxes.filter(isVisible);
 
   switch (check.kind) {
     case "actions_on_one_axis": {
@@ -260,7 +282,7 @@ export function evaluateRenderCheck(
 
     case "no_em_dash": {
       const badBoxes = vis.filter((b) => Boolean(b.text?.includes("\u2014")) || Boolean(b.name?.includes("\u2014")));
-      const badCopy = obs.copyLines.filter((c) => c.text.includes("\u2014"));
+      const badCopy = copyLines.filter((c) => c.text.includes("\u2014"));
       const pass = badBoxes.length === 0 && badCopy.length === 0;
       return {
         kind: check.kind,
@@ -273,7 +295,7 @@ export function evaluateRenderCheck(
 
     case "no_middle_dots": {
       const badBoxes = vis.filter((b) => Boolean(b.text?.includes("\u00b7")));
-      const badCopy = obs.copyLines.filter((c) => c.text.includes("\u00b7"));
+      const badCopy = copyLines.filter((c) => c.text.includes("\u00b7"));
       const pass = badBoxes.length === 0 && badCopy.length === 0;
       return {
         kind: check.kind,
@@ -286,7 +308,7 @@ export function evaluateRenderCheck(
 
     case "no_eyebrow_count": {
       const badBoxes = vis.filter((b) => Boolean(b.text && EYEBROW_COUNT_RE.test(b.text)));
-      const badCopy = obs.copyLines.filter((c) => EYEBROW_COUNT_RE.test(c.text));
+      const badCopy = copyLines.filter((c) => EYEBROW_COUNT_RE.test(c.text));
       const pass = badBoxes.length === 0 && badCopy.length === 0;
       return {
         kind: check.kind,
@@ -303,7 +325,7 @@ export function evaluateRenderCheck(
       const failing: string[] = [];
       let minObserved = 108;
       for (const b of textBoxes) {
-        const bg = b.filled && b.bgHex ? b.bgHex : obs.pageBackgroundHex;
+        const bg = b.filled && b.bgHex ? b.bgHex : pageBg;
         const lc = Math.abs(computeApcaLc(b.colorHex!, bg));
         if (lc < minObserved) minObserved = lc;
         if (lc < minLc) failing.push(b.key);
@@ -344,6 +366,60 @@ export function evaluateRenderCheck(
       };
     }
 
+    case "hover_wash_only": {
+      const maxShiftPx = Number(check.params.maxShiftPx ?? 0.5);
+      if (interactiveStates.length === 0) {
+        const requireProbes = Boolean(check.params.requireProbes ?? false);
+        return {
+          kind: check.kind,
+          pass: !requireProbes,
+          measured: { probedControls: 0 },
+          failingBoxKeys: [],
+          message: requireProbes
+            ? "No interactive hover state probes captured."
+            : "No interactive hover state probes attached."
+        };
+      }
+      const failing = interactiveStates.filter(
+        (p) =>
+          !p.hoverUsesWashOnly ||
+          p.hoverLayoutShiftPx > maxShiftPx ||
+          p.focusLayoutShiftPx > maxShiftPx ||
+          (p.restBorderHex !== p.hoverBorderHex && p.hoverBorderHex !== null)
+      );
+      const maxShift = Math.max(
+        0,
+        ...interactiveStates.map((p) => Math.max(p.hoverLayoutShiftPx, p.focusLayoutShiftPx))
+      );
+      const pass = failing.length === 0;
+      return {
+        kind: check.kind,
+        pass,
+        measured: {
+          probedControls: interactiveStates.length,
+          failingControls: failing.length,
+          maxLayoutShiftPx: r1(maxShift)
+        },
+        failingBoxKeys: failing.map((p) => p.boxKey),
+        message: pass
+          ? `All ${interactiveStates.length} probed controls use a calm wash hover with 0px layout shift.`
+          : `${failing.length} probed control(s) popped border or shifted layout on hover/focus.`
+      };
+    }
+
+    case "reduced_motion_declared": {
+      const pass = reducedMotionDeclared === true;
+      return {
+        kind: check.kind,
+        pass,
+        measured: { reducedMotionDeclared: Boolean(reducedMotionDeclared) },
+        failingBoxKeys: pass ? [] : ["document:motion"],
+        message: pass
+          ? "Stylesheets declare @media (prefers-reduced-motion) support."
+          : "Missing @media (prefers-reduced-motion) rule in document stylesheets."
+      };
+    }
+
     default:
       return {
         kind: check.kind,
@@ -355,6 +431,16 @@ export function evaluateRenderCheck(
   }
 }
 
+export function evaluateRenderCheck(
+  check: RenderCheckSpec,
+  obs: RenderedObservation,
+  baselineRest?: RenderedObservation,
+  registry: MediumAdapterRegistry = DEFAULT_MEDIUM_REGISTRY
+): RenderCheckResult {
+  const medium = getObservationMedium(obs);
+  return registry.get(medium).evaluateCheck(check, obs, baselineRest);
+}
+
 export interface CandidateCheckInput {
   id: string;
   trajectoryId: string;
@@ -364,17 +450,21 @@ export interface CandidateCheckInput {
 
 /**
  * Acceptance-gated check synthesis: tests a candidate predicate against both
- * `beforeRejected` and `afterKept`. Activates (`gateState = "active"`) ONLY if
- * it fails on the rejected render AND passes on the kept render.
+ * `beforeRejected` and `afterKept` through the observation's MediumAdapter.
+ * Activates (`gateState = "active"`) ONLY if it fails on the rejected state
+ * AND passes on the kept state.
  */
 export function synthesizeAndGateCheck(
   candidate: CandidateCheckInput,
   beforeRejected: RenderedObservation,
-  afterKept: RenderedObservation
+  afterKept: RenderedObservation,
+  registry: MediumAdapterRegistry = DEFAULT_MEDIUM_REGISTRY
 ): AcceptanceGatedCheck {
   const params = candidate.params ?? {};
-  const beforeRes = evaluateRenderCheck({ kind: candidate.kind, params }, beforeRejected);
-  const afterRes = evaluateRenderCheck({ kind: candidate.kind, params }, afterKept, beforeRejected);
+  const medium = getObservationMedium(afterKept);
+  const adapter = registry.get(medium);
+  const beforeRes = adapter.evaluateCheck({ kind: candidate.kind, params }, beforeRejected);
+  const afterRes = adapter.evaluateCheck({ kind: candidate.kind, params }, afterKept, beforeRejected);
 
   const failedBefore = !beforeRes.pass;
   const passedAfter = afterRes.pass;
@@ -384,6 +474,7 @@ export function synthesizeAndGateCheck(
     id: candidate.id,
     trajectoryId: candidate.trajectoryId,
     kind: candidate.kind,
+    medium,
     params,
     gateState: separates ? "active" : "pending",
     verifiedOnTeachingPair: { failedBefore, passedAfter },
@@ -394,11 +485,15 @@ export function synthesizeAndGateCheck(
 export function evaluateActiveChecksOnObservation(
   checks: readonly AcceptanceGatedCheck[],
   obs: RenderedObservation,
-  baselineRest?: RenderedObservation
+  baselineRest?: RenderedObservation,
+  registry: MediumAdapterRegistry = DEFAULT_MEDIUM_REGISTRY
 ): Array<{ checkId: string; result: RenderCheckResult }> {
-  const active = checks.filter((c) => c.gateState === "active" || c.gateState === "narrowed");
+  const medium = getObservationMedium(obs);
+  const active = checks.filter(
+    (c) => (c.gateState === "active" || c.gateState === "narrowed") && (!c.medium || c.medium === medium)
+  );
   return active.map((chk) => ({
     checkId: chk.id,
-    result: evaluateRenderCheck({ kind: chk.kind, params: chk.params }, obs, baselineRest)
+    result: evaluateRenderCheck({ kind: chk.kind, params: chk.params }, obs, baselineRest, registry)
   }));
 }

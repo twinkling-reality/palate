@@ -30,13 +30,23 @@ export const RectSchema = z.object({
 });
 export type Rect = z.infer<typeof RectSchema>;
 
+export const MediumKindSchema = z.enum([
+  "web_dom",
+  "timeline_cut",
+  "audio_mix",
+  "prose_doc",
+  "custom"
+]);
+export type MediumKind = z.infer<typeof MediumKindSchema>;
+
 export const TrajectoryContextSchema = z.object({
   productType: SafeDescriptorSchema,
   platform: SafeDescriptorSchema,
   surface: SafeDescriptorSchema,
   formFactor: SafeDescriptorSchema,
   occasion: SafeDescriptorSchema,
-  route: SafeDescriptorSchema.optional()
+  route: SafeDescriptorSchema.optional(),
+  medium: MediumKindSchema.optional()
 });
 export type TrajectoryContext = z.infer<typeof TrajectoryContextSchema>;
 
@@ -105,11 +115,41 @@ export const ComputedTokenSummarySchema = z.object({
 });
 export type ComputedTokenSummary = z.infer<typeof ComputedTokenSummarySchema>;
 
-export const RenderedObservationSchema = z.object({
-  schemaVersion: z.literal("palate.observation/v1").default("palate.observation/v1"),
-  id: SafeDescriptorSchema,
-  capturedAt: z.string().min(1),
-  context: TrajectoryContextSchema,
+export const InteractiveStateProbeSchema = z.object({
+  boxKey: SafeDescriptorSchema,
+  selector: SafeTextSchema,
+  restBgHex: HexColorOrNullSchema,
+  hoverBgHex: HexColorOrNullSchema,
+  restBorderHex: HexColorOrNullSchema,
+  hoverBorderHex: HexColorOrNullSchema,
+  focusOutlineWidthPx: z.number().min(0).default(0),
+  focusOutlineStyle: z.string().default("none"),
+  focusOutlineColorHex: HexColorOrNullSchema.default(null),
+  hoverLayoutShiftPx: z.number().min(0).default(0),
+  focusLayoutShiftPx: z.number().min(0).default(0),
+  hoverUsesWashOnly: z.boolean().default(true)
+});
+export type InteractiveStateProbe = z.infer<typeof InteractiveStateProbeSchema>;
+
+export const MobileViewportSnapshotSchema = z.object({
+  viewport: z.object({
+    widthPx: z.number().positive(),
+    heightPx: z.number().positive(),
+    dpr: z.number().positive().default(1)
+  }),
+  scroll: z.object({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    docHeightPx: z.number().nonnegative()
+  }),
+  horizontalOverflowPx: z.number().min(0).default(0),
+  minHitTargetPx: z.number().min(0).default(24),
+  boxCount: z.number().int().nonnegative().default(0)
+});
+export type MobileViewportSnapshot = z.infer<typeof MobileViewportSnapshotSchema>;
+
+export const WebDomPayloadSchema = z.object({
+  medium: z.literal("web_dom"),
   viewport: z.object({
     widthPx: z.number().positive(),
     heightPx: z.number().positive(),
@@ -124,6 +164,114 @@ export const RenderedObservationSchema = z.object({
   boxes: z.array(RenderedBoxSchema),
   computedTokens: ComputedTokenSummarySchema.optional(),
   copyLines: z.array(CopyLineRecordSchema).default([]),
+  interactiveStates: z.array(InteractiveStateProbeSchema).default([]),
+  cssCustomProperties: z.record(z.string(), SafeTextSchema).default({}),
+  reducedMotionDeclared: z.boolean().optional(),
+  mobileSnapshot: MobileViewportSnapshotSchema.optional()
+});
+export type WebDomPayload = z.infer<typeof WebDomPayloadSchema>;
+
+export const TimelineShotSchema = z.object({
+  id: SafeDescriptorSchema,
+  label: SafeTextSchema.optional(),
+  durationMs: z.number().positive(),
+  heldFrameMs: z.number().min(0),
+  transitionKind: SafeDescriptorSchema,
+  jCutOffsetMs: z.number().finite().default(0)
+});
+export type TimelineShot = z.infer<typeof TimelineShotSchema>;
+
+export const TimelineCutPayloadSchema = z.object({
+  medium: z.literal("timeline_cut"),
+  shots: z.array(TimelineShotSchema).min(1),
+  pacingVariance: z.number().min(0),
+  fps: z.number().positive().optional(),
+  aspectRatio: SafeDescriptorSchema.optional()
+});
+export type TimelineCutPayload = z.infer<typeof TimelineCutPayloadSchema>;
+
+export const AudioMixPayloadSchema = z.object({
+  medium: z.literal("audio_mix"),
+  lufs: z.number().min(-70).max(0),
+  truePeakDb: z.number().min(-60).max(6),
+  speechToMusicDb: z.number().finite(),
+  silenceGapMs: z.number().min(0),
+  stemBalance: z.record(z.string(), z.number().finite()).default({})
+});
+export type AudioMixPayload = z.infer<typeof AudioMixPayloadSchema>;
+
+export const ProseBlockSchema = z.object({
+  id: SafeDescriptorSchema,
+  kind: z.enum(["heading", "paragraph", "label", "caption"]),
+  text: SafeTextSchema
+});
+export type ProseBlock = z.infer<typeof ProseBlockSchema>;
+
+export const ProseDocPayloadSchema = z.object({
+  medium: z.literal("prose_doc"),
+  blocks: z.array(ProseBlockSchema),
+  sentenceLengths: z.array(z.number().int().nonnegative()).default([]),
+  punctuationCounts: z
+    .object({
+      emDash: z.number().int().nonnegative().default(0),
+      exclamation: z.number().int().nonnegative().default(0),
+      middleDot: z.number().int().nonnegative().default(0),
+      semicolon: z.number().int().nonnegative().default(0)
+    })
+    .default({ emDash: 0, exclamation: 0, middleDot: 0, semicolon: 0 }),
+  registerCues: z.array(SafeDescriptorSchema).default([])
+});
+export type ProseDocPayload = z.infer<typeof ProseDocPayloadSchema>;
+
+export const CustomObservationPayloadSchema = z.object({
+  medium: z.literal("custom"),
+  mediumName: SafeDescriptorSchema.optional(),
+  metrics: z.record(z.string(), z.union([z.number().finite(), SafeTextSchema, z.boolean()])),
+  notes: SafeTextSchema.optional()
+});
+export type CustomObservationPayload = z.infer<typeof CustomObservationPayloadSchema>;
+
+export const ObservationPayloadSchema = z.discriminatedUnion("medium", [
+  WebDomPayloadSchema,
+  TimelineCutPayloadSchema,
+  AudioMixPayloadSchema,
+  ProseDocPayloadSchema,
+  CustomObservationPayloadSchema
+]);
+export type ObservationPayload = z.infer<typeof ObservationPayloadSchema>;
+
+export const RenderedObservationSchema = z.object({
+  schemaVersion: z.literal("palate.observation/v1").default("palate.observation/v1"),
+  id: SafeDescriptorSchema,
+  capturedAt: z.string().min(1),
+  context: TrajectoryContextSchema,
+  medium: MediumKindSchema.optional(),
+  payload: ObservationPayloadSchema.optional(),
+  viewport: z
+    .object({
+      widthPx: z.number().positive(),
+      heightPx: z.number().positive(),
+      dpr: z.number().positive().default(1)
+    })
+    .default({ widthPx: 1440, heightPx: 900, dpr: 1 }),
+  scroll: z
+    .object({
+      x: z.number().finite(),
+      y: z.number().finite(),
+      docHeightPx: z.number().nonnegative()
+    })
+    .default({ x: 0, y: 0, docHeightPx: 0 }),
+  pageBackgroundHex: z
+    .string()
+    .regex(/^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/)
+    .default("#ffffff"),
+  boxes: z.array(RenderedBoxSchema).default([]),
+  computedTokens: ComputedTokenSummarySchema.optional(),
+  copyLines: z.array(CopyLineRecordSchema).default([]),
+  interactiveStates: z.array(InteractiveStateProbeSchema).optional(),
+  cssCustomProperties: z.record(z.string(), SafeTextSchema).optional(),
+  reducedMotionDeclared: z.boolean().optional(),
+  mobileSnapshot: MobileViewportSnapshotSchema.optional(),
   codeDiff: CodeDiffSummarySchema.optional(),
   localFrameHash: z.string().min(8).max(128).optional()
 });
@@ -144,23 +292,48 @@ export const StyleChangeDiffSchema = z.object({
   after: z.union([z.string(), z.number(), z.boolean(), z.null()])
 });
 
+export const MediumDeltaItemSchema = z.object({
+  key: z.string(),
+  field: z.string(),
+  before: z.union([z.string(), z.number(), z.boolean(), z.null()]),
+  after: z.union([z.string(), z.number(), z.boolean(), z.null()])
+});
+export type MediumDeltaItem = z.infer<typeof MediumDeltaItemSchema>;
+
 export const RenderedDiffSchema = z.object({
-  addedBoxKeys: z.array(z.string()),
-  removedBoxKeys: z.array(z.string()),
-  movedBoxes: z.array(BoxMoveDiffSchema),
-  styleChanges: z.array(StyleChangeDiffSchema),
-  copyChanges: z.object({
-    added: z.array(z.string()),
-    removed: z.array(z.string())
-  }),
-  topologySignals: z.object({
-    boxCountDelta: z.number().int(),
-    maxMainShiftPx: z.number().nonnegative(),
-    buttonRowSpreadBeforePx: z.number().nonnegative(),
-    buttonRowSpreadAfterPx: z.number().nonnegative(),
-    navLandmarkDelta: z.number().int(),
-    switcherGroupDelta: z.number().int()
-  })
+  medium: MediumKindSchema.optional(),
+  summary: SafeTextSchema.optional(),
+  addedBoxKeys: z.array(z.string()).default([]),
+  removedBoxKeys: z.array(z.string()).default([]),
+  movedBoxes: z.array(BoxMoveDiffSchema).default([]),
+  styleChanges: z.array(StyleChangeDiffSchema).default([]),
+  copyChanges: z
+    .object({
+      added: z.array(z.string()),
+      removed: z.array(z.string())
+    })
+    .default({ added: [], removed: [] }),
+  topologySignals: z
+    .object({
+      boxCountDelta: z.number().int(),
+      maxMainShiftPx: z.number().nonnegative(),
+      buttonRowSpreadBeforePx: z.number().nonnegative(),
+      buttonRowSpreadAfterPx: z.number().nonnegative(),
+      navLandmarkDelta: z.number().int(),
+      switcherGroupDelta: z.number().int()
+    })
+    .default({
+      boxCountDelta: 0,
+      maxMainShiftPx: 0,
+      buttonRowSpreadBeforePx: 0,
+      buttonRowSpreadAfterPx: 0,
+      navLandmarkDelta: 0,
+      switcherGroupDelta: 0
+    }),
+  mediumDeltas: z
+    .record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.null()]))
+    .optional(),
+  changedItems: z.array(MediumDeltaItemSchema).optional()
 });
 export type RenderedDiff = z.infer<typeof RenderedDiffSchema>;
 
@@ -172,6 +345,7 @@ export const AcceptanceGatedCheckSchema = z
     id: SafeDescriptorSchema,
     trajectoryId: SafeDescriptorSchema,
     kind: SafeDescriptorSchema,
+    medium: MediumKindSchema.optional(),
     params: z.record(z.string(), z.union([z.number(), z.string(), z.boolean(), z.array(z.string())])).default({}),
     gateState: AcceptanceGateStateSchema,
     verifiedOnTeachingPair: z.object({
@@ -238,6 +412,46 @@ export function parseRenderedObservation(input: unknown): RenderedObservation {
 
 export function parsePreferenceTrajectory(input: unknown): PreferenceTrajectory {
   return PreferenceTrajectorySchema.parse(input);
+}
+
+export function getObservationMedium(obs: RenderedObservation): MediumKind {
+  if (obs.payload) return obs.payload.medium;
+  if (obs.medium) return obs.medium;
+  if (obs.context.medium) return obs.context.medium;
+  return "web_dom";
+}
+
+export function getObservationPayload(obs: RenderedObservation): ObservationPayload {
+  if (obs.payload) return obs.payload;
+  return {
+    medium: "web_dom",
+    viewport: obs.viewport,
+    scroll: obs.scroll,
+    pageBackgroundHex: obs.pageBackgroundHex,
+    boxes: obs.boxes,
+    computedTokens: obs.computedTokens,
+    copyLines: obs.copyLines,
+    interactiveStates: obs.interactiveStates ?? [],
+    cssCustomProperties: obs.cssCustomProperties ?? {},
+    reducedMotionDeclared: obs.reducedMotionDeclared,
+    mobileSnapshot: obs.mobileSnapshot
+  };
+}
+
+export function inferMediumFromPlatform(platform: string): MediumKind {
+  const lower = platform.toLowerCase();
+  if (/video|timeline|film|edit|davinci|premiere|final_cut|cut/.test(lower)) return "timeline_cut";
+  if (/audio|daw|podcast|sound|mix|music|voiceover/.test(lower)) return "audio_mix";
+  if (/prose|docs|writing|markdown|editorial|blog|article|copy/.test(lower)) return "prose_doc";
+  if (/web|ios|android|desktop|macos|spatial|mobile|native/.test(lower)) return "web_dom";
+  return "custom";
+}
+
+export function resolveTrajectoryMedium(traj: PreferenceTrajectory): MediumKind {
+  if (traj.context.medium) return traj.context.medium;
+  if (traj.afterKept) return getObservationMedium(traj.afterKept);
+  if (traj.beforeRejected) return getObservationMedium(traj.beforeRejected);
+  return inferMediumFromPlatform(traj.context.platform);
 }
 
 function round1(n: number): number {
