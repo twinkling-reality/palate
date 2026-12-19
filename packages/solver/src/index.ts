@@ -10,3 +10,4 @@ export * from "./adapters.js";
 export * from "./repair.js";
 export * from "./activeCalibration.js";
 export * from "./themeSynthesis.js";
+export * from "./posteriorScore.js";

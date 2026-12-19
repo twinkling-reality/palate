@@ -36,6 +36,7 @@ import { verifyTarget } from "./verify.js";
 import { runPalateFix } from "./fix.js";
 import { runPalateDoctor } from "./doctor.js";
 import { exportSynthesizedTokens } from "./tokens.js";
+import { runPalateDiff } from "./diff.js";
 import { dissectUrlWithVlm } from "./vlmDissect.js";
 
 export interface PalateMcpOptions {
@@ -684,6 +685,48 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
     }
   );
   registeredTools.push("palate_export_tokens");
+
+  server.tool(
+    "palate_diff_renders",
+    "Compare a before and after URL, HTML snippet, observation JSON, or cross-medium file at $0: returns PerceptualVector cosine similarity, PerceptualField and hover-shift deltas, check regressions vs improvements, and Bradley-Terry posterior alignment probability.",
+    {
+      before: z.string().optional(),
+      after: z.string().optional(),
+      beforeHtml: z.string().optional(),
+      afterHtml: z.string().optional(),
+      platform: z.string().optional(),
+      surface: z.string().optional(),
+      record: z.boolean().default(false),
+      ownerWords: z.string().optional()
+    },
+    async (args) => {
+      const ws = loadPalateWorkspace({ repoRoot, storeDir });
+      try {
+        const report = await runPalateDiff(
+          {
+            before: args.before,
+            after: args.after,
+            beforeHtml: args.beforeHtml,
+            afterHtml: args.afterHtml,
+            platform: args.platform,
+            surface: args.surface,
+            record: args.record,
+            ownerWords: args.ownerWords
+          },
+          ws
+        );
+        return {
+          content: [{ type: "text", text: JSON.stringify(report, null, 2) }]
+        };
+      } catch (err) {
+        return {
+          isError: true,
+          content: [{ type: "text", text: err instanceof Error ? err.message : String(err) }]
+        };
+      }
+    }
+  );
+  registeredTools.push("palate_diff_renders");
 
   return { server, registeredTools };
 }

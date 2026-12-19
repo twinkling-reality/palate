@@ -30,7 +30,8 @@ describe("@palate/agent MCP server and CLI", () => {
         "palate_list_graph",
         "palate_fix_render",
         "palate_doctor",
-        "palate_export_tokens"
+        "palate_export_tokens",
+        "palate_diff_renders"
       ]);
 
       const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

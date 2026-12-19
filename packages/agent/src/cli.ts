@@ -43,6 +43,7 @@ import { formatPalateDoctorReport, runPalateDoctor } from "./doctor.js";
 import { exportTasteBundle, importTasteBundle } from "./bundle.js";
 import { compileExportRules, type ExportRulesFormat } from "./exportRules.js";
 import { exportSynthesizedTokens, type ExportTokensFormat } from "./tokens.js";
+import { formatPalateDiffMarkdown, runPalateDiff } from "./diff.js";
 import {
   handlePostEditHook,
   handlePreEditHook,
@@ -104,6 +105,7 @@ const HELP_TEXT = [
   "  palate hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]",
   "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark] [--density-band airy|balanced|dense] [--include-cross-regime]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
+  "  palate diff --before <url|file> --after <url|file> [--fail-on-regression] [--record --owner-words <text>] [--global] [--platform web] [--surface <name>] [--json] [--markdown]",
   "  palate fix [--url <http://...>] --files <paths...> [--dry-run] [--apply] [--record] [--max-iterations 2]",
   "  palate review --url <http://...> [--brief <text>] [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
@@ -754,6 +756,48 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
       };
     }
     return { exitCode: 0, stdout: exported.content, stderr: "" };
+  }
+
+  if (cmd === "diff") {
+    const before = getFlag(argv, "--before");
+    const after = getFlag(argv, "--after");
+    if (!before || !after) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr:
+          "Usage: palate diff --before <url|file> --after <url|file> [--fail-on-regression] [--record --owner-words <text>] [--global] [--platform web] [--surface <name>] [--json] [--markdown]\n"
+      };
+    }
+    try {
+      const report = await runPalateDiff(
+        {
+          before,
+          after,
+          platform: getFlag(argv, "--platform"),
+          surface: getFlag(argv, "--surface"),
+          productType: getFlag(argv, "--product-type"),
+          record: hasFlag(argv, "--record"),
+          global: hasFlag(argv, "--global"),
+          ownerWords: getFlag(argv, "--owner-words"),
+          homeDir: getFlag(argv, "--home-dir"),
+          globalStoreDir: getFlag(argv, "--global-store-dir")
+        },
+        ws
+      );
+      const failOnRegression = hasFlag(argv, "--fail-on-regression");
+      const exitCode = failOnRegression && !report.passed ? 1 : 0;
+      const out = hasFlag(argv, "--json")
+        ? `${JSON.stringify(report, null, 2)}\n`
+        : formatPalateDiffMarkdown(report);
+      return { exitCode, stdout: out, stderr: "" };
+    } catch (err) {
+      return {
+        exitCode: 1,
+        stdout: "",
+        stderr: `${err instanceof Error ? err.message : String(err)}\n`
+      };
+    }
   }
 
   if (cmd === "bundle") {

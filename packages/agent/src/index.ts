@@ -13,6 +13,7 @@ export * from "./doctor.js";
 export * from "./bundle.js";
 export * from "./exportRules.js";
 export * from "./tokens.js";
+export * from "./diff.js";
 export * from "./daemon.js";
 export * from "./hooks.js";
 export * from "./mcp.js";
