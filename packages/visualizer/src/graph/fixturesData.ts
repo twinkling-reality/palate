@@ -23,6 +23,7 @@ import swissTypeSkillJson from "@fixtures/skills/swiss-editorial-type.skill.json
 import surfaceRestraintSkillJson from "@fixtures/skills/surface-restraint.skill.json";
 import sampleTrajectoriesJson from "@fixtures/trajectories/sample-trajectories.json";
 import crossMediumTrajectoriesJson from "@fixtures/trajectories/cross-medium-trajectories.json";
+import multiDomainTrajectoriesJson from "@fixtures/trajectories/multi-domain-trajectories.json";
 
 export interface PublicFixtureBundle {
   irs: DesignIR[];
@@ -56,7 +57,8 @@ export function getPublicFixtureBundle(): PublicFixtureBundle {
 
   const rawTrajs = [
     ...(sampleTrajectoriesJson as unknown[]),
-    ...(crossMediumTrajectoriesJson as unknown[])
+    ...(crossMediumTrajectoriesJson as unknown[]),
+    ...(multiDomainTrajectoriesJson as unknown[])
   ];
   const trajectories: PreferenceTrajectory[] = rawTrajs.map((item) =>
     PreferenceTrajectorySchema.parse(item)

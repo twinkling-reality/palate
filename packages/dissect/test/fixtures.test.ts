@@ -142,4 +142,44 @@ describe("Public reference dissections, standards specs, and synthetic trajector
     expect(seenMediums.has("audio_mix")).toBe(true);
     expect(seenMediums.has("prose_doc")).toBe(true);
   });
+
+  it("validates expanded multi-domain chronological trajectories (16+ total including superseded shifts)", () => {
+    const multiPath = path.join(REPO_ROOT, "fixtures", "trajectories", "multi-domain-trajectories.json");
+    expect(fs.existsSync(multiPath)).toBe(true);
+
+    const sample = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, "fixtures", "trajectories", "sample-trajectories.json"), "utf8")
+    ) as unknown[];
+    const cross = JSON.parse(
+      fs.readFileSync(path.join(REPO_ROOT, "fixtures", "trajectories", "cross-medium-trajectories.json"), "utf8")
+    ) as unknown[];
+    const multi = JSON.parse(fs.readFileSync(multiPath, "utf8")) as unknown[];
+
+    expect(sample.length + cross.length + multi.length).toBeGreaterThanOrEqual(16);
+
+    let supersededCount = 0;
+    for (const item of multi) {
+      const traj = PreferenceTrajectorySchema.parse(item);
+      if (traj.standing === "superseded") {
+        supersededCount++;
+        expect(traj.supersededBy).toBeTruthy();
+      }
+      if (traj.beforeRejected && traj.afterKept) {
+        for (const check of traj.synthesizedChecks) {
+          expect(check.gateState).toBe("active");
+          const beforeRes = evaluateRenderCheck(
+            { kind: check.kind, params: check.params },
+            traj.beforeRejected
+          );
+          const afterRes = evaluateRenderCheck(
+            { kind: check.kind, params: check.params },
+            traj.afterKept
+          );
+          expect(beforeRes.pass, `${check.id} must FAIL on beforeRejected`).toBe(false);
+          expect(afterRes.pass, `${check.id} must PASS on afterKept`).toBe(true);
+        }
+      }
+    }
+    expect(supersededCount).toBeGreaterThanOrEqual(2);
+  });
 });

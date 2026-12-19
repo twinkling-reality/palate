@@ -1,0 +1,1047 @@
+[
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:shadow-card-legacy",
+    "recordedAt": "2026-11-10T09:00:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.9
+    },
+    "context": {
+      "productType": "design_inspector",
+      "platform": "web",
+      "surface": "inspector_panel",
+      "formFactor": "laptop",
+      "occasion": "layout_review",
+      "medium": "web_dom"
+    },
+    "beforeRejected": null,
+    "afterKept": null,
+    "beforeSummary": "Inspector panel floated with heavy blur backdrop over canvas.",
+    "afterSummary": "Inspector panel used a soft drop shadow elevation card on neutral gray.",
+    "diff": null,
+    "ownerWords": "Use a subtle drop shadow card instead of heavy backdrop blur on the inspector panel.",
+    "scope": {
+      "level": "platform",
+      "platform": "web",
+      "surface": "inspector_panel"
+    },
+    "ontologyTags": ["look.depth"],
+    "craftConceptIds": ["craft:space-over-dividers"],
+    "standing": "superseded",
+    "supersededBy": "traj:public:flat-hairline-sheet",
+    "synthesizedChecks": []
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:flat-hairline-sheet",
+    "recordedAt": "2026-11-22T14:00:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.96
+    },
+    "context": {
+      "productType": "design_inspector",
+      "platform": "web",
+      "surface": "docked_sheet",
+      "formFactor": "laptop",
+      "occasion": "surface_polish",
+      "medium": "web_dom"
+    },
+    "beforeRejected": null,
+    "afterKept": null,
+    "beforeSummary": "Docked sheet used a 24px drop shadow box around the white panel.",
+    "afterSummary": "Flat matte white docked sheet separated strictly by a 1px hairline border with zero drop shadow.",
+    "diff": {
+      "medium": "web_dom",
+      "summary": "Removed drop shadow on docked sheet and switched to flat 1px hairline border.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [
+        { "key": "sheet-root", "property": "boxShadow", "before": "0 12px 24px rgba(0,0,0,0.12)", "after": "none" },
+        { "key": "sheet-root", "property": "bordered", "before": false, "after": true }
+      ],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "shadowRemoved": true, "hairlineAdded": true }
+    },
+    "ownerWords": "Remove drop shadows completely on docked sheets and separate flat white surfaces with a 1px hairline.",
+    "scope": {
+      "level": "platform",
+      "platform": "web",
+      "surface": "docked_sheet"
+    },
+    "ontologyTags": ["look.depth", "look.strokes"],
+    "craftConceptIds": ["craft:space-over-dividers"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": []
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:popover-zero-shadow",
+    "recordedAt": "2026-12-01T11:30:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.95
+    },
+    "context": {
+      "productType": "workspace_shell",
+      "platform": "web",
+      "surface": "command_popover",
+      "formFactor": "laptop",
+      "occasion": "surface_polish",
+      "medium": "web_dom"
+    },
+    "beforeRejected": null,
+    "afterKept": null,
+    "beforeSummary": "Command search popover used a layered ambient drop shadow and nested inner cards.",
+    "afterSummary": "Flat white command popover bounded by a crisp 1px hairline with zero drop shadow.",
+    "diff": {
+      "medium": "web_dom",
+      "summary": "Removed ambient drop shadow on command popover.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [
+        { "key": "dock-popover", "property": "boxShadow", "before": "0 18px 40px rgba(0,0,0,0.16)", "after": "none" }
+      ],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "shadowRemoved": true }
+    },
+    "ownerWords": "Never use drop shadows on popovers or nested cards; keep flat matte white with a hairline border.",
+    "scope": {
+      "level": "platform",
+      "platform": "web",
+      "surface": "command_popover"
+    },
+    "ontologyTags": ["look.depth", "look.strokes"],
+    "craftConceptIds": ["craft:space-over-dividers"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": []
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:prose-api-docs-dash",
+    "recordedAt": "2026-12-05T16:10:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.97
+    },
+    "context": {
+      "productType": "technical_docs",
+      "platform": "docs_prose",
+      "surface": "api_reference",
+      "formFactor": "laptop",
+      "occasion": "copy_edit",
+      "medium": "prose_doc"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:prose2:before",
+      "capturedAt": "2026-12-05T16:10:00.000Z",
+      "context": {
+        "productType": "technical_docs",
+        "platform": "docs_prose",
+        "surface": "api_reference",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "prose_doc"
+      },
+      "medium": "prose_doc",
+      "payload": {
+        "medium": "prose_doc",
+        "blocks": [
+          { "id": "blk:h1", "kind": "heading", "text": "Store Ledger API" },
+          { "id": "blk:p1", "kind": "paragraph", "text": "Please leverage this seamless endpoint \u2014 it unlocks every local provenance record across the full workspace history today." }
+        ],
+        "sentenceLengths": [3, 19],
+        "punctuationCounts": { "emDash": 1, "exclamation": 0, "middleDot": 0, "semicolon": 0 },
+        "registerCues": ["marketing_hype"]
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:prose2:after",
+      "capturedAt": "2026-12-05T16:14:00.000Z",
+      "context": {
+        "productType": "technical_docs",
+        "platform": "docs_prose",
+        "surface": "api_reference",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "prose_doc"
+      },
+      "medium": "prose_doc",
+      "payload": {
+        "medium": "prose_doc",
+        "blocks": [
+          { "id": "blk:h1", "kind": "heading", "text": "Store Ledger API" },
+          { "id": "blk:p1", "kind": "paragraph", "text": "Read local provenance records from the SQLite ledger. Every event links to the prior SHA-256 hash." }
+        ],
+        "sentenceLengths": [3, 8, 8],
+        "punctuationCounts": { "emDash": 0, "exclamation": 0, "middleDot": 0, "semicolon": 0 },
+        "registerCues": ["plain_english", "outcome_first"]
+      }
+    },
+    "beforeSummary": "API overview used an em dash, marketing filler ('please', 'leverage', 'seamless', 'unlocks'), and a long clause.",
+    "afterSummary": "Direct outcome-first API reference averaging 6.3 words per sentence with zero em dashes and zero filler.",
+    "diff": {
+      "medium": "prose_doc",
+      "summary": "Prose diff: avg sentence -4.7 words, em dashes -1, 1 block(s) changed.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "blockCountDelta": 0, "avgSentenceWordsDelta": -4.7, "emDashDelta": -1, "exclamationDelta": 0 }
+    },
+    "ownerWords": "Strip em dashes and hype filler from API reference prose and keep sentences crisp.",
+    "scope": {
+      "level": "platform",
+      "platform": "docs_prose",
+      "surface": "api_reference"
+    },
+    "ontologyTags": ["words.voice"],
+    "craftConceptIds": ["craft:zero-filler-copy"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:prose2:no-em-dash",
+        "trajectoryId": "traj:public:prose-api-docs-dash",
+        "kind": "no_em_dash",
+        "medium": "prose_doc",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:prose2:no-filler",
+        "trajectoryId": "traj:public:prose-api-docs-dash",
+        "kind": "no_banned_filler",
+        "medium": "prose_doc",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:timeline-broll-legacy",
+    "recordedAt": "2026-12-06T10:00:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.85
+    },
+    "context": {
+      "productType": "product_demo_film",
+      "platform": "video_timeline",
+      "surface": "teaser_cut",
+      "formFactor": "monitor",
+      "occasion": "pacing_review",
+      "medium": "timeline_cut"
+    },
+    "beforeRejected": null,
+    "afterKept": null,
+    "beforeSummary": "Teaser cut held title cards for 4 seconds each.",
+    "afterSummary": "Teaser cut used slow 2.5s cross-dissolves between static frames.",
+    "diff": null,
+    "ownerWords": "Use slow cross dissolves between title cards.",
+    "scope": {
+      "level": "surface",
+      "platform": "video_timeline",
+      "surface": "teaser_cut"
+    },
+    "ontologyTags": ["motion.timing"],
+    "craftConceptIds": ["craft:coupled-motion-kinematics"],
+    "standing": "superseded",
+    "supersededBy": "traj:public:timeline-launch-pacing",
+    "synthesizedChecks": []
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:timeline-launch-pacing",
+    "recordedAt": "2026-12-08T15:00:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.96
+    },
+    "context": {
+      "productType": "product_demo_film",
+      "platform": "video_timeline",
+      "surface": "teaser_cut",
+      "formFactor": "monitor",
+      "occasion": "pacing_review",
+      "medium": "timeline_cut"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:tl2:before",
+      "capturedAt": "2026-12-08T15:00:00.000Z",
+      "context": {
+        "productType": "product_demo_film",
+        "platform": "video_timeline",
+        "surface": "teaser_cut",
+        "formFactor": "monitor",
+        "occasion": "pacing_review",
+        "medium": "timeline_cut"
+      },
+      "medium": "timeline_cut",
+      "payload": {
+        "medium": "timeline_cut",
+        "shots": [
+          { "id": "shot:open", "label": "Static title", "durationMs": 6800, "heldFrameMs": 1900, "transitionKind": "fade", "jCutOffsetMs": 0 },
+          { "id": "shot:ui", "label": "Canvas zoom", "durationMs": 2200, "heldFrameMs": 1350, "transitionKind": "hard_cut", "jCutOffsetMs": 0 }
+        ],
+        "pacingVariance": 0.62,
+        "fps": 24,
+        "aspectRatio": "16:9"
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:tl2:after",
+      "capturedAt": "2026-12-08T15:08:00.000Z",
+      "context": {
+        "productType": "product_demo_film",
+        "platform": "video_timeline",
+        "surface": "teaser_cut",
+        "formFactor": "monitor",
+        "occasion": "pacing_review",
+        "medium": "timeline_cut"
+      },
+      "medium": "timeline_cut",
+      "payload": {
+        "medium": "timeline_cut",
+        "shots": [
+          { "id": "shot:open", "label": "Immediate canvas action", "durationMs": 2400, "heldFrameMs": 320, "transitionKind": "j_cut", "jCutOffsetMs": -160 },
+          { "id": "shot:ui", "label": "Canvas zoom", "durationMs": 2100, "heldFrameMs": 280, "transitionKind": "hard_cut", "jCutOffsetMs": -100 }
+        ],
+        "pacingVariance": 0.14,
+        "fps": 24,
+        "aspectRatio": "16:9"
+      }
+    },
+    "beforeSummary": "Teaser cut opened on a 1.9s static held frame with 0.62 pacing variance.",
+    "afterSummary": "Trimmed teaser holds under 350ms with tight J-cuts and balanced 0.14 pacing variance.",
+    "diff": {
+      "medium": "timeline_cut",
+      "summary": "Timeline cut diff: total duration -4500ms, max held frame -1580ms, pacing variance -0.48.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "shotCountDelta": 0, "totalDurationDeltaMs": -4500, "maxHeldFrameDeltaMs": -1580, "pacingVarianceDelta": -0.48 }
+    },
+    "ownerWords": "Eliminate dead held frames over 900ms in teaser cuts and lead into motion with crisp J-cuts.",
+    "scope": {
+      "level": "platform",
+      "platform": "video_timeline",
+      "surface": "teaser_cut"
+    },
+    "ontologyTags": ["motion.timing"],
+    "craftConceptIds": ["craft:coupled-motion-kinematics"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:tl2:max-held",
+        "trajectoryId": "traj:public:timeline-launch-pacing",
+        "kind": "max_held_frame_ms",
+        "medium": "timeline_cut",
+        "params": { "maxMs": 900 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:tl2:pacing",
+        "trajectoryId": "traj:public:timeline-launch-pacing",
+        "kind": "cut_pacing_variance",
+        "medium": "timeline_cut",
+        "params": { "minVariance": 0.05, "maxVariance": 0.35 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:audio-podcast-headroom",
+    "recordedAt": "2026-12-10T18:00:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.96
+    },
+    "context": {
+      "productType": "narration_mix",
+      "platform": "audio_daw",
+      "surface": "episode_master",
+      "formFactor": "monitor",
+      "occasion": "final_master",
+      "medium": "audio_mix"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:aud2:before",
+      "capturedAt": "2026-12-10T18:00:00.000Z",
+      "context": {
+        "productType": "narration_mix",
+        "platform": "audio_daw",
+        "surface": "episode_master",
+        "formFactor": "monitor",
+        "occasion": "final_master",
+        "medium": "audio_mix"
+      },
+      "medium": "audio_mix",
+      "payload": {
+        "medium": "audio_mix",
+        "lufs": -12.4,
+        "truePeakDb": -0.2,
+        "speechToMusicDb": 7.0,
+        "silenceGapMs": 920,
+        "stemBalance": { "speech": 0, "music": -7.0 }
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:aud2:after",
+      "capturedAt": "2026-12-10T18:06:00.000Z",
+      "context": {
+        "productType": "narration_mix",
+        "platform": "audio_daw",
+        "surface": "episode_master",
+        "formFactor": "monitor",
+        "occasion": "final_master",
+        "medium": "audio_mix"
+      },
+      "medium": "audio_mix",
+      "payload": {
+        "medium": "audio_mix",
+        "lufs": -15.8,
+        "truePeakDb": -1.3,
+        "speechToMusicDb": 15.0,
+        "silenceGapMs": 280,
+        "stemBalance": { "speech": 0, "music": -15.0 }
+      }
+    },
+    "beforeSummary": "Episode master clipped near -0.2 dBTP at -12.4 LUFS with music bed fighting voice.",
+    "afterSummary": "Calibrated episode master to -15.8 LUFS, -1.3 dBTP headroom, and 15 dB speech-over-music ducking.",
+    "diff": {
+      "medium": "audio_mix",
+      "summary": "Audio mix diff: LUFS -3.4, true peak -1.1 dB, ducking 8 dB.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "lufsDelta": -3.4, "truePeakDeltaDb": -1.1, "speechToMusicDeltaDb": 8.0, "silenceGapDeltaMs": -640 }
+    },
+    "ownerWords": "Hold spoken audio masters near -16 LUFS with -1 dBTP peak ceiling and 12+ dB music ducking.",
+    "scope": {
+      "level": "platform",
+      "platform": "audio_daw",
+      "surface": "episode_master"
+    },
+    "ontologyTags": ["sound"],
+    "craftConceptIds": [],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:aud2:lufs",
+        "trajectoryId": "traj:public:audio-podcast-headroom",
+        "kind": "integrated_loudness_lufs",
+        "medium": "audio_mix",
+        "params": { "targetLufs": -16, "toleranceDb": 1.5 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:aud2:peak",
+        "trajectoryId": "traj:public:audio-podcast-headroom",
+        "kind": "true_peak_ceiling_db",
+        "medium": "audio_mix",
+        "params": { "maxDb": -1.0 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:aud2:ducking",
+        "trajectoryId": "traj:public:audio-podcast-headroom",
+        "kind": "speech_music_ducking_db",
+        "medium": "audio_mix",
+        "params": { "minSeparationDb": 12 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:dock-uniform-height",
+    "recordedAt": "2026-12-14T09:30:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.98
+    },
+    "context": {
+      "productType": "workspace_shell",
+      "platform": "web",
+      "surface": "header_toolbar",
+      "formFactor": "laptop",
+      "occasion": "navigation",
+      "medium": "web_dom"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:dock:before",
+      "capturedAt": "2026-12-14T09:30:00.000Z",
+      "context": {
+        "productType": "workspace_shell",
+        "platform": "web",
+        "surface": "header_toolbar",
+        "formFactor": "laptop",
+        "occasion": "navigation",
+        "medium": "web_dom"
+      },
+      "viewport": { "widthPx": 1440, "heightPx": 900, "dpr": 2 },
+      "scroll": { "x": 0, "y": 0, "docHeightPx": 900 },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1, "key": "dock-bar", "parentId": null, "tag": "div", "role": "toolbar", "headingLevel": null,
+          "name": null, "text": null, "textLines": 0,
+          "rect": { "x": 380, "y": 836, "w": 680, "h": 44 }, "textExtent": null,
+          "opacity": 1, "visibleShare": 1, "position": "fixed", "zIndex": 40,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": true, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 400 }, "radiusPx": 9999, "paddingPx": [4, 6, 4, 4],
+          "focusable": false, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        },
+        {
+          "id": 2, "key": "dock-cloud", "parentId": 1, "tag": "button", "role": "button", "headingLevel": null,
+          "name": "Cloud", "text": "Cloud", "textLines": 1,
+          "rect": { "x": 386, "y": 841, "w": 68, "h": 34 }, "textExtent": { "x": 398, "y": 850, "w": 44, "h": 16 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#050505", "colorHex": "#ffffff", "filled": true, "bordered": false, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 500 }, "radiusPx": 9999, "paddingPx": [0, 14, 0, 14],
+          "focusable": true, "expanded": null, "selected": "true", "controlsId": null, "domId": null, "href": null
+        },
+        {
+          "id": 3, "key": "dock-history", "parentId": 1, "tag": "button", "role": "button", "headingLevel": null,
+          "name": "History", "text": "History", "textLines": 1,
+          "rect": { "x": 458, "y": 844, "w": 70, "h": 28 }, "textExtent": { "x": 468, "y": 850, "w": 50, "h": 16 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": true, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 400 }, "radiusPx": 9999, "paddingPx": [0, 12, 0, 12],
+          "focusable": true, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        }
+      ],
+      "copyLines": []
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:dock:after",
+      "capturedAt": "2026-12-14T09:34:00.000Z",
+      "context": {
+        "productType": "workspace_shell",
+        "platform": "web",
+        "surface": "header_toolbar",
+        "formFactor": "laptop",
+        "occasion": "navigation",
+        "medium": "web_dom"
+      },
+      "viewport": { "widthPx": 1440, "heightPx": 900, "dpr": 2 },
+      "scroll": { "x": 0, "y": 0, "docHeightPx": 900 },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1, "key": "dock-bar", "parentId": null, "tag": "div", "role": "toolbar", "headingLevel": null,
+          "name": null, "text": null, "textLines": 0,
+          "rect": { "x": 380, "y": 836, "w": 680, "h": 44 }, "textExtent": null,
+          "opacity": 1, "visibleShare": 1, "position": "fixed", "zIndex": 40,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": true, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 400 }, "radiusPx": 9999, "paddingPx": [4, 6, 4, 4],
+          "focusable": false, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        },
+        {
+          "id": 2, "key": "dock-cloud", "parentId": 1, "tag": "button", "role": "button", "headingLevel": null,
+          "name": "Cloud", "text": "Cloud", "textLines": 1,
+          "rect": { "x": 386, "y": 841, "w": 68, "h": 34 }, "textExtent": { "x": 398, "y": 850, "w": 44, "h": 16 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#050505", "colorHex": "#ffffff", "filled": true, "bordered": false, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 500 }, "radiusPx": 9999, "paddingPx": [0, 14, 0, 14],
+          "focusable": true, "expanded": null, "selected": "true", "controlsId": null, "domId": null, "href": null
+        },
+        {
+          "id": 3, "key": "dock-history", "parentId": 1, "tag": "button", "role": "button", "headingLevel": null,
+          "name": "History", "text": "History", "textLines": 1,
+          "rect": { "x": 458, "y": 841, "w": 70, "h": 34 }, "textExtent": { "x": 468, "y": 850, "w": 50, "h": 16 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": true, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 400 }, "radiusPx": 9999, "paddingPx": [0, 12, 0, 12],
+          "focusable": true, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        }
+      ],
+      "copyLines": []
+    },
+    "beforeSummary": "History button sat at 28px height next to 34px mode buttons in the dock bar.",
+    "afterSummary": "All dock buttons locked to uniform 34px height with 0px vertical spread.",
+    "diff": {
+      "medium": "web_dom",
+      "summary": "Unified bottom dock button heights from 6px spread to 0px spread.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [{ "key": "dock-history", "dx": 0, "dy": -3, "dw": 0, "dh": 6 }],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 6,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "buttonRowSpreadDeltaPx": -6 }
+    },
+    "ownerWords": "Every button inside the bottom dock bar must share an identical 34px height with zero height spread.",
+    "scope": {
+      "level": "surface",
+      "platform": "web",
+      "surface": "header_toolbar"
+    },
+    "ontologyTags": ["layout.size", "combinations.pairing.size_and_form"],
+    "craftConceptIds": ["craft:row-height-rhythm"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:dock-uniform-height",
+        "trajectoryId": "traj:public:dock-uniform-height",
+        "kind": "row_same_size",
+        "medium": "web_dom",
+        "params": { "maxSpreadPx": 1 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:drawer-em-dash-clean",
+    "recordedAt": "2026-12-16T13:15:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.99
+    },
+    "context": {
+      "productType": "design_inspector",
+      "platform": "web",
+      "surface": "docked_sheet",
+      "formFactor": "laptop",
+      "occasion": "copy_edit",
+      "medium": "web_dom"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:drawer-dash:before",
+      "capturedAt": "2026-12-16T13:15:00.000Z",
+      "context": {
+        "productType": "design_inspector",
+        "platform": "web",
+        "surface": "docked_sheet",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "web_dom"
+      },
+      "viewport": { "widthPx": 1440, "heightPx": 900, "dpr": 2 },
+      "scroll": { "x": 0, "y": 0, "docHeightPx": 900 },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1, "key": "sheet-copy", "parentId": null, "tag": "p", "role": "paragraph", "headingLevel": null,
+          "name": "Local store \u2014 verified offline.", "text": "Local store \u2014 verified offline.", "textLines": 1,
+          "rect": { "x": 1100, "y": 120, "w": 300, "h": 22 }, "textExtent": { "x": 1100, "y": 120, "w": 220, "h": 20 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": false, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 400 }, "radiusPx": 0, "paddingPx": [0, 0, 0, 0],
+          "focusable": false, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        }
+      ],
+      "copyLines": [{ "slot": "body", "text": "Local store \u2014 verified offline.", "boxKey": "sheet-copy" }]
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:drawer-dash:after",
+      "capturedAt": "2026-12-16T13:18:00.000Z",
+      "context": {
+        "productType": "design_inspector",
+        "platform": "web",
+        "surface": "docked_sheet",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "web_dom"
+      },
+      "viewport": { "widthPx": 1440, "heightPx": 900, "dpr": 2 },
+      "scroll": { "x": 0, "y": 0, "docHeightPx": 900 },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1, "key": "sheet-copy", "parentId": null, "tag": "p", "role": "paragraph", "headingLevel": null,
+          "name": "Local store, verified offline.", "text": "Local store, verified offline.", "textLines": 1,
+          "rect": { "x": 1100, "y": 120, "w": 300, "h": 22 }, "textExtent": { "x": 1100, "y": 120, "w": 212, "h": 20 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": false, "isMedia": false,
+          "font": { "family": "Geist", "sizePx": 13, "weight": 400 }, "radiusPx": 0, "paddingPx": [0, 0, 0, 0],
+          "focusable": false, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        }
+      ],
+      "copyLines": [{ "slot": "body", "text": "Local store, verified offline.", "boxKey": "sheet-copy" }]
+    },
+    "beforeSummary": "Docked sheet description used an em dash between clauses.",
+    "afterSummary": "Replaced em dash with a plain comma in docked sheet copy.",
+    "diff": {
+      "medium": "web_dom",
+      "summary": "Removed em dash from docked sheet body copy.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": ["Local store, verified offline."], "removed": ["Local store , verified offline."] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "emDashDelta": -1 }
+    },
+    "ownerWords": "Never put em dashes inside docked sheet UI copy.",
+    "scope": {
+      "level": "platform",
+      "platform": "web",
+      "surface": "docked_sheet"
+    },
+    "ontologyTags": ["words.voice"],
+    "craftConceptIds": ["craft:zero-filler-copy"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:drawer-no-em-dash",
+        "trajectoryId": "traj:public:drawer-em-dash-clean",
+        "kind": "no_em_dash",
+        "medium": "web_dom",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:sheet-eyebrow-stripped",
+    "recordedAt": "2026-12-17T10:20:00.000Z",
+    "source": {
+      "kind": "live_render_diff",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.97
+    },
+    "context": {
+      "productType": "design_inspector",
+      "platform": "web",
+      "surface": "docked_sheet",
+      "formFactor": "laptop",
+      "occasion": "copy_edit",
+      "medium": "web_dom"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:eyebrow:before",
+      "capturedAt": "2026-12-17T10:20:00.000Z",
+      "context": {
+        "productType": "design_inspector",
+        "platform": "web",
+        "surface": "docked_sheet",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "web_dom"
+      },
+      "viewport": { "widthPx": 1440, "heightPx": 900, "dpr": 2 },
+      "scroll": { "x": 0, "y": 0, "docHeightPx": 900 },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1, "key": "eyebrow", "parentId": null, "tag": "span", "role": null, "headingLevel": null,
+          "name": "14 SYSTEMS", "text": "14 SYSTEMS", "textLines": 1,
+          "rect": { "x": 1100, "y": 24, "w": 90, "h": 14 }, "textExtent": { "x": 1100, "y": 24, "w": 84, "h": 12 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#ffffff", "colorHex": "#666666", "filled": true, "bordered": false, "isMedia": false,
+          "font": { "family": "Geist Mono", "sizePx": 10, "weight": 500, "letterSpacingEm": 0.08 }, "radiusPx": 0, "paddingPx": [0, 0, 0, 0],
+          "focusable": false, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        }
+      ],
+      "copyLines": [{ "slot": "eyebrow", "text": "14 SYSTEMS", "boxKey": "eyebrow" }]
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:eyebrow:after",
+      "capturedAt": "2026-12-17T10:24:00.000Z",
+      "context": {
+        "productType": "design_inspector",
+        "platform": "web",
+        "surface": "docked_sheet",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "web_dom"
+      },
+      "viewport": { "widthPx": 1440, "heightPx": 900, "dpr": 2 },
+      "scroll": { "x": 0, "y": 0, "docHeightPx": 900 },
+      "pageBackgroundHex": "#eaeaea",
+      "boxes": [
+        {
+          "id": 1, "key": "title", "parentId": null, "tag": "h2", "role": "heading", "headingLevel": 2,
+          "name": "Systems", "text": "Systems", "textLines": 1,
+          "rect": { "x": 1100, "y": 24, "w": 110, "h": 28 }, "textExtent": { "x": 1100, "y": 24, "w": 96, "h": 24 },
+          "opacity": 1, "visibleShare": 1, "position": "static", "zIndex": null,
+          "bgHex": "#ffffff", "colorHex": "#050505", "filled": true, "bordered": false, "isMedia": false,
+          "font": { "family": "Newsreader", "sizePx": 24, "weight": 400 }, "radiusPx": 0, "paddingPx": [0, 0, 0, 0],
+          "focusable": false, "expanded": null, "selected": null, "controlsId": null, "domId": null, "href": null
+        }
+      ],
+      "copyLines": [{ "slot": "heading", "text": "Systems", "boxKey": "title" }]
+    },
+    "beforeSummary": "Docked sheet opened with an uppercase count-as-label eyebrow ('14 SYSTEMS').",
+    "afterSummary": "Removed eyebrow count badge and led directly with a Newsreader heading.",
+    "diff": {
+      "medium": "web_dom",
+      "summary": "Removed uppercase eyebrow count label from docked sheet header.",
+      "addedBoxKeys": ["title"],
+      "removedBoxKeys": ["eyebrow"],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": ["Systems"], "removed": ["14 SYSTEMS"] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "eyebrowRemoved": true }
+    },
+    "ownerWords": "Drop uppercase count-as-label eyebrows above sheet headings.",
+    "scope": {
+      "level": "platform",
+      "platform": "web",
+      "surface": "docked_sheet"
+    },
+    "ontologyTags": ["words.voice", "look.type"],
+    "craftConceptIds": ["craft:zero-filler-copy"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:sheet-no-eyebrow",
+        "trajectoryId": "traj:public:sheet-eyebrow-stripped",
+        "kind": "no_eyebrow_count",
+        "medium": "web_dom",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  },
+  {
+    "schemaVersion": "palate.trajectory/v1",
+    "id": "traj:public:prose-changelog-short",
+    "recordedAt": "2026-12-18T12:15:00.000Z",
+    "source": {
+      "kind": "owner_correction",
+      "sessionRef": "synthetic:multi-domain-fixture",
+      "confidence": 0.98
+    },
+    "context": {
+      "productType": "technical_docs",
+      "platform": "docs_prose",
+      "surface": "release_notes",
+      "formFactor": "laptop",
+      "occasion": "copy_edit",
+      "medium": "prose_doc"
+    },
+    "beforeRejected": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:prose3:before",
+      "capturedAt": "2026-12-18T12:15:00.000Z",
+      "context": {
+        "productType": "technical_docs",
+        "platform": "docs_prose",
+        "surface": "release_notes",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "prose_doc"
+      },
+      "medium": "prose_doc",
+      "payload": {
+        "medium": "prose_doc",
+        "blocks": [
+          { "id": "blk:p1", "kind": "paragraph", "text": "We are delighted to seamlessly announce that our newly enhanced watcher \u2014 engineered to unlock automatic session indexing across every directory on your machine \u2014 is now live." }
+        ],
+        "sentenceLengths": [26],
+        "punctuationCounts": { "emDash": 2, "exclamation": 0, "middleDot": 0, "semicolon": 0 },
+        "registerCues": ["marketing_hype"]
+      }
+    },
+    "afterKept": {
+      "schemaVersion": "palate.observation/v1",
+      "id": "obs:md:prose3:after",
+      "capturedAt": "2026-12-18T12:19:00.000Z",
+      "context": {
+        "productType": "technical_docs",
+        "platform": "docs_prose",
+        "surface": "release_notes",
+        "formFactor": "laptop",
+        "occasion": "copy_edit",
+        "medium": "prose_doc"
+      },
+      "medium": "prose_doc",
+      "payload": {
+        "medium": "prose_doc",
+        "blocks": [
+          { "id": "blk:p1", "kind": "paragraph", "text": "Session watcher now tails JSONL directories read-only. Byte offsets persist in SQLite." }
+        ],
+        "sentenceLengths": [7, 5],
+        "punctuationCounts": { "emDash": 0, "exclamation": 0, "middleDot": 0, "semicolon": 0 },
+        "registerCues": ["plain_english", "outcome_first"]
+      }
+    },
+    "beforeSummary": "Changelog paragraph ran 26 words with two em dashes and 'delighted'/'seamlessly'/'unlock' filler.",
+    "afterSummary": "Two plain 6-word sentences leading with the shipped outcome and zero em dashes.",
+    "diff": {
+      "medium": "prose_doc",
+      "summary": "Prose diff: avg sentence -20 words, em dashes -2, 1 block(s) changed.",
+      "addedBoxKeys": [],
+      "removedBoxKeys": [],
+      "movedBoxes": [],
+      "styleChanges": [],
+      "copyChanges": { "added": [], "removed": [] },
+      "topologySignals": {
+        "boxCountDelta": 0,
+        "maxMainShiftPx": 0,
+        "buttonRowSpreadBeforePx": 0,
+        "buttonRowSpreadAfterPx": 0,
+        "navLandmarkDelta": 0,
+        "switcherGroupDelta": 0
+      },
+      "mediumDeltas": { "blockCountDelta": 0, "avgSentenceWordsDelta": -20, "emDashDelta": -2, "exclamationDelta": 0 }
+    },
+    "ownerWords": "Lead changelog notes with the shipped outcome in short plain sentences with zero em dashes.",
+    "scope": {
+      "level": "platform",
+      "platform": "docs_prose",
+      "surface": "release_notes"
+    },
+    "ontologyTags": ["words.voice"],
+    "craftConceptIds": ["craft:zero-filler-copy"],
+    "standing": "active",
+    "supersededBy": null,
+    "synthesizedChecks": [
+      {
+        "id": "chk:public:prose3:no-em-dash",
+        "trajectoryId": "traj:public:prose-changelog-short",
+        "kind": "no_em_dash",
+        "medium": "prose_doc",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:prose3:max-words",
+        "trajectoryId": "traj:public:prose-changelog-short",
+        "kind": "max_avg_sentence_words",
+        "medium": "prose_doc",
+        "params": { "maxWords": 13 },
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      },
+      {
+        "id": "chk:public:prose3:no-filler",
+        "trajectoryId": "traj:public:prose-changelog-short",
+        "kind": "no_banned_filler",
+        "medium": "prose_doc",
+        "params": {},
+        "gateState": "active",
+        "verifiedOnTeachingPair": { "failedBefore": true, "passedAfter": true },
+        "laterKeptEvaluations": { "total": 0, "falseAlarms": 0 }
+      }
+    ]
+  }
+]

@@ -57,6 +57,44 @@ export interface WatcherOffsetState {
   updatedAt: string;
 }
 
+export type ModelUsageTier = "tier0" | "tier1" | "tier2" | "tier3";
+
+export interface ModelUsageLogInput {
+  recordedAt?: string;
+  tier: ModelUsageTier;
+  preset?: string | null;
+  model: string;
+  operation: string;
+  promptTokens: number;
+  completionTokens: number;
+  estimatedCostUsd: number;
+  latencyMs?: number;
+  isLocal: boolean;
+}
+
+export interface ModelUsageLogRecord extends Required<Omit<ModelUsageLogInput, "preset">> {
+  id: number;
+  preset: string | null;
+}
+
+export interface ModelUsageSummary {
+  totalCalls: number;
+  totalPromptTokens: number;
+  totalCompletionTokens: number;
+  remoteSpendUsd: number;
+  byTier: Partial<
+    Record<
+      ModelUsageTier,
+      {
+        calls: number;
+        promptTokens: number;
+        completionTokens: number;
+        costUsd: number;
+      }
+    >
+  >;
+}
+
 const GENESIS_HASH = "0".repeat(64);
 
 function hashEvent(
@@ -150,6 +188,20 @@ export class PalateStore {
         human_turn_count INTEGER NOT NULL DEFAULT 0,
         processed_turn_ids_json TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS model_usage (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recorded_at TEXT NOT NULL,
+        tier TEXT NOT NULL,
+        preset TEXT,
+        model TEXT NOT NULL,
+        operation TEXT NOT NULL,
+        prompt_tokens INTEGER NOT NULL,
+        completion_tokens INTEGER NOT NULL,
+        estimated_cost_usd REAL NOT NULL,
+        latency_ms INTEGER NOT NULL DEFAULT 0,
+        is_local INTEGER NOT NULL DEFAULT 0
       );
     `);
   }
@@ -751,6 +803,121 @@ export class PalateStore {
         JSON.stringify(trimmedIds),
         state.updatedAt
       );
+  }
+
+  recordModelUsage(entry: ModelUsageLogInput): void {
+    const recordedAt = entry.recordedAt ?? new Date().toISOString();
+    this.db
+      .prepare(
+        `INSERT INTO model_usage (
+           recorded_at, tier, preset, model, operation,
+           prompt_tokens, completion_tokens, estimated_cost_usd, latency_ms, is_local
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        recordedAt,
+        entry.tier,
+        entry.preset ?? null,
+        entry.model,
+        entry.operation,
+        Math.max(0, Math.round(entry.promptTokens)),
+        Math.max(0, Math.round(entry.completionTokens)),
+        Math.max(0, entry.isLocal ? 0 : entry.estimatedCostUsd),
+        Math.max(0, Math.round(entry.latencyMs ?? 0)),
+        entry.isLocal ? 1 : 0
+      );
+  }
+
+  getCumulativeRemoteSpendUsd(): number {
+    const row = this.db
+      .prepare("SELECT COALESCE(SUM(estimated_cost_usd), 0) AS total FROM model_usage WHERE is_local = 0")
+      .get() as { total?: number } | undefined;
+    return Number(row?.total ?? 0);
+  }
+
+  listModelUsage(limit = 50): ModelUsageLogRecord[] {
+    const rows = this.db
+      .prepare(
+        `SELECT id, recorded_at, tier, preset, model, operation,
+                prompt_tokens, completion_tokens, estimated_cost_usd, latency_ms, is_local
+         FROM model_usage
+         ORDER BY id DESC
+         LIMIT ?`
+      )
+      .all(Math.max(1, limit)) as Array<{
+      id: number;
+      recorded_at: string;
+      tier: ModelUsageTier;
+      preset: string | null;
+      model: string;
+      operation: string;
+      prompt_tokens: number;
+      completion_tokens: number;
+      estimated_cost_usd: number;
+      latency_ms: number;
+      is_local: number;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      recordedAt: r.recorded_at,
+      tier: r.tier,
+      preset: r.preset,
+      model: r.model,
+      operation: r.operation,
+      promptTokens: r.prompt_tokens,
+      completionTokens: r.completion_tokens,
+      estimatedCostUsd: r.estimated_cost_usd,
+      latencyMs: r.latency_ms,
+      isLocal: r.is_local === 1
+    }));
+  }
+
+  getModelUsageSummary(): ModelUsageSummary {
+    const rows = this.db
+      .prepare(
+        `SELECT tier,
+                COUNT(*) AS calls,
+                COALESCE(SUM(prompt_tokens), 0) AS prompt_tokens,
+                COALESCE(SUM(completion_tokens), 0) AS completion_tokens,
+                COALESCE(SUM(CASE WHEN is_local = 0 THEN estimated_cost_usd ELSE 0 END), 0) AS remote_cost
+         FROM model_usage
+         GROUP BY tier`
+      )
+      .all() as Array<{
+      tier: ModelUsageTier;
+      calls: number;
+      prompt_tokens: number;
+      completion_tokens: number;
+      remote_cost: number;
+    }>;
+
+    let totalCalls = 0;
+    let totalPromptTokens = 0;
+    let totalCompletionTokens = 0;
+    let remoteSpendUsd = 0;
+    const byTier: ModelUsageSummary["byTier"] = {};
+
+    for (const r of rows) {
+      totalCalls += r.calls;
+      totalPromptTokens += r.prompt_tokens;
+      totalCompletionTokens += r.completion_tokens;
+      remoteSpendUsd += r.remote_cost;
+      byTier[r.tier] = {
+        calls: r.calls,
+        promptTokens: r.prompt_tokens,
+        completionTokens: r.completion_tokens,
+        costUsd: Number(r.remote_cost.toFixed(6))
+      };
+    }
+
+    return {
+      totalCalls,
+      totalPromptTokens,
+      totalCompletionTokens,
+      remoteSpendUsd: Number(remoteSpendUsd.toFixed(6)),
+      byTier
+    };
   }
 
   close(): void {

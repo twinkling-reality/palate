@@ -460,6 +460,8 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
       const ws = loadPalateWorkspace({ repoRoot, storeDir });
       const activeSources = ws.sources.filter((s) => s.source.standing === "taste");
       const analysis = ws.graph.analyzeConnections();
+      const synthesizedAxioms = ws.graph.synthesizeAxioms();
+      const axiomContradictions = ws.graph.analyzeAxiomContradictions();
       return {
         content: [
           {
@@ -472,6 +474,8 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
                   allSources: ws.sources.length,
                   skills: ws.skills.length,
                   trajectories: ws.trajectories.length,
+                  synthesizedAxioms: synthesizedAxioms.length,
+                  axiomContradictions: axiomContradictions.length,
                   activeChecks: ws.checks.filter(
                     (c) => c.gateState === "active" || c.gateState === "narrowed"
                   ).length,
@@ -479,6 +483,8 @@ export function createPalateMcpServer(options: PalateMcpOptions = {}): {
                     (c) => c.status === "contradicts"
                   ).length
                 },
+                synthesizedAxioms,
+                axiomContradictions,
                 sources: ws.sources.map((s) => ({
                   sourceId: s.source.id,
                   name: s.name,

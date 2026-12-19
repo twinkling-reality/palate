@@ -20,6 +20,12 @@ import {
   type Standing
 } from "@palate/ir";
 import { analyzeClaimConnections } from "./contradictions.js";
+import {
+  detectAxiomSkillContradictions,
+  synthesizeOwnerTasteAxioms,
+  type AxiomSkillContradiction,
+  type OwnerTasteAxiom
+} from "./synthesis.js";
 import type {
   ConnectionAnalysis,
   CorrectionEvidenceInput,
@@ -654,6 +660,15 @@ export class DesignGraph {
 
   listTrajectories(): PreferenceTrajectory[] {
     return [...this.trajectoriesById.values()];
+  }
+
+  synthesizeAxioms(minSupport = 2): OwnerTasteAxiom[] {
+    return synthesizeOwnerTasteAxioms([...this.trajectoriesById.values()], { minSupport });
+  }
+
+  analyzeAxiomContradictions(minSupport = 2): AxiomSkillContradiction[] {
+    const axioms = this.synthesizeAxioms(minSupport);
+    return detectAxiomSkillContradictions(axioms, [...this.skillsById.values()]);
   }
 
   toSnapshot(): DesignGraphSnapshot {

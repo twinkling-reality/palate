@@ -1,4 +1,5 @@
 import type { DesignIR, MediumKind } from "@palate/ir";
+import type { AxiomSkillContradiction, OwnerTasteAxiom } from "@palate/graph";
 import { retrieveRelevantTrajectories, type RetrievedTrajectory } from "@palate/store";
 import type { PalateWorkspaceData, ScopedAcceptanceCheck } from "./workspace.js";
 
@@ -27,6 +28,8 @@ export interface CompiledDesignBrief {
   nearestReference: DesignIR | null;
   referenceRationale: string;
   retrievedTrajectories: RetrievedTrajectory[];
+  synthesizedAxioms: OwnerTasteAxiom[];
+  axiomContradictions: AxiomSkillContradiction[];
   activeChecks: ScopedAcceptanceCheck[];
   overriddenSkillClaims: OverriddenClaimNote[];
   coupledTokens: {
@@ -178,6 +181,11 @@ export function compileDesignBrief(
     topK: request.limitTrajectories ?? 5
   });
   const activeChecks = selectActiveChecks(request, workspace.checks);
+  const synthesizedAxioms = workspace.graph
+    .synthesizeAxioms()
+    .filter((ax) => !request.medium || ax.medium === request.medium || ax.codeCheckId === "no_em_dash")
+    .slice(0, 6);
+  const axiomContradictions = workspace.graph.analyzeAxiomContradictions().slice(0, 6);
 
   const analysis = workspace.graph.analyzeConnections();
   const overriddenSkillClaims: OverriddenClaimNote[] = analysis.touchedClaims
@@ -244,6 +252,16 @@ export function compileDesignBrief(
   }
   lines.push("");
 
+  if (synthesizedAxioms.length > 0) {
+    lines.push("## Synthesized Owner Taste Axioms (Inferred)");
+    for (const ax of synthesizedAxioms) {
+      lines.push(
+        `- ${ax.title}: ${ax.statement} [epistemic: ${ax.epistemic}, support: ${ax.supportCount}, provenance: ${ax.sourceTrajectoryIds.join(", ")}]`
+      );
+    }
+    lines.push("");
+  }
+
   lines.push("## Active Acceptance-Gated Checks");
   if (activeChecks.length === 0) {
     lines.push("- Baseline physical invariants active: APCA Lc >= 60 UI / 75 body, hit targets >= 24px, zero em dashes, zero middle dots.");
@@ -254,9 +272,14 @@ export function compileDesignBrief(
     }
   }
 
-  if (overriddenSkillClaims.length > 0) {
+  if (overriddenSkillClaims.length > 0 || axiomContradictions.length > 0) {
     lines.push("");
-    lines.push("## Skill Claims Overridden By Live Code");
+    lines.push("## Skill Claims Overridden By Live Code & Owner Axioms");
+    for (const ac of axiomContradictions) {
+      lines.push(
+        `- Overrode ${ac.skillName} claim "${ac.claimStatement}" via owner axiom "${ac.axiomTitle}" (${ac.sourceTrajectoryIds.join(", ")})`
+      );
+    }
     for (const ov of overriddenSkillClaims) {
       lines.push(
         `- Ignored stale claim "${ov.statement}" (contradicted by ${ov.contradictingSources.join(", ")})`
@@ -271,6 +294,8 @@ export function compileDesignBrief(
     nearestReference: reference,
     referenceRationale: rationale,
     retrievedTrajectories,
+    synthesizedAxioms,
+    axiomContradictions,
     activeChecks,
     overriddenSkillClaims,
     coupledTokens,

@@ -239,6 +239,7 @@ export async function runCausalReplayEval(
       formFactor: current.context.formFactor,
       medium: currentMedium,
       ontologyTags: current.ontologyTags,
+      referenceTime: current.recordedAt,
       topK
     });
 

@@ -15,6 +15,7 @@ import {
 import { loadPalateWorkspace, resolveRepoRoot } from "./workspace.js";
 import { compileDesignBrief } from "./brief.js";
 import { isModelProviderPresetId, resolveConfiguredModelWorker } from "./critic.js";
+import { resolveTier3TeacherWorker, runSmartTasteReview } from "./router.js";
 import { prepareDistillationBundle } from "./distill.js";
 import {
   formatCausalReplayMarkdown,
@@ -70,6 +71,7 @@ const HELP_TEXT = [
   "  palate hook pre-edit|post-edit|prompt [--payload <json>] [--dev-url <url>] [--json]",
   "  palate brief --task <text> [--platform web] [--surface <name>] [--polarity light|dark]",
   "  palate verify --url <http://...> [--platform web] [--surface <name>]",
+  "  palate review --url <http://...> [--brief <text>] [--platform web] [--surface <name>]",
   "  palate dissect url <https://...> [--name <name>] [--with-vlm] [--preset <preset>] [--save]",
   "  palate dissect repo <dir> [--name <name>] [--save]",
   "  palate compose --name <name> --visual <srcId> --typography <srcId> --layout <srcId> --components <srcId> --motion <srcId> --voice <srcId>",
@@ -243,6 +245,49 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
           summary: report.summary,
           checkResults: report.checkResults,
           staticIssues: report.staticIssues
+        },
+        null,
+        2
+      )}\n`,
+      stderr: ""
+    };
+  }
+
+  if (cmd === "review") {
+    const url = getFlag(argv, "--url") ?? (sub && !sub.startsWith("--") ? sub : undefined);
+    if (!url) {
+      return { exitCode: 1, stdout: "", stderr: "Missing --url <http://...> for palate review.\n" };
+    }
+    const briefSummary =
+      getFlag(argv, "--brief") ??
+      compileDesignBrief(
+        {
+          task: getFlag(argv, "--task") ?? "Review live render against personal taste",
+          platform: getFlag(argv, "--platform"),
+          surface: getFlag(argv, "--surface")
+        },
+        ws
+      ).markdown;
+    const report = await runSmartTasteReview(
+      {
+        verify: {
+          url,
+          platform: getFlag(argv, "--platform"),
+          surface: getFlag(argv, "--surface")
+        },
+        briefSummary
+      },
+      ws
+    );
+    return {
+      exitCode: report.passed ? 0 : 1,
+      stdout: `${JSON.stringify(
+        {
+          passed: report.passed,
+          tierReached: report.tierReached,
+          degradedToTier0: report.degradedToTier0,
+          summary: report.summary,
+          totalUsage: report.totalUsage
         },
         null,
         2
@@ -446,7 +491,10 @@ export async function runCli(argv: readonly string[], options: CliOptions = {}):
     const enrich = hasFlag(argv, "--enrich");
     const presetRaw = getFlag(argv, "--preset");
     const preset = presetRaw && isModelProviderPresetId(presetRaw) ? presetRaw : undefined;
-    const teacherWorker = enrich ? resolveConfiguredModelWorker({ preset }) : null;
+    const teacherWorker = enrich
+      ? resolveTier3TeacherWorker({ storeDir: ws.storeDir, preset }) ??
+        resolveConfiguredModelWorker({ preset })
+      : null;
 
     const bundle = await prepareDistillationBundle(ws.trajectories, {
       outDir,
